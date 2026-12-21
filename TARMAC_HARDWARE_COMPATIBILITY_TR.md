@@ -51,3 +51,23 @@ The device meets Tarmac's stated Android version requirement, and the likely ARM
 - Tarmac connection setup: https://github.com/Altair571/tarmac/blob/main/docs/CONNECTION_SETUP.md
 - UIS8141E / SC7731 device reference: https://4pda.to/forum/index.php?showtopic=1053063
 - Tarmac 0.5.0 architecture/release catalogue: https://diplay.org/community/?lang=en
+
+
+## Additional research update (2026-12-21)
+
+A further search found community reports specifically about UIS8141E / SC7731:
+- A community compatibility table says UIS8141E / SC7731E units using Android's own Bluetooth stack have worked with some other DiPlay builds (referencing upstream issues #274 and #315), but this does not prove Tarmac 0.5.0 works on this particular unit.
+- A separate ARMv7 UIS8141E DiPlay port is described as source-only, with no public installable release APK and no confirmed genuine CarPlay session. It changes legacy system interfaces and hotspot handling; it is not a safe drop-in APK for this vehicle.
+- Therefore do not replace Tarmac with that experimental fork and do not flash or patch the head unit.
+
+Updated assessment:
+- Tarmac remains the least invasive test because it is an ordinary APK and the user's photos already show it launching.
+- The likely ARMv7 architecture is not a blocker if the installed Tarmac APK includes armeabi-v7a, but Bluetooth/Wi-Fi Direct vendor implementation and accessory authentication remain the real unknowns.
+- The next useful evidence is a Tarmac diagnostic report from this unit after one controlled connection attempt. The owner should not change developer GPU options, MCU/CAN settings, firmware, or MOLA.
+- If the installed Tarmac 0.5.0 app's connection screen still says no iPhone chosen, the immediate task is to complete the app's Bluetooth pairing / Choose iPhone step first; repeatedly changing Wi-Fi settings before this is premature.
+
+References:
+- Tarmac README and release status: https://github.com/Altair571/tarmac
+- UIS8141E community compatibility discussion: https://github.com/Boring206/DiPlay-T8
+- UIS8141E source-only ARMv7 port discussion: https://bydtalk.com/d/100-uis8141eandroid-81-diplay-armv7
+- UIS8141E hardware reference: https://4pda.to/forum/index.php?showtopic=1053063
