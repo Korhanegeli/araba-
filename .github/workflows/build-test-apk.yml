@@ -1,6 +1,6 @@
 name: Build test APK
 
-# Builds the universal Mola APK on GitHub's runners (which can reach the Android SDK)
+# Builds a standalone ARM32 Mola APK directly from the Android application variant
 # and publishes it as a prerelease. A prerelease is never offered by the in-app updater.
 # Without the stable keystore secret the APK is signed with a fresh debug key, so it
 # can only be installed on phones that do not already have Mola installed.
@@ -53,13 +53,13 @@ jobs:
           fi
 
       - name: Build ARM32 test APK
-        run: bash gradlew -PABI=armeabi-v7a verifyWebOnlyProductionGraph :fermata:packageAutoDebugUniversalApk --console=plain
+        run: bash gradlew -PABI=armeabi-v7a verifyWebOnlyProductionGraph :fermata:assembleAutoDebug --console=plain
 
       - name: Verify APK contents
         id: apk
         run: |
           mkdir -p out
-          cp fermata/build/outputs/apk_from_bundle/autoDebug/*-universal.apk out/Mola-ARM32-test.apk
+          cp fermata/build/outputs/apk/auto/debug/*.apk out/Mola-ARM32-test.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs out/Mola-ARM32-test.apk | tee out/signature.txt
           python3 scripts/verify_security_apk.py out/Mola-ARM32-test.apk --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt" --output out/security-apk-check.json
           sha256sum out/Mola-ARM32-test.apk | tee out/sha256.txt
