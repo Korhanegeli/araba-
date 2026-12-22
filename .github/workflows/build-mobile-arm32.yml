@@ -3,6 +3,8 @@ name: Build Mola Mobile ARM32 APK
 on:
   push:
     branches: [feature/mola-mobile-arm32]
+    paths-ignore:
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:

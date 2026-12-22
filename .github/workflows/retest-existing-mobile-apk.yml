@@ -1,0 +1,60 @@
+name: Retest Existing MOLA APK (Android 13)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: GitHub Actions run ID containing the verified APK artifact
+        required: true
+        default: '51183924551'
+        type: string
+      source_sha:
+        description: Commit SHA used in the APK artifact name
+        required: true
+        default: 'eccf7275f27b61e456d501d513c00e755c6dbcf7'
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: mola-android13-retest
+  cancel-in-progress: false
+
+jobs:
+  emulator-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
+    steps:
+      - name: Download the already-built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: Mola-Mobile-ARM32-${{ inputs.source_sha }}
+          path: out
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Install and launch on Android 13 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: |
+            bash -c 'set -euo pipefail; mkdir -p out; adb install -r -g out/Mola-Mobile-ARM32.apk; adb shell dumpsys package me.app.fermataX.debug > out/package-before-launch.txt; adb shell monkey -p me.app.fermataX.debug -c android.intent.category.LAUNCHER 1; sleep 10; adb exec-out screencap -p > out/mola-screen-10s.png; adb shell uiautomator dump /sdcard/mola-window-10s.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/mola-window-10s.xml > out/window-10s.xml || true; sleep 20; adb exec-out screencap -p > out/mola-screen-30s.png; adb shell uiautomator dump /sdcard/mola-window-30s.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/mola-window-30s.xml > out/window-30s.xml || true; adb shell dumpsys activity activities > out/activities.txt; adb shell dumpsys activity services me.app.fermataX.debug > out/services.txt 2>&1 || true; adb shell dumpsys package me.app.fermataX.debug > out/package-after-launch.txt; grep -E "mResumedActivity|topResumedActivity" out/activities.txt | tee out/foreground.txt; adb logcat -d -t 20000 > out/logcat.txt; grep -E "FATAL EXCEPTION|ANR in|me.app.fermataX.debug|FermataMediaService|service_connect|AndroidRuntime" out/logcat.txt > out/mola-logcat-filtered.txt || true; file out/mola-screen-10s.png out/mola-screen-30s.png | tee out/screenshot-info.txt; if grep -q "ANR in me.app.fermataX.debug" out/logcat.txt || grep -A 8 "FATAL EXCEPTION" out/logcat.txt | grep -q "Process: me.app.fermataX.debug"; then echo "MOLA process crashed or ANR"; exit 1; fi; if ! grep -q "me.app.fermataX.debug" out/foreground.txt; then echo "MOLA is not the resumed foreground activity"; exit 1; fi; if grep -q "ANR in com.android.systemui" out/logcat.txt; then echo "Android emulator System UI became unresponsive; emulator result is invalid"; exit 1; fi; if ! grep -q \'package="me.app.fermataX.debug"\' out/window-30s.xml; then echo "No MOLA-owned window content was found"; exit 1; fi; if ! grep -E \'package="me.app.fermataX.debug"[^>]*(text="[^"]{2,}"|content-desc="[^"]{2,}")\' out/window-30s.xml; then echo "MOLA window has no accessible visible controls"; exit 1; fi'
+
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mola-Android13-Retest-Diagnostics-${{ github.run_id }}
+          path: out/
+          if-no-files-found: ignore
