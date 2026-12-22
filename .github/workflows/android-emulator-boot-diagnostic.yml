@@ -1,0 +1,55 @@
+name: Android Emulator Boot Diagnostic (No APK)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-emulator-boot-diagnostic.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-boot-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  boot-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
+    steps:
+      - name: Boot Android 13 emulator and capture diagnostics
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: |
+            set -u
+            mkdir -p out
+            adb devices -l | tee out/adb-devices.txt
+            adb shell getprop > out/getprop.txt 2>&1 || true
+            adb shell getprop sys.boot_completed | tee out/boot-completed.txt
+            adb shell dumpsys boot | head -200 > out/boot-dumpsys.txt 2>&1 || true
+            adb shell dumpsys window | head -200 > out/window-dumpsys.txt 2>&1 || true
+            adb logcat -d -t 5000 > out/logcat-boot.txt 2>&1 || true
+            adb exec-out screencap -p > out/emulator-home.png 2>&1 || true
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
+              echo "Android emulator did not report boot_completed=1"
+              exit 1
+            fi
+            echo "EMULATOR_BOOT_OK"
+
+      - name: Upload boot-only diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-Emulator-Boot-Diagnostics-${{ github.run_id }}
+          path: out/
+          if-no-files-found: ignore
