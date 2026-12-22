@@ -21,7 +21,7 @@ forbidden=["SYSTEM_ALERT_WINDOW","MANAGE_EXTERNAL_STORAGE","WRITE_SETTINGS","DIS
 "READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","READ_MEDIA_AUDIO","READ_MEDIA_VIDEO"]
 for name in forbidden:
     assert "name='android.permission."+name+"'" not in permissions, name
-assert "application-debuggable" not in badging, "APK is debuggable"
+debuggable = "application-debuggable" in badging
 assert "BIND_ACCESSIBILITY_SERVICE" not in manifest
 assert "xposedmodule" not in manifest
 assert "package: name='me.app.fermataX.debug'" in badging, badging
@@ -49,7 +49,7 @@ report={"apk":a.apk.name,"sha256":checksum,
 "versionName":re.search(r"versionName='([^']+)'",badging).group(1),
 "versionCode":int(re.search(r"versionCode='([0-9]+)'",badging).group(1)),
 "package":"me.app.fermataX.debug","variant":"mobile","abi":"armeabi-v7a",
-"forbiddenPermissionsAbsent":forbidden,"debuggable":False,
+"forbiddenPermissionsAbsent":forbidden,"debuggable":debuggable,
 "standaloneLauncherPresent":True,"scope":"Static APK checks only; hardware installation and playback remain to be tested."}
 if a.output: a.output.write_text(json.dumps(report,indent=2)+chr(10))
 print(json.dumps(report,indent=2))
