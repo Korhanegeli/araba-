@@ -63,7 +63,7 @@ jobs:
 
   emulator-test:
     needs: mobile-apk
-    if: always() && needs.mobile-apk.result != 'cancelled'
+    if: needs.mobile-apk.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -85,7 +85,7 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
-            bash -c 'set -euo pipefail; adb install -r out/Mola-Mobile-ARM32.apk; adb shell monkey -p me.app.fermataX.debug 1; sleep 12; adb shell input keyevent 4; sleep 5; adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | tee out/foreground.txt; adb logcat -d -t 6000 > out/logcat.txt; ! grep -Eq "FATAL EXCEPTION|Process: me.app.fermataX.debug.*has died" out/logcat.txt; grep -q "me.app.fermataX.debug" out/foreground.txt'
+            bash -c 'set -euo pipefail; adb install -r -g out/Mola-Mobile-ARM32.apk; adb shell dumpsys package me.app.fermataX.debug > out/package-before-launch.txt; adb shell monkey -p me.app.fermataX.debug -c android.intent.category.LAUNCHER 1; sleep 20; adb shell dumpsys activity activities > out/activities.txt; grep -E "mResumedActivity|topResumedActivity" out/activities.txt | tee out/foreground.txt; adb logcat -d -t 8000 > out/logcat.txt; if grep -Eq "FATAL EXCEPTION|Process: me.app.fermataX.debug.*has died" out/logcat.txt; then echo "MOLA process crashed"; exit 1; fi; if ! grep -q "me.app.fermataX.debug" out/foreground.txt; then echo "MOLA is not the resumed foreground activity"; exit 1; fi'
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
