@@ -37,7 +37,7 @@ with zipfile.ZipFile(a.apk) as z:
     assert "armeabi-v7a" in abis, f"ARM32 native libraries missing; found {sorted(abis)}"
     assert not ({"arm64-v8a","x86","x86_64"} & abis), f"Unexpected ABI libraries: {sorted(abis)}"
     for n in names:
-        if re.fullmatch(r"classes\\d*\\.dex",n):
+        if re.fullmatch(r"classes[0-9]*[.]dex",n):
             dex=z.read(n)
             assert b"Lme/aap/utils/security/SecurityUtils$InsecureTrustManager;" not in dex
             assert b"Lde/robv/android/xposed/" not in dex
@@ -47,9 +47,9 @@ with zipfile.ZipFile(a.apk) as z:
 with a.apk.open("rb") as f: checksum=hashlib.file_digest(f,"sha256").hexdigest()
 report={"apk":a.apk.name,"sha256":checksum,
 "versionName":re.search(r"versionName='([^']+)'",badging).group(1),
-"versionCode":int(re.search(r"versionCode='(\\d+)'",badging).group(1)),
+"versionCode":int(re.search(r"versionCode='([0-9]+)'",badging).group(1)),
 "package":"me.app.fermataX.debug","variant":"mobile","abi":"armeabi-v7a",
 "forbiddenPermissionsAbsent":forbidden,"debuggable":False,
 "standaloneLauncherPresent":True,"scope":"Static APK checks only; hardware installation and playback remain to be tested."}
-if a.output: a.output.write_text(json.dumps(report,indent=2)+"\\n")
+if a.output: a.output.write_text(json.dumps(report,indent=2)+chr(10))
 print(json.dumps(report,indent=2))
