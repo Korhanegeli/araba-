@@ -85,7 +85,7 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
-            set -euxo pipefail
+            bash -euxo pipefail <<'BASH'
             adb install -r out/Mola-Mobile-ARM32.apk
             adb shell monkey -p me.app.fermataX.debug 1
             sleep 15
@@ -96,6 +96,7 @@ jobs:
               exit 1
             fi
             grep -q 'me.app.fermataX.debug' out/foreground.txt
+            BASH
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
