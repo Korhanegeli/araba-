@@ -60,3 +60,41 @@ jobs:
         run: bash gradlew :tv:testMobileDebugUnitTest :web:testMobileDebugUnitTest :fermata:testMobileDebugUnitTest --console=plain
       - name: Lint
         run: bash gradlew :fermata:lintMobileDebug --console=plain
+
+  emulator-test:
+    needs: mobile-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Download verified APK
+        uses: actions/download-artifact@v4
+        with:
+          name: Mola-Mobile-ARM32-${{ github.sha }}
+          path: out
+      - name: Install and launch on Android 13 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -euxo pipefail
+            adb install -r out/Mola-Mobile-ARM32.apk
+            adb shell monkey -p me.app.fermataX.debug 1
+            sleep 15
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tee out/foreground.txt
+            adb logcat -d -t 4000 > out/logcat.txt
+            if grep -E 'FATAL EXCEPTION|Process: me.app.fermataX.debug.*has died' out/logcat.txt; then
+              echo "App crashed after launch"
+              exit 1
+            fi
+            grep -q 'me.app.fermataX.debug' out/foreground.txt
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mola-Android13-Emulator-Diagnostics-${{ github.sha }}
+          path: out/
+          if-no-files-found: ignore
