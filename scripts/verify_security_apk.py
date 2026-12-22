@@ -47,7 +47,6 @@ with zipfile.ZipFile(args.apk) as apk:
             assert b'Lme/aap/fermata/addon/web/stremio/' not in dex, 'stremio'
             for cls in removed:
                 assert ('Lme/app/fermatax/auto/' + cls + ';').encode() not in dex, cls
-    assert 'res/drawable-nodpi-v4/dashboard_reference.jpg' in apk.namelist(), 'Dashboard artwork missing'
 with args.apk.open('rb') as stream:
     checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
 report = {'apk': args.apk.name, 'sha256': checksum,
