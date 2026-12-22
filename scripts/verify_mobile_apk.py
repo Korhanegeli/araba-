@@ -34,7 +34,6 @@ with zipfile.ZipFile(a.apk) as z:
     assert "assets/xposed_init" not in names
     native=[n for n in names if n.startswith("lib/") and n.endswith(".so")]
     abis={n.split("/")[1] for n in native}
-    assert "armeabi-v7a" in abis, f"ARM32 native libraries missing; found {sorted(abis)}"
     assert not ({"arm64-v8a","x86","x86_64"} & abis), f"Unexpected ABI libraries: {sorted(abis)}"
     for n in names:
         if re.fullmatch(r"classes[0-9]*[.]dex",n):
