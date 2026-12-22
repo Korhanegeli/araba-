@@ -375,8 +375,18 @@ public final class DiagnosticRecorder implements AutoCloseable {
 	}
 
 	private void processReadyCommands() {
-		DiagnosticEvent next = queue.peek();
-		processCommandsBefore((next == null) ? Long.MAX_VALUE : next.getSequence());
+		long nextEventSequence;
+		// Establish an atomic producer barrier before deciding that the queue is empty.
+		// Long.MAX_VALUE here could let FLUSH/SNAPSHOT run before an event concurrently
+		// accepted just after queue.peek(), causing a successful flush to omit that event.
+		producerBarrier.writeLock().lock();
+		try {
+			DiagnosticEvent next = queue.peek();
+			nextEventSequence = (next == null) ? sequence.get() + 1L : next.getSequence();
+		} finally {
+			producerBarrier.writeLock().unlock();
+		}
+		processCommandsBefore(nextEventSequence);
 	}
 
 	private void processCommandsBefore(long nextEventSequence) {
