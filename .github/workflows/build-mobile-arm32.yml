@@ -33,6 +33,8 @@ jobs:
             build-tools;36.0.0
             ndk;29.0.14206865
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
       - name: Prepare signing key
         env:
           DEBUG_KEYSTORE: ${{ secrets.FERMATAX_DEBUG_KEYSTORE_BASE64 }}
