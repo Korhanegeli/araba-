@@ -63,6 +63,7 @@ jobs:
 
   emulator-test:
     needs: mobile-apk
+    if: always() && needs.mobile-apk.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
