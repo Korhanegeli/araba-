@@ -66,8 +66,6 @@ jobs:
     if: needs.mobile-apk.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
       - name: Download verified APK
         uses: actions/download-artifact@v4
@@ -81,7 +79,7 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -accel on
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
