@@ -64,8 +64,8 @@ jobs:
   emulator-test:
     needs: mobile-apk
     if: always() && needs.mobile-apk.result != 'cancelled'
-    runs-on: macos-15
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Download verified APK
         uses: actions/download-artifact@v4
@@ -77,8 +77,10 @@ jobs:
         with:
           api-level: 33
           target: default
-          arch: arm64-v8a
+          arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-boot-timeout: 600
           disable-animations: true
           script: |
             set -euxo pipefail
