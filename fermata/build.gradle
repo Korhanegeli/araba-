@@ -72,6 +72,8 @@ android {
         }
 
         debug {
+            // Explicitly use the persistent debug signing config with both v1 and v2 signatures.
+            signingConfig = signingConfigs.debug
             // Preserve the installed package/signature while shipping a non-debuggable APK.
             debuggable false
             applicationIdSuffix '.debug'
