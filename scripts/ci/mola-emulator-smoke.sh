@@ -59,7 +59,8 @@ if grep -q 'ANR in com.android.systemui' "$OUTPUT_DIR/logcat.txt"; then
   exit 1
 fi
 
-python3 - "$OUTPUT_DIR/window.xml" "$PACKAGE_NAME" <<'PY'
+if [[ "${MOLA_REQUIRE_ACCESSIBILITY:-true}" == "true" ]]; then
+  python3 - "$OUTPUT_DIR/window.xml" "$PACKAGE_NAME" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 
@@ -85,5 +86,8 @@ for node in visible[:12]:
         node.attrib.get("text", "") or node.attrib.get("content-desc", "")
     )
 PY
+else
+  echo "Accessibility text assertion disabled for legacy reference APK; foreground launch and crash checks remain enforced."
+fi
 
 echo "MOLA emulator smoke test passed on API level ${ANDROID_API_LEVEL:-unknown}."
