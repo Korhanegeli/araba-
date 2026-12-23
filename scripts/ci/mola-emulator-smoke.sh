@@ -31,8 +31,8 @@ done
 
 sleep 8
 adb exec-out screencap -p > "$OUTPUT_DIR/mola-screen-final.png"
-adb shell uiautomator dump /sdcard/mola-window.xml > "$OUTPUT_DIR/uiautomator.txt" 2>&1
-adb pull /sdcard/mola-window.xml "$OUTPUT_DIR/window.xml" > "$OUTPUT_DIR/window-pull.txt" 2>&1
+adb shell uiautomator dump /data/local/tmp/mola-window.xml > "$OUTPUT_DIR/uiautomator.txt" 2>&1
+adb pull /data/local/tmp/mola-window.xml "$OUTPUT_DIR/window.xml" > "$OUTPUT_DIR/window-pull.txt" 2>&1
 
 # Android API 33 CI emulators can briefly raise a System UI ANR dialog during
 # first-user initialization even while MOLA is already the resumed activity.
@@ -64,8 +64,8 @@ PY
   fi
   adb shell input tap $wait_xy
   sleep 12
-  adb shell uiautomator dump /sdcard/mola-window.xml > "$OUTPUT_DIR/uiautomator.txt" 2>&1
-  adb pull /sdcard/mola-window.xml "$OUTPUT_DIR/window.xml" > "$OUTPUT_DIR/window-pull.txt" 2>&1
+  adb shell uiautomator dump /data/local/tmp/mola-window.xml > "$OUTPUT_DIR/uiautomator.txt" 2>&1
+  adb pull /data/local/tmp/mola-window.xml "$OUTPUT_DIR/window.xml" > "$OUTPUT_DIR/window-pull.txt" 2>&1
 done
 
 adb exec-out screencap -p > "$OUTPUT_DIR/mola-screen-final.png"
