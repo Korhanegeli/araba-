@@ -52,7 +52,7 @@ except Exception:
     raise SystemExit(0)
 for node in root.iter("node"):
     if node.attrib.get("text", "").strip().lower() in ("wait", "bekle"):
-        match = re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]", node.attrib.get("bounds", ""))
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
         if match:
             x1, y1, x2, y2 = map(int, match.groups())
             print((x1+x2)//2, (y1+y2)//2)
@@ -130,4 +130,6 @@ else
   echo "Accessibility text assertion disabled for legacy reference APK; foreground launch and crash checks remain enforced."
 fi
 
-python3 scripts/ci/verify-mola-screenshot.py "$OUTPUT_DIR/mola-screen-final.png"\n\necho "MOLA emulator smoke test passed on API level ${ANDROID_API_LEVEL:-unknown}."
+python3 scripts/ci/verify-mola-screenshot.py "$OUTPUT_DIR/mola-screen-final.png"
+
+echo "MOLA emulator smoke test passed on API level ${ANDROID_API_LEVEL:-unknown}."
