@@ -102,6 +102,8 @@ jobs:
   emulator-test:
     needs: mobile-apk
     if: needs.mobile-apk.result == 'success'
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
     strategy:
       fail-fast: false
       matrix:
