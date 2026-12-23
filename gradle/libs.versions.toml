@@ -8,7 +8,7 @@ agp = "9.2.1"
 googleServices = "4.4.4"
 
 # SDK
-sdkMin = "23"
+sdkMin = "24"
 sdkTarget = "36"
 sdkCompile = "36"
 
