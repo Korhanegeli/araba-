@@ -27,6 +27,15 @@ android {
         }
     }
 
+    // Keep debug APKs installable on older OEM package installers while retaining
+    // modern APK signing. A persistent CI debug keystore is used by the build workflow.
+    signingConfigs {
+        debug {
+            v1SigningEnabled true
+            v2SigningEnabled true
+        }
+    }
+
     if (gradle.ext.releaseSigningConfigured) {
         signingConfigs {
             release {
