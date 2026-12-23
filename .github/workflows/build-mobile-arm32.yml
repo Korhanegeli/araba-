@@ -104,10 +104,10 @@ jobs:
         with:
           name: Mola-Mobile-ARM32-${{ github.sha }}
           path: out
-      - name: Install and launch on Android 10 compatibility emulator
+      - name: Install and launch on Android 8.1 compatibility emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 29
+          api-level: 27
           target: default
           arch: x86_64
           profile: pixel_2
@@ -120,6 +120,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Mola-Android10-Compatibility-Diagnostics-${{ github.sha }}
+          name: Mola-Android81-Compatibility-Diagnostics-${{ github.sha }}
           path: out/
           if-no-files-found: ignore
