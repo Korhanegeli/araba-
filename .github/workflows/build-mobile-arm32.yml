@@ -68,12 +68,6 @@ jobs:
           test -n "$APK_SOURCE"
           cp "$APK_SOURCE" out/Mola-Mobile-ARM32.apk
           BT="$ANDROID_HOME/build-tools/36.0.0"
-          if [ ! -s "$KEYSTORE" ]; then
-            keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android \
-              -alias androiddebugkey -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA -keysize 2048 -validity 10000
-          fi
           "$BT/apksigner" verify --verbose --print-certs out/Mola-Mobile-ARM32.apk | tee out/signature.txt
           grep -Fq 'Verified using v1 scheme (JAR signing): true' out/signature.txt
           grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature.txt
