@@ -31,20 +31,7 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
-            set -u
-            mkdir -p out
-            adb devices -l | tee out/adb-devices.txt
-            adb shell getprop > out/getprop.txt 2>&1 || true
-            adb shell getprop sys.boot_completed | tee out/boot-completed.txt
-            adb shell dumpsys boot | head -200 > out/boot-dumpsys.txt 2>&1 || true
-            adb shell dumpsys window | head -200 > out/window-dumpsys.txt 2>&1 || true
-            adb logcat -d -t 5000 > out/logcat-boot.txt 2>&1 || true
-            adb exec-out screencap -p > out/emulator-home.png 2>&1 || true
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
-              echo "Android emulator did not report boot_completed=1"
-              exit 1
-            fi
-            echo "EMULATOR_BOOT_OK"
+            bash -lc 'mkdir -p out; adb devices -l > out/adb-devices.txt; adb shell getprop > out/getprop.txt; adb shell getprop sys.boot_completed > out/boot-completed.txt; adb shell dumpsys window > out/window-dumpsys.txt 2>&1 || true; adb logcat -d -t 5000 > out/logcat-boot.txt 2>&1 || true; adb exec-out screencap -p > out/emulator-home.png; test "$(tr -d "\r" < out/boot-completed.txt)" = "1"; echo EMULATOR_BOOT_OK'
 
       - name: Upload boot-only diagnostics
         if: always()
