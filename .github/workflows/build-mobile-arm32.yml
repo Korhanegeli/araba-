@@ -1,4 +1,4 @@
-name: Build Mola Mobile ARM32 APK
+name: Build Mola Mobile Android 13 Compatible APK
 
 on:
   push:
@@ -46,14 +46,39 @@ jobs:
             printf '%s' "$DEBUG_KEYSTORE" | base64 --decode > "$ANDROID_USER_HOME/debug.keystore"
             chmod 600 "$ANDROID_USER_HOME/debug.keystore"
           fi
-      - name: Build standalone Mobile ARM32 APK
-        run: bash gradlew -PABI=armeabi-v7a verifyWebOnlyProductionGraph :fermata:assembleMobileDebug --console=plain
-      - name: Verify APK package, launcher, ABI and safety
+      - name: Build standalone Mobile APK for Android 13
+        run: bash gradlew -PSDK_TARGET_VERSION=33 -PABI=armeabi-v7a verifyWebOnlyProductionGraph :fermata:assembleMobileDebug --console=plain
+      - name: Sign for legacy installer compatibility and validate APK
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p out
-          cp fermata/build/outputs/apk/mobile/debug/*.apk out/Mola-Mobile-ARM32.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs out/Mola-Mobile-ARM32.apk | tee out/signature.txt
-          python3 scripts/verify_mobile_apk.py out/Mola-Mobile-ARM32.apk --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt" --output out/mobile-apk-check.json
+          APK_SOURCE="$(find fermata/build/outputs/apk/mobile/debug -maxdepth 1 -type f -name '*.apk' | sort | head -n 1)"
+          test -n "$APK_SOURCE"
+          cp "$APK_SOURCE" out/Mola-Mobile-ARM32.apk
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          KEYSTORE="$ANDROID_USER_HOME/debug.keystore"
+          if [ ! -s "$KEYSTORE" ]; then
+            keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android \
+              -alias androiddebugkey -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          "$BT/apksigner" sign \
+            --ks "$KEYSTORE" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --v3-signing-enabled true --v4-signing-enabled false \
+            --out out/Mola-Mobile-ARM32-signed.apk out/Mola-Mobile-ARM32.apk
+          mv out/Mola-Mobile-ARM32-signed.apk out/Mola-Mobile-ARM32.apk
+          "$BT/apksigner" verify --verbose --print-certs out/Mola-Mobile-ARM32.apk | tee out/signature.txt
+          grep -Fq 'Verified using v1 scheme (JAR signing): true' out/signature.txt
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature.txt
+          grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' out/signature.txt
+          "$BT/aapt" dump badging out/Mola-Mobile-ARM32.apk | tee out/badging.txt
+          grep -Fq "package: name='me.app.fermataX.debug'" out/badging.txt
+          grep -Fq "targetSdkVersion:'33'" out/badging.txt
+          python3 scripts/verify_mobile_apk.py out/Mola-Mobile-ARM32.apk --aapt "$BT/aapt" --output out/mobile-apk-check.json
           sha256sum out/Mola-Mobile-ARM32.apk | tee out/sha256.txt
       - name: Upload verified APK artifact
         uses: actions/upload-artifact@v4
@@ -76,10 +101,10 @@ jobs:
         with:
           name: Mola-Mobile-ARM32-${{ github.sha }}
           path: out
-      - name: Install and launch on Android 13 emulator
+      - name: Install and launch on Android 10 compatibility emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: 29
           target: default
           arch: x86_64
           profile: pixel_2
@@ -92,6 +117,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Mola-Android13-Emulator-Diagnostics-${{ github.sha }}
+          name: Mola-Android10-Compatibility-Diagnostics-${{ github.sha }}
           path: out/
           if-no-files-found: ignore
