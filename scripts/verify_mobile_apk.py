@@ -43,12 +43,14 @@ with zipfile.ZipFile(a.apk) as z:
             for addon in ["audiobook","chat","cast","gdrive"]:
                 assert ("Lme/aap/fermata/addon/"+addon+"/").encode() not in dex, addon
             assert b"Lme/aap/fermata/addon/web/stremio/" not in dex
+target_sdk = int(re.search(r"targetSdkVersion='([0-9]+)'",badging).group(1))
+assert target_sdk == 33, f"Expected Android 13 target SDK 33, found {target_sdk}"
 with a.apk.open("rb") as f: checksum=hashlib.file_digest(f,"sha256").hexdigest()
 report={"apk":a.apk.name,"sha256":checksum,
 "versionName":re.search(r"versionName='([^']+)'",badging).group(1),
 "versionCode":int(re.search(r"versionCode='([0-9]+)'",badging).group(1)),
 "package":"me.app.fermataX.debug","variant":"mobile","minSdkVersion":int(re.search(r"sdkVersion:'([0-9]+)'",badging).group(1)),
-"targetSdkVersion":int(re.search(r"targetSdkVersion='([0-9]+)'",badging).group(1)),
+"targetSdkVersion":target_sdk,
 "abi": sorted(abis)[0] if abis else "universal-dex-only",
 "forbiddenPermissionsAbsent":forbidden,"debuggable":debuggable,
 "standaloneLauncherPresent":True,"scope":"Static APK checks only; hardware installation and playback remain to be tested."}
