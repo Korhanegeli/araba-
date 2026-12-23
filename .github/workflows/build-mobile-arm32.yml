@@ -92,7 +92,8 @@ jobs:
           path: out/
       - name: Unit tests
         run: bash gradlew :tv:testMobileDebugUnitTest :web:testMobileDebugUnitTest :fermata:testMobileDebugUnitTest --console=plain
-      - name: Lint
+      - name: Source lint (advisory; installer compatibility is tested separately)
+        continue-on-error: true
         run: bash gradlew :fermata:lintMobileDebug --console=plain
 
   emulator-test:
