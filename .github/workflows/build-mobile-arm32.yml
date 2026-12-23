@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mola-mobile-arm32-\${{ github.ref }}
+  group: mola-mobile-arm32-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 90
     env:
       NO_GS: true
-      ANDROID_USER_HOME: \${{ github.workspace }}/.android
+      ANDROID_USER_HOME: ${{ github.workspace }}/.android
     steps:
       - uses: actions/checkout@v6
 
@@ -47,21 +47,21 @@ jobs:
       - name: Restore persistent debug signing key
         uses: actions/cache@v4
         with:
-          path: \${{ github.workspace }}/.android/debug.keystore
+          path: ${{ github.workspace }}/.android/debug.keystore
           key: mola-mobile-debug-keystore-v2
           save-always: true
 
       - name: Restore signing certificate pin
         uses: actions/cache@v4
         with:
-          path: \${{ github.workspace }}/.android/mola-signing-cert.sha256
+          path: ${{ github.workspace }}/.android/mola-signing-cert.sha256
           key: mola-mobile-signing-cert-v1
           save-always: true
 
       - name: Prepare and verify persistent signing key
         shell: bash
         env:
-          DEBUG_KEYSTORE: \${{ secrets.FERMATAX_DEBUG_KEYSTORE_BASE64 }}
+          DEBUG_KEYSTORE: ${{ secrets.FERMATAX_DEBUG_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
           mkdir -p "$ANDROID_USER_HOME"
@@ -150,7 +150,7 @@ jobs:
       - name: Upload verified APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Mola-Mobile-ARM32-\${{ github.sha }}
+          name: Mola-Mobile-ARM32-${{ github.sha }}
           path: out/
           if-no-files-found: error
 
@@ -177,13 +177,13 @@ jobs:
       - name: Download APK built by this workflow
         uses: actions/download-artifact@v4
         with:
-          name: Mola-Mobile-ARM32-\${{ github.sha }}
+          name: Mola-Mobile-ARM32-${{ github.sha }}
           path: out
 
-      - name: Install, launch and verify MOLA on Android \${{ matrix.api-level }}
+      - name: Install, launch and verify MOLA on Android ${{ matrix.api-level }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: \${{ matrix.api-level }}
+          api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
           profile: pixel_2
@@ -252,6 +252,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Mola-Android-\${{ matrix.api-level }}-Compatibility-Diagnostics-\${{ github.sha }}
+          name: Mola-Android-${{ matrix.api-level }}-Compatibility-Diagnostics-${{ github.sha }}
           path: out/
           if-no-files-found: ignore
