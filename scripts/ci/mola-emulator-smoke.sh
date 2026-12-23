@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 APK_PATH="${1:-out/Mola-Mobile-ARM32.apk}"
-PACKAGE_NAME="me.app.fermataX.debug"
+PACKAGE_NAME="${MOLA_PACKAGE_NAME:-me.app.fermataX.debug}"
 OUTPUT_DIR="out"
 
 mkdir -p "$OUTPUT_DIR"
