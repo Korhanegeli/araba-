@@ -102,7 +102,7 @@ jobs:
           echo "Signing certificate SHA-256: $CURRENT_CERT_SHA256"
 
       - name: Build standalone Mobile ARM32 APK for Android 13
-        run: bash gradlew -PSDK_TARGET_VERSION=33 -PABI=armeabi-v7a verifyWebOnlyProductionGraph :fermata:assembleMobileDebug --console=plain
+        run: bash gradlew -PSDK_TARGET_VERSION=33 -PABI=armeabi-v7a -PAPP_ID=me.app.fermataX.korhan verifyWebOnlyProductionGraph :fermata:assembleMobileDebug --console=plain
 
       - name: Sign and validate APK metadata and certificate
         shell: bash
@@ -141,7 +141,7 @@ jobs:
           printf '%s\n' "$APK_CERT_SHA256" > out/signing-cert-sha256.txt
 
           "$BT/aapt" dump badging out/Mola-Mobile-ARM32.apk | tee out/badging.txt
-          grep -Fq "package: name='me.app.fermataX.debug'" out/badging.txt
+          grep -Fq "package: name='me.app.fermataX.korhan.debug'" out/badging.txt
           grep -Fq "sdkVersion:'24'" out/badging.txt
           grep -Fq "targetSdkVersion:'33'" out/badging.txt
           python3 scripts/verify_mobile_apk.py out/Mola-Mobile-ARM32.apk --aapt "$BT/aapt" --output out/mobile-apk-check.json
@@ -193,7 +193,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           emulator-boot-timeout: 900
           disable-animations: true
-          script: bash scripts/ci/mola-emulator-smoke.sh out/Mola-Mobile-ARM32.apk
+          script: MOLA_PACKAGE_NAME=me.app.fermataX.korhan.debug bash scripts/ci/mola-emulator-smoke.sh out/Mola-Mobile-ARM32.apk
 
       - name: Upload emulator diagnostics
         if: always()
