@@ -130,7 +130,7 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             adb install -r -g out/Mola-Mobile-ARM32.apk
             adb shell dumpsys package me.app.fermataX.debug > out/package-before-launch.txt
             adb shell monkey -p me.app.fermataX.debug -c android.intent.category.LAUNCHER 1
