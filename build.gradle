@@ -2,7 +2,7 @@ ext {
     VERSION_CODE = libs.versions.appVersionCode.get().toInteger()
     VERSION_NAME = libs.versions.appVersionName.get()
     SDK_MIN_VERSION = libs.versions.sdkMin.get().toInteger()
-    SDK_TARGET_VERSION = libs.versions.sdkTarget.get().toInteger()
+    SDK_TARGET_VERSION = (project.findProperty('SDK_TARGET_VERSION') ?: libs.versions.sdkTarget.get()).toString().toInteger()
     SDK_COMPILE_VERSION = libs.versions.sdkCompile.get().toInteger()
     localProps = gradle.ext.localProps
 
