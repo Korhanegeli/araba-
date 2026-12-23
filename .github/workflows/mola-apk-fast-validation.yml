@@ -1,0 +1,61 @@
+name: MOLA APK Fast Validation (No Emulator)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mola-apk-fast-validation.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: mola-apk-fast-validation
+  cancel-in-progress: false
+
+jobs:
+  validate-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Download existing APK (no rebuild)
+        uses: actions/download-artifact@v4
+        with:
+          name: Mola-Mobile-ARM32-eccf7275f27b61e456d501d513c00e755c6dbcf7
+          path: out
+          repository: ${{ github.repository }}
+          run-id: 51183924551
+          github-token: ${{ github.token }}
+
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@v3
+
+      - name: Validate package, manifest, signature and DEX
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="out/Mola-Mobile-ARM32.apk"
+          test -s "$APK"
+          sdkmanager "build-tools;35.0.0" >/dev/null
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p out/report
+          sha256sum "$APK" | tee out/report/sha256.txt
+          "$BT/apksigner" verify --verbose --print-certs "$APK" > out/report/signature.txt
+          "$BT/aapt" dump badging "$APK" > out/report/badging.txt
+          "$BT/aapt" dump permissions "$APK" > out/report/permissions.txt
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$APK" > out/report/manifest.xml
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex list "$APK" > out/report/dex-list.txt
+          unzip -l "$APK" > out/report/archive-list.txt
+          grep -q "package: name='me.app.fermataX.debug'" out/report/badging.txt
+          grep -q "launchable-activity:" out/report/badging.txt
+          grep -q "classes.dex" out/report/archive-list.txt
+          echo "STATIC_APK_VALIDATION_PASSED" | tee out/report/result.txt
+
+      - name: Upload validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOLA-APK-Fast-Validation-${{ github.run_id }}
+          path: out/
+          if-no-files-found: ignore
