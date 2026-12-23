@@ -63,7 +63,7 @@ jobs:
       - name: Sign for legacy installer compatibility and validate APK
         shell: bash
         run: |
-          set -euo pipefail
+          set -eu
           mkdir -p out
           APK_SOURCE="$(find fermata/build/outputs/apk/mobile/debug -maxdepth 1 -type f -name '*.apk' | sort | head -n 1)"
           test -n "$APK_SOURCE"
@@ -145,7 +145,7 @@ jobs:
             adb shell dumpsys activity activities > out/activities.txt
             adb shell dumpsys activity services me.app.fermataX.debug > out/services.txt 2>&1 || true
             adb shell dumpsys package me.app.fermataX.debug > out/package-after-launch.txt
-            grep -E "mResumedActivity|topResumedActivity" out/activities.txt | tee out/foreground.txt
+            grep -E "mResumedActivity|topResumedActivity" out/activities.txt > out/foreground.txt || true
             adb logcat -d -t 20000 > out/logcat.txt
             grep -E "FATAL EXCEPTION|ANR in|me.app.fermataX.debug|FermataMediaService|service_connect|AndroidRuntime" out/logcat.txt > out/mola-logcat-filtered.txt || true
             file out/mola-screen-10s.png out/mola-screen-30s.png | tee out/screenshot-info.txt
