@@ -41,35 +41,7 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
-            set -euo pipefail
-            mkdir -p out
-            test -s out/Mola-Mobile-ARM32.apk
-            sha256sum out/Mola-Mobile-ARM32.apk | tee out/apk-sha256.txt
-            adb install -r -g out/Mola-Mobile-ARM32.apk
-            adb shell dumpsys package me.app.fermataX.debug > out/package-before-launch.txt
-            adb shell monkey -p me.app.fermataX.debug -c android.intent.category.LAUNCHER 1
-            sleep 10
-            adb exec-out screencap -p > out/mola-screen-10s.png
-            adb shell uiautomator dump /sdcard/mola-window-10s.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/mola-window-10s.xml > out/window-10s.xml || true
-            sleep 20
-            adb exec-out screencap -p > out/mola-screen-30s.png
-            adb shell uiautomator dump /sdcard/mola-window-30s.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/mola-window-30s.xml > out/window-30s.xml || true
-            adb shell dumpsys activity activities > out/activities.txt
-            adb shell dumpsys package me.app.fermataX.debug > out/package-after-launch.txt
-            adb logcat -d -t 20000 > out/logcat.txt
-            grep -E "FATAL EXCEPTION|ANR in|me.app.fermataX.debug|AndroidRuntime" out/logcat.txt > out/mola-logcat-filtered.txt || true
-            file out/mola-screen-10s.png out/mola-screen-30s.png | tee out/screenshot-info.txt
-            if grep -q "ANR in me.app.fermataX.debug" out/logcat.txt || grep -A 8 "FATAL EXCEPTION" out/logcat.txt | grep -q "Process: me.app.fermataX.debug"; then
-              echo "MOLA process crashed or ANR"
-              exit 1
-            fi
-            grep -E "mResumedActivity|topResumedActivity" out/activities.txt | tee out/foreground.txt
-            grep -q "me.app.fermataX.debug" out/foreground.txt
-            ! grep -q "ANR in com.android.systemui" out/logcat.txt
-            grep -q 'package="me.app.fermataX.debug"' out/window-30s.xml
-            grep -E 'package="me.app.fermataX.debug"[^>]*(text="[^"]{2,}"|content-desc="[^"]{2,}")' out/window-30s.xml
+            bash -lc 'set -euo pipefail; mkdir -p out; test -s out/Mola-Mobile-ARM32.apk; sha256sum out/Mola-Mobile-ARM32.apk > out/apk-sha256.txt; adb install -r -g out/Mola-Mobile-ARM32.apk; adb shell dumpsys package me.app.fermataX.debug > out/package-before-launch.txt; adb shell monkey -p me.app.fermataX.debug -c android.intent.category.LAUNCHER 1; sleep 10; adb exec-out screencap -p > out/mola-screen-10s.png; adb shell uiautomator dump /sdcard/mola-window-10s.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/mola-window-10s.xml > out/window-10s.xml || true; sleep 20; adb exec-out screencap -p > out/mola-screen-30s.png; adb shell uiautomator dump /sdcard/mola-window-30s.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/mola-window-30s.xml > out/window-30s.xml || true; adb shell dumpsys activity activities > out/activities.txt; adb shell dumpsys package me.app.fermataX.debug > out/package-after-launch.txt; adb logcat -d -t 20000 > out/logcat.txt; grep -E "FATAL EXCEPTION|ANR in|me.app.fermataX.debug|AndroidRuntime" out/logcat.txt > out/mola-logcat-filtered.txt || true; file out/mola-screen-10s.png out/mola-screen-30s.png > out/screenshot-info.txt; grep -E "mResumedActivity|topResumedActivity" out/activities.txt > out/foreground.txt; ! grep -q "ANR in me.app.fermataX.debug" out/logcat.txt; ! grep -A 8 "FATAL EXCEPTION" out/logcat.txt | grep -q "Process: me.app.fermataX.debug"; grep -q "me.app.fermataX.debug" out/foreground.txt; ! grep -q "ANR in com.android.systemui" out/logcat.txt; grep -q \'package="me.app.fermataX.debug"\' out/window-30s.xml; grep -E \'package="me.app.fermataX.debug"[^>]*(text="[^"]{2,}"|content-desc="[^"]{2,}")\' out/window-30s.xml'
 
       - name: Upload emulator diagnostics
         if: always()
