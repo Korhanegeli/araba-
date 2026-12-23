@@ -100,6 +100,10 @@ jobs:
   emulator-test:
     needs: mobile-apk
     if: needs.mobile-apk.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [27, 33]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -108,10 +112,10 @@ jobs:
         with:
           name: Mola-Mobile-ARM32-${{ github.sha }}
           path: out
-      - name: Install and launch on Android 13 emulator
+      - name: Install and launch on Android ${{ matrix.api-level }} emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
           profile: pixel_2
@@ -124,6 +128,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Mola-Android13-Compatibility-Diagnostics-${{ github.sha }}
+          name: Mola-Android-${{ matrix.api-level }}-Compatibility-Diagnostics-${{ github.sha }}
           path: out/
           if-no-files-found: ignore
