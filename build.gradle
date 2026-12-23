@@ -95,6 +95,14 @@ subprojects {
 
         testOptions {
             unitTests.returnDefaultValues = true
+            // Robolectric fetches Android framework jars at test runtime using
+            // its own HttpURLConnection-based resolver. Use Maven Central's
+            // canonical host rather than repo1 to avoid the intermittent
+            // runtime-download failures seen on CI.
+            unitTests.all {
+                systemProperty 'robolectric.dependency.repo.id', 'mavenCentral'
+                systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            }
         }
 
         // AGP 9.2.1's inferred-thread dataflow can enter a non-terminating
