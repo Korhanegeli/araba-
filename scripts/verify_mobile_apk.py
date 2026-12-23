@@ -23,6 +23,7 @@ forbidden=["SYSTEM_ALERT_WINDOW","MANAGE_EXTERNAL_STORAGE","WRITE_SETTINGS","DIS
 for name in forbidden:
     assert "name='android.permission."+name+"'" not in permissions, name
 debuggable = "application-debuggable" in badging
+assert not debuggable, "APK must not be debuggable"
 assert "BIND_ACCESSIBILITY_SERVICE" not in manifest
 assert "xposedmodule" not in manifest
 assert "package: name='me.app.fermataX.debug'" in badging, badging
