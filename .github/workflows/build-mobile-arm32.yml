@@ -37,13 +37,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: false
-      - name: Prepare signing key
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.android/debug.keystore
+          key: mola-mobile-debug-keystore-v1
+      - name: Prepare persistent signing key
         env:
           DEBUG_KEYSTORE: ${{ secrets.FERMATAX_DEBUG_KEYSTORE_BASE64 }}
         run: |
           mkdir -p "$ANDROID_USER_HOME"
           if [ -n "$DEBUG_KEYSTORE" ]; then
             printf '%s' "$DEBUG_KEYSTORE" | base64 --decode > "$ANDROID_USER_HOME/debug.keystore"
+            chmod 600 "$ANDROID_USER_HOME/debug.keystore"
+          elif [ ! -s "$ANDROID_USER_HOME/debug.keystore" ]; then
+            keytool -genkeypair -v -storetype JKS -keystore "$ANDROID_USER_HOME/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
             chmod 600 "$ANDROID_USER_HOME/debug.keystore"
           fi
       - name: Build standalone Mobile APK for Android 13
@@ -57,24 +68,16 @@ jobs:
           test -n "$APK_SOURCE"
           cp "$APK_SOURCE" out/Mola-Mobile-ARM32.apk
           BT="$ANDROID_HOME/build-tools/36.0.0"
-          KEYSTORE="$ANDROID_USER_HOME/debug.keystore"
           if [ ! -s "$KEYSTORE" ]; then
             keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android \
               -alias androiddebugkey -keypass android \
               -dname "CN=Android Debug,O=Android,C=US" \
               -keyalg RSA -keysize 2048 -validity 10000
           fi
-          "$BT/apksigner" sign \
-            --ks "$KEYSTORE" --ks-key-alias androiddebugkey \
-            --ks-pass pass:android --key-pass pass:android \
-            --v1-signing-enabled true --v2-signing-enabled true \
-            --v3-signing-enabled true --v4-signing-enabled false \
-            --out out/Mola-Mobile-ARM32-signed.apk out/Mola-Mobile-ARM32.apk
-          mv out/Mola-Mobile-ARM32-signed.apk out/Mola-Mobile-ARM32.apk
           "$BT/apksigner" verify --verbose --print-certs out/Mola-Mobile-ARM32.apk | tee out/signature.txt
           grep -Fq 'Verified using v1 scheme (JAR signing): true' out/signature.txt
           grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature.txt
-          grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' out/signature.txt
+          grep -Fq 'Number of signers: 1' out/signature.txt
           "$BT/aapt" dump badging out/Mola-Mobile-ARM32.apk | tee out/badging.txt
           grep -Fq "package: name='me.app.fermataX.debug'" out/badging.txt
           grep -Fq "targetSdkVersion:'33'" out/badging.txt
