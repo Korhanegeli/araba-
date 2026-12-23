@@ -1,4 +1,4 @@
-name: MOLA Existing APK Smoke Test (Android 10 Lightweight)
+name: MOLA Verified Reference APK Smoke Test (Android 10)
 
 on:
   push:
@@ -11,65 +11,90 @@ permissions:
   contents: read
 
 concurrency:
-  group: mola-existing-apk-smoke-test
+  group: mola-reference-apk-android10-smoke
   cancel-in-progress: false
 
 jobs:
   emulator-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
-      - name: Download previously verified APK (no rebuild)
+      - name: Download known-good Android 13-verified APK (no rebuild)
         uses: actions/download-artifact@v4
         with:
-          name: Mola-Mobile-ARM32-eccf7275f27b61e456d501d513c00e755c6dbcf7
+          name: Mola-Mobile-ARM32-17d1559fca39ee3e8fa2a5e6895d465b54338374
           path: out
           repository: ${{ github.repository }}
-          run-id: 51183924551
+          run-id: 51131612327
           github-token: ${{ github.token }}
 
-      - name: Install and launch on lightweight Android emulator
+      - name: Install, launch and verify reference APK on Android 10
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 29
           target: default
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 4 -skin 720x1280
-          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 4 -skin 720x1280 -no-metrics
+          emulator-boot-timeout: 900
           disable-animations: true
           script: |
-            set -eu
+            set -euo pipefail
             mkdir -p out
             test -s out/Mola-Mobile-ARM32.apk
-            sha256sum out/Mola-Mobile-ARM32.apk > out/apk-sha256.txt
+            sha256sum out/Mola-Mobile-ARM32.apk | tee out/apk-sha256.txt
+
+            adb wait-for-device
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
-            adb install -r -g out/Mola-Mobile-ARM32.apk > out/install.txt 2>&1
-            adb shell dumpsys package me.app.fermataX.debug > out/package.txt 2>&1 || true
-            adb shell monkey -p me.app.fermataX.debug -c android.intent.category.LAUNCHER 1 > out/launch.txt 2>&1 || true
-            sleep 15
-            adb exec-out screencap -p > out/mola-screen-15s.png
-            adb shell uiautomator dump /sdcard/mola-window.xml > out/uiautomator.txt 2>&1 || true
-            adb shell cat /sdcard/mola-window.xml > out/window.xml 2>&1 || true
-            adb shell input tap 360 800 || true
-            sleep 10
-            adb exec-out screencap -p > out/mola-screen-25s.png
-            adb shell dumpsys activity activities > out/activities.txt 2>&1 || true
-            adb shell dumpsys package me.app.fermataX.debug > out/package-after.txt 2>&1 || true
-            adb logcat -d -t 12000 > out/logcat.txt 2>&1 || true
-            grep -E 'mResumedActivity|topResumedActivity' out/activities.txt > out/foreground.txt || true
-            grep -E 'ANR in|FATAL EXCEPTION|me.app.fermataX.debug|AndroidRuntime' out/logcat.txt > out/filtered-logcat.txt || true
-            file out/mola-screen-15s.png out/mola-screen-25s.png > out/screenshot-info.txt 2>&1 || true
-            echo "Captured launch diagnostics."
 
-      - name: Upload emulator diagnostics
+            adb install -r -g out/Mola-Mobile-ARM32.apk | tee out/install.txt
+            adb shell dumpsys package me.app.fermataX.debug > out/package-before-launch.txt
+            adb shell monkey -p me.app.fermataX.debug -c android.intent.category.LAUNCHER 1 | tee out/launch.txt
+
+            FOUND_FOREGROUND=0
+            for attempt in $(seq 1 30); do
+              adb shell dumpsys activity activities > out/activities-current.txt
+              if grep -E 'mResumedActivity|topResumedActivity' out/activities-current.txt | grep -q 'me.app.fermataX.debug'; then
+                FOUND_FOREGROUND=1
+                break
+              fi
+              sleep 2
+            done
+
+            sleep 8
+            adb exec-out screencap -p > out/mola-screen-final.png
+            adb shell uiautomator dump /sdcard/mola-window.xml > out/uiautomator.txt 2>&1
+            adb pull /sdcard/mola-window.xml out/window.xml > out/window-pull.txt 2>&1
+            adb shell dumpsys activity activities > out/activities.txt
+            adb shell dumpsys package me.app.fermataX.debug > out/package-after-launch.txt
+            adb logcat -d -t 16000 > out/logcat.txt
+            grep -E 'mResumedActivity|topResumedActivity' out/activities.txt > out/foreground.txt || true
+            grep -E 'FATAL EXCEPTION|ANR in|me.app.fermataX.debug|AndroidRuntime' out/logcat.txt > out/filtered-logcat.txt || true
+            file out/mola-screen-final.png | tee out/screenshot-info.txt
+
+            if [ "$FOUND_FOREGROUND" -ne 1 ] || ! grep -q 'me.app.fermataX.debug' out/foreground.txt; then
+              echo "::error::Reference MOLA APK did not become the resumed foreground activity."
+              exit 1
+            fi
+            if grep -q 'ANR in me.app.fermataX.debug' out/logcat.txt; then
+              echo "::error::Reference MOLA APK reported an ANR."
+              exit 1
+            fi
+            if grep -A 8 'FATAL EXCEPTION' out/logcat.txt | grep -q 'Process: me.app.fermataX.debug'; then
+              echo "::error::Reference MOLA APK crashed."
+              exit 1
+            fi
+            grep -q 'package="me.app.fermataX.debug"' out/window.xml
+            grep -E 'package="me.app.fermataX.debug"[^>]*(text="[^"]{2,}"|content-desc="[^"]{2,}")' out/window.xml
+
+      - name: Upload reference APK diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MOLA-Android10-Lightweight-Diagnostics-${{ github.run_id }}
+          name: MOLA-Android10-Reference-Diagnostics-${{ github.run_id }}
           path: out/
           if-no-files-found: ignore
