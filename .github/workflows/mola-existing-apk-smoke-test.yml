@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/mola-existing-apk-smoke-test.yml'
       - 'scripts/ci/mola-emulator-smoke.sh'
+      - 'scripts/ci/verify-mola-screenshot.py'
 
 permissions:
   actions: read
