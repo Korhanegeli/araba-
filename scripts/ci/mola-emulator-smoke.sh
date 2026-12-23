@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+APK_PATH="${1:-out/Mola-Mobile-ARM32.apk}"
+PACKAGE_NAME="me.app.fermataX.debug"
+OUTPUT_DIR="out"
+
+mkdir -p "$OUTPUT_DIR"
+test -s "$APK_PATH"
+sha256sum "$APK_PATH" | tee "$OUTPUT_DIR/apk-sha256.txt"
+
+adb wait-for-device
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb logcat -c
+
+adb install -r -g "$APK_PATH" | tee "$OUTPUT_DIR/install.txt"
+adb shell dumpsys package "$PACKAGE_NAME" > "$OUTPUT_DIR/package-before-launch.txt"
+adb shell monkey -p "$PACKAGE_NAME" -c android.intent.category.LAUNCHER 1 | tee "$OUTPUT_DIR/launch.txt"
+
+FOUND_FOREGROUND=0
+for attempt in $(seq 1 60); do
+  adb shell dumpsys activity activities > "$OUTPUT_DIR/activities-current.txt"
+  if grep -E 'mResumedActivity|topResumedActivity' "$OUTPUT_DIR/activities-current.txt" | grep -q "$PACKAGE_NAME"; then
+    FOUND_FOREGROUND=1
+    break
+  fi
+  sleep 2
+done
+
+sleep 8
+adb exec-out screencap -p > "$OUTPUT_DIR/mola-screen-final.png"
+adb shell uiautomator dump /sdcard/mola-window.xml > "$OUTPUT_DIR/uiautomator.txt" 2>&1
+adb pull /sdcard/mola-window.xml "$OUTPUT_DIR/window.xml" > "$OUTPUT_DIR/window-pull.txt" 2>&1
+adb shell dumpsys activity activities > "$OUTPUT_DIR/activities.txt"
+adb shell dumpsys package "$PACKAGE_NAME" > "$OUTPUT_DIR/package-after-launch.txt"
+adb shell dumpsys activity services "$PACKAGE_NAME" > "$OUTPUT_DIR/services.txt" 2>&1 || true
+adb logcat -d -t 20000 > "$OUTPUT_DIR/logcat.txt"
+grep -E 'mResumedActivity|topResumedActivity' "$OUTPUT_DIR/activities.txt" > "$OUTPUT_DIR/foreground.txt" || true
+grep -E 'FATAL EXCEPTION|ANR in|me.app.fermataX.debug|FermataMediaService|service_connect|AndroidRuntime' "$OUTPUT_DIR/logcat.txt" > "$OUTPUT_DIR/mola-logcat-filtered.txt" || true
+file "$OUTPUT_DIR/mola-screen-final.png" | tee "$OUTPUT_DIR/screenshot-info.txt"
+
+if [ "$FOUND_FOREGROUND" -ne 1 ] || ! grep -q "$PACKAGE_NAME" "$OUTPUT_DIR/foreground.txt"; then
+  echo "::error::MOLA did not become the resumed foreground activity."
+  exit 1
+fi
+
+if grep -q "ANR in $PACKAGE_NAME" "$OUTPUT_DIR/logcat.txt"; then
+  echo "::error::MOLA reported an ANR."
+  exit 1
+fi
+if grep -A 8 'FATAL EXCEPTION' "$OUTPUT_DIR/logcat.txt" | grep -q "Process: $PACKAGE_NAME"; then
+  echo "::error::MOLA crashed during launch."
+  exit 1
+fi
+if grep -q 'ANR in com.android.systemui' "$OUTPUT_DIR/logcat.txt"; then
+  echo "::error::Android System UI became unresponsive; emulator result is invalid."
+  exit 1
+fi
+
+python3 - "$OUTPUT_DIR/window.xml" "$PACKAGE_NAME" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+path, package = sys.argv[1], sys.argv[2]
+root = ET.parse(path).getroot()
+matching = [
+    node for node in root.iter("node")
+    if node.attrib.get("package") == package
+]
+if not matching:
+    raise SystemExit(f"No accessibility nodes owned by {package} were found.")
+visible = [
+    node for node in matching
+    if node.attrib.get("text", "").strip()
+    or node.attrib.get("content-desc", "").strip()
+]
+if not visible:
+    raise SystemExit(f"No visible text/content description found in {package} UI.")
+for node in visible[:12]:
+    print(
+        "UI:",
+        node.attrib.get("class", ""),
+        node.attrib.get("text", "") or node.attrib.get("content-desc", "")
+    )
+PY
+
+echo "MOLA emulator smoke test passed on API level ${ANDROID_API_LEVEL:-unknown}."
