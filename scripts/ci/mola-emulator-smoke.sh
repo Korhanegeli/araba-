@@ -86,4 +86,4 @@ for node in visible[:12]:
     )
 PY
 
-echo "MOLA emulator smoke test passed on API level ${ANDROID_API_LEVEL:-unknown}."
+python3 scripts/ci/verify-mola-screenshot.py "$OUTPUT_DIR/mola-screen-final.png"\n\necho "MOLA emulator smoke test passed on API level ${ANDROID_API_LEVEL:-unknown}."
