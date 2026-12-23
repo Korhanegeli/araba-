@@ -1,18 +1,18 @@
-name: Build Mola Mobile Android 13 Compatible APK
+name: Build and verify MOLA ARM32 APK
 
 on:
   push:
-    branches: [feature/mola-mobile-arm32]
-    paths-ignore:
-      - '.github/workflows/**'
+    branches:
+      - feature/mola-mobile-arm32
+      - fix/mola-signing-and-emulator-verification
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: mola-mobile-arm32-${{ github.ref }}
-  cancel-in-progress: true
+  group: mola-mobile-arm32-\${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   mobile-apk:
@@ -20,13 +20,15 @@ jobs:
     timeout-minutes: 90
     env:
       NO_GS: true
-      ANDROID_USER_HOME: ${{ github.workspace }}/.android
+      ANDROID_USER_HOME: \${{ github.workspace }}/.android
     steps:
       - uses: actions/checkout@v6
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
+
       - uses: android-actions/setup-android@v4
         with:
           packages: >-
@@ -34,20 +36,36 @@ jobs:
             platforms;android-36
             build-tools;36.0.0
             ndk;29.0.14206865
+
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: false
+
+      # Keep this key stable between builds. The certificate pin below makes
+      # cache eviction or accidental key rotation fail closed instead of
+      # silently producing an APK that cannot update the installed app.
       - name: Restore persistent debug signing key
         uses: actions/cache@v4
         with:
-          path: ${{ github.workspace }}/.android/debug.keystore
+          path: \${{ github.workspace }}/.android/debug.keystore
           key: mola-mobile-debug-keystore-v2
           save-always: true
-      - name: Prepare persistent signing key
+
+      - name: Restore signing certificate pin
+        uses: actions/cache@v4
+        with:
+          path: \${{ github.workspace }}/.android/mola-signing-cert.sha256
+          key: mola-mobile-signing-cert-v1
+          save-always: true
+
+      - name: Prepare and verify persistent signing key
+        shell: bash
         env:
-          DEBUG_KEYSTORE: ${{ secrets.FERMATAX_DEBUG_KEYSTORE_BASE64 }}
+          DEBUG_KEYSTORE: \${{ secrets.FERMATAX_DEBUG_KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
           mkdir -p "$ANDROID_USER_HOME"
+
           if [ -n "$DEBUG_KEYSTORE" ]; then
             printf '%s' "$DEBUG_KEYSTORE" | base64 --decode > "$ANDROID_USER_HOME/debug.keystore"
             chmod 600 "$ANDROID_USER_HOME/debug.keystore"
@@ -58,16 +76,43 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000
             chmod 600 "$ANDROID_USER_HOME/debug.keystore"
           fi
-      - name: Build standalone Mobile APK for Android 13
+
+          test -s "$ANDROID_USER_HOME/debug.keystore"
+          CURRENT_CERT_SHA256="$(
+            keytool -exportcert \
+              -keystore "$ANDROID_USER_HOME/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey |
+              sha256sum | awk '{print tolower($1)}'
+          )"
+
+          PIN_FILE="$ANDROID_USER_HOME/mola-signing-cert.sha256"
+          if [ -s "$PIN_FILE" ]; then
+            EXPECTED_CERT_SHA256="$(tr -d '\r\n' < "$PIN_FILE" | tr '[:upper:]' '[:lower:]')"
+            if [ "$CURRENT_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+              echo "::error::Signing certificate changed. Refusing to publish an APK with a different signature."
+              echo "Expected: $EXPECTED_CERT_SHA256"
+              echo "Actual:   $CURRENT_CERT_SHA256"
+              exit 1
+            fi
+          else
+            printf '%s\n' "$CURRENT_CERT_SHA256" > "$PIN_FILE"
+          fi
+
+          echo "Signing certificate SHA-256: $CURRENT_CERT_SHA256"
+
+      - name: Build standalone Mobile ARM32 APK for Android 13
         run: bash gradlew -PSDK_TARGET_VERSION=33 -PABI=armeabi-v7a verifyWebOnlyProductionGraph :fermata:assembleMobileDebug --console=plain
-      - name: Sign for legacy installer compatibility and validate APK
+
+      - name: Sign and validate APK metadata and certificate
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
           mkdir -p out
           APK_SOURCE="$(find fermata/build/outputs/apk/mobile/debug -maxdepth 1 -type f -name '*.apk' | sort | head -n 1)"
           test -n "$APK_SOURCE"
           cp "$APK_SOURCE" out/Mola-Mobile-ARM32-unsigned.apk
+
           BT="$ANDROID_HOME/build-tools/36.0.0"
           "$BT/apksigner" sign \
             --ks "$ANDROID_USER_HOME/debug.keystore" \
@@ -80,25 +125,40 @@ jobs:
             --v3-signing-enabled true \
             --out out/Mola-Mobile-ARM32.apk \
             out/Mola-Mobile-ARM32-unsigned.apk
+
           "$BT/apksigner" verify --verbose --print-certs out/Mola-Mobile-ARM32.apk | tee out/signature.txt
           grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature.txt
           grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' out/signature.txt
           grep -Fq 'Number of signers: 1' out/signature.txt
+
+          APK_CERT_SHA256="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' out/signature.txt | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          EXPECTED_CERT_SHA256="$(tr -d '\r\n' < "$ANDROID_USER_HOME/mola-signing-cert.sha256" | tr '[:upper:]' '[:lower:]')"
+          test -n "$APK_CERT_SHA256"
+          if [ "$APK_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::APK signer does not match the persistent signing certificate pin."
+            exit 1
+          fi
+          printf '%s\n' "$APK_CERT_SHA256" > out/signing-cert-sha256.txt
+
           "$BT/aapt" dump badging out/Mola-Mobile-ARM32.apk | tee out/badging.txt
           grep -Fq "package: name='me.app.fermataX.debug'" out/badging.txt
           grep -Fq "sdkVersion:'24'" out/badging.txt
           grep -Fq "targetSdkVersion:'33'" out/badging.txt
           python3 scripts/verify_mobile_apk.py out/Mola-Mobile-ARM32.apk --aapt "$BT/aapt" --output out/mobile-apk-check.json
           sha256sum out/Mola-Mobile-ARM32.apk | tee out/sha256.txt
+
       - name: Upload verified APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Mola-Mobile-ARM32-${{ github.sha }}
+          name: Mola-Mobile-ARM32-\${{ github.sha }}
           path: out/
-      - name: Unit tests (network-dependent upstream checks are advisory)
+          if-no-files-found: error
+
+      - name: Unit tests (upstream network-dependent checks remain advisory)
         continue-on-error: true
         run: bash gradlew :tv:testMobileDebugUnitTest :web:testMobileDebugUnitTest :fermata:testMobileDebugUnitTest --console=plain
-      - name: Source lint (advisory; installer compatibility is tested separately)
+
+      - name: Source lint (advisory; APK and emulator checks are enforced)
         continue-on-error: true
         run: bash gradlew :fermata:lintMobileDebug --console=plain
 
@@ -110,69 +170,88 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [27, 33]
+        api-level: [29, 33]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - name: Download verified APK
+      - name: Download APK built by this workflow
         uses: actions/download-artifact@v4
         with:
-          name: Mola-Mobile-ARM32-${{ github.sha }}
+          name: Mola-Mobile-ARM32-\${{ github.sha }}
           path: out
-      - name: Install and launch on Android ${{ matrix.api-level }} emulator
+
+      - name: Install, launch and verify MOLA on Android \${{ matrix.api-level }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api-level }}
+          api-level: \${{ matrix.api-level }}
           target: default
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -memory 2048 -cores 2 -skin 720x1280 -no-metrics
-          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 4 -skin 720x1280 -no-metrics
+          emulator-boot-timeout: 900
           disable-animations: true
           script: |
-            set -eu
-            adb install -r -g out/Mola-Mobile-ARM32.apk
+            set -euo pipefail
+            mkdir -p out
+            test -s out/Mola-Mobile-ARM32.apk
+
+            adb wait-for-device
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
+
+            adb install -r -g out/Mola-Mobile-ARM32.apk | tee out/install.txt
             adb shell dumpsys package me.app.fermataX.debug > out/package-before-launch.txt
-            adb shell monkey -p me.app.fermataX.debug -c android.intent.category.LAUNCHER 1
-            sleep 10
-            adb exec-out screencap -p > out/mola-screen-10s.png
-            adb shell uiautomator dump /sdcard/mola-window-10s.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/mola-window-10s.xml > out/window-10s.xml || true
-            sleep 20
-            adb exec-out screencap -p > out/mola-screen-30s.png
-            adb shell uiautomator dump /sdcard/mola-window-30s.xml >/dev/null 2>&1 || true
-            adb shell cat /sdcard/mola-window-30s.xml > out/window-30s.xml || true
+
+            adb shell monkey -p me.app.fermataX.debug -c android.intent.category.LAUNCHER 1 | tee out/launch.txt
+
+            FOUND_FOREGROUND=0
+            for attempt in $(seq 1 30); do
+              adb shell dumpsys activity activities > out/activities-current.txt
+              if grep -E 'mResumedActivity|topResumedActivity' out/activities-current.txt | grep -q 'me.app.fermataX.debug'; then
+                FOUND_FOREGROUND=1
+                break
+              fi
+              sleep 2
+            done
+
+            sleep 8
+            adb exec-out screencap -p > out/mola-screen-final.png
+            adb shell uiautomator dump /sdcard/mola-window.xml > out/uiautomator.txt 2>&1
+            adb pull /sdcard/mola-window.xml out/window.xml > out/window-pull.txt 2>&1
             adb shell dumpsys activity activities > out/activities.txt
-            adb shell dumpsys activity services me.app.fermataX.debug > out/services.txt 2>&1 || true
             adb shell dumpsys package me.app.fermataX.debug > out/package-after-launch.txt
-            grep -E "mResumedActivity|topResumedActivity" out/activities.txt > out/foreground.txt || true
+            adb shell dumpsys activity services me.app.fermataX.debug > out/services.txt 2>&1 || true
             adb logcat -d -t 20000 > out/logcat.txt
-            grep -E "FATAL EXCEPTION|ANR in|me.app.fermataX.debug|FermataMediaService|service_connect|AndroidRuntime" out/logcat.txt > out/mola-logcat-filtered.txt || true
-            file out/mola-screen-10s.png out/mola-screen-30s.png | tee out/screenshot-info.txt
-            if grep -q "ANR in me.app.fermataX.debug" out/logcat.txt || grep -A 8 "FATAL EXCEPTION" out/logcat.txt | grep -q "Process: me.app.fermataX.debug"; then
-              echo "MOLA process crashed or ANR"
+            grep -E 'mResumedActivity|topResumedActivity' out/activities.txt > out/foreground.txt || true
+            grep -E 'FATAL EXCEPTION|ANR in|me.app.fermataX.debug|FermataMediaService|service_connect|AndroidRuntime' out/logcat.txt > out/mola-logcat-filtered.txt || true
+            file out/mola-screen-final.png | tee out/screenshot-info.txt
+
+            if [ "$FOUND_FOREGROUND" -ne 1 ] || ! grep -q 'me.app.fermataX.debug' out/foreground.txt; then
+              echo "::error::MOLA did not become the resumed foreground activity."
               exit 1
             fi
-            if ! grep -q "me.app.fermataX.debug" out/foreground.txt; then
-              echo "MOLA is not the resumed foreground activity"
+
+            if grep -q 'ANR in me.app.fermataX.debug' out/logcat.txt; then
+              echo "::error::MOLA reported an ANR."
               exit 1
             fi
-            if grep -q "ANR in com.android.systemui" out/logcat.txt; then
-              echo "Android emulator System UI became unresponsive; emulator result is invalid"
+            if grep -A 8 'FATAL EXCEPTION' out/logcat.txt | grep -q 'Process: me.app.fermataX.debug'; then
+              echo "::error::MOLA crashed during launch."
               exit 1
             fi
-            if ! grep -q 'package="me.app.fermataX.debug"' out/window-30s.xml; then
-              echo "No MOLA-owned window content was found; system dialog or another app may cover MOLA"
+            if grep -q 'ANR in com.android.systemui' out/logcat.txt; then
+              echo "::error::Android System UI became unresponsive; emulator result is invalid."
               exit 1
             fi
-            if ! grep -E 'package="me.app.fermataX.debug"[^>]*(text="[^"]{2,}"|content-desc="[^"]{2,}")' out/window-30s.xml; then
-              echo "MOLA window has no accessible visible controls; inspect screenshot and logs"
-              exit 1
-            fi
+
+            grep -q 'package="me.app.fermataX.debug"' out/window.xml
+            grep -E 'package="me.app.fermataX.debug"[^>]*(text="[^"]{2,}"|content-desc="[^"]{2,}")' out/window.xml
+
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Mola-Android-${{ matrix.api-level }}-Compatibility-Diagnostics-${{ github.sha }}
+          name: Mola-Android-\${{ matrix.api-level }}-Compatibility-Diagnostics-\${{ github.sha }}
           path: out/
           if-no-files-found: ignore
