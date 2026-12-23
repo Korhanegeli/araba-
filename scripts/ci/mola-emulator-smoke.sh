@@ -53,7 +53,7 @@ for node in root.iter("node"):
     rid = node.attrib.get("resource-id", "")
     text = node.attrib.get("text", "").strip().lower()
     if rid == "android:id/ok" or text in ("got it", "anladım"):
-        match = re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]", node.attrib.get("bounds", ""))
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
         if match:
             x1, y1, x2, y2 = map(int, match.groups())
             print((x1+x2)//2, (y1+y2)//2)
