@@ -78,8 +78,9 @@ jobs:
             --v2-signing-enabled true \
             --out out/Mola-Mobile-ARM32.apk \
             out/Mola-Mobile-ARM32-unsigned.apk
+          "$BT/apksigner" verify --verbose --min-sdk-version 23 --print-certs out/Mola-Mobile-ARM32.apk | tee out/signature-api23.txt
           "$BT/apksigner" verify --verbose --print-certs out/Mola-Mobile-ARM32.apk | tee out/signature.txt
-          grep -Fq 'Verified using v1 scheme (JAR signing): true' out/signature.txt
+          grep -Fq 'Verified using v1 scheme (JAR signing): true' out/signature-api23.txt
           grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature.txt
           grep -Fq 'Number of signers: 1' out/signature.txt
           "$BT/aapt" dump badging out/Mola-Mobile-ARM32.apk | tee out/badging.txt
