@@ -7,6 +7,7 @@ from pathlib import Path
 p=argparse.ArgumentParser()
 p.add_argument("apk", type=Path)
 p.add_argument("--aapt", required=True)
+p.add_argument("--expected-package", default="me.app.fermataX.debug", help="Expected Android application ID")
 p.add_argument("--output", type=Path)
 a=p.parse_args()
 
@@ -26,7 +27,7 @@ debuggable = "application-debuggable" in badging
 assert not debuggable, "APK must not be debuggable"
 assert "BIND_ACCESSIBILITY_SERVICE" not in manifest
 assert "xposedmodule" not in manifest
-assert "package: name='me.app.fermataX.debug'" in badging, badging
+assert f"package: name='{a.expected_package}'" in badging, badging
 assert "me.aap.fermata.ui.activity.MainActivity" in manifest
 assert "android.intent.category.LAUNCHER" in manifest, "Standalone launcher activity missing"
 removed=["AccessibilityEventDispatcherService","XposedEventDispatcherService","Xposed","Su",
@@ -53,7 +54,7 @@ with a.apk.open("rb") as f: checksum=hashlib.file_digest(f,"sha256").hexdigest()
 report={"apk":a.apk.name,"sha256":checksum,
 "versionName":re.search(r"versionName='([^']+)'",badging).group(1),
 "versionCode":int(re.search(r"versionCode='([0-9]+)'",badging).group(1)),
-"package":"me.app.fermataX.debug","variant":"mobile","minSdkVersion":min_sdk,
+"package":a.expected_package,"variant":"mobile","minSdkVersion":min_sdk,
 "targetSdkVersion":target_sdk,
 "abi": sorted(abis)[0] if abis else "universal-dex-only",
 "forbiddenPermissionsAbsent":forbidden,"debuggable":debuggable,"verifiedSigningSchemes":["V2","V3"],"v1Signing":False,
