@@ -191,7 +191,7 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           script: |
-            set -euo pipefail
+            bash -euo pipefail <<'MOLA_SCRIPT'
             mkdir -p out
             test -s out/Mola-Mobile-ARM32.apk
 
@@ -247,6 +247,7 @@ jobs:
 
             grep -q 'package="me.app.fermataX.debug"' out/window.xml
             grep -E 'package="me.app.fermataX.debug"[^>]*(text="[^"]{2,}"|content-desc="[^"]{2,}")' out/window.xml
+            MOLA_SCRIPT
 
       - name: Upload emulator diagnostics
         if: always()
