@@ -9,7 +9,7 @@ googleServices = "4.4.4"
 
 # SDK
 sdkMin = "24"
-sdkTarget = "36"
+sdkTarget = "33"
 sdkCompile = "36"
 
 # NDK
