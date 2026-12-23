@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Android 13 installability validation is performed by the CI emulator job.
 """Static safety and installability checks for the standalone ARM32-compatible APK."""
 import argparse, hashlib, json, re, subprocess, zipfile
 from pathlib import Path
