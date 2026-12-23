@@ -144,7 +144,7 @@ jobs:
           grep -Fq "package: name='me.app.fermataX.korhan.debug'" out/badging.txt
           grep -Fq "sdkVersion:'24'" out/badging.txt
           grep -Fq "targetSdkVersion:'33'" out/badging.txt
-          python3 scripts/verify_mobile_apk.py out/Mola-Mobile-ARM32.apk --aapt "$BT/aapt" --output out/mobile-apk-check.json
+          python3 scripts/verify_mobile_apk.py out/Mola-Mobile-ARM32.apk --aapt "$BT/aapt" --expected-package me.app.fermataX.korhan.debug --output out/mobile-apk-check.json
           sha256sum out/Mola-Mobile-ARM32.apk | tee out/sha256.txt
 
       - name: Upload verified APK artifact
