@@ -47,7 +47,9 @@ with a.apk.open("rb") as f: checksum=hashlib.file_digest(f,"sha256").hexdigest()
 report={"apk":a.apk.name,"sha256":checksum,
 "versionName":re.search(r"versionName='([^']+)'",badging).group(1),
 "versionCode":int(re.search(r"versionCode='([0-9]+)'",badging).group(1)),
-"package":"me.app.fermataX.debug","variant":"mobile","abi": sorted(abis)[0] if abis else "universal-dex-only",
+"package":"me.app.fermataX.debug","variant":"mobile","minSdkVersion":int(re.search(r"sdkVersion:'([0-9]+)'",badging).group(1)),
+"targetSdkVersion":int(re.search(r"targetSdkVersion='([0-9]+)'",badging).group(1)),
+"abi": sorted(abis)[0] if abis else "universal-dex-only",
 "forbiddenPermissionsAbsent":forbidden,"debuggable":debuggable,
 "standaloneLauncherPresent":True,"scope":"Static APK checks only; hardware installation and playback remain to be tested."}
 if a.output: a.output.write_text(json.dumps(report,indent=2)+chr(10))
