@@ -55,7 +55,7 @@ report={"apk":a.apk.name,"sha256":checksum,
 "package":"me.app.fermataX.debug","variant":"mobile","minSdkVersion":min_sdk,
 "targetSdkVersion":target_sdk,
 "abi": sorted(abis)[0] if abis else "universal-dex-only",
-"forbiddenPermissionsAbsent":forbidden,"debuggable":debuggable,"legacyInstallerSigning":"V1 and V2 signatures required; supports legacy OEM installers",
+"forbiddenPermissionsAbsent":forbidden,"debuggable":debuggable,"verifiedSigningSchemes":["V2","V3"],"v1Signing":False,
 "standaloneLauncherPresent":True,"scope":"Static APK checks only; hardware installation and playback remain to be tested."}
 if a.output: a.output.write_text(json.dumps(report,indent=2)+chr(10))
 print(json.dumps(report,indent=2))
