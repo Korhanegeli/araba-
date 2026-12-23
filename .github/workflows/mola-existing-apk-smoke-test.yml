@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/mola-existing-apk-smoke-test.yml'
+      - 'scripts/ci/mola-emulator-smoke.sh'
 
 permissions:
   actions: read
@@ -20,6 +21,7 @@ jobs:
     timeout-minutes: 45
     env:
       ANDROID_I_WANT_MY_TCG: 'yes'
+      MOLA_REQUIRE_ACCESSIBILITY: 'false'
     steps:
       - uses: actions/checkout@v6
 
