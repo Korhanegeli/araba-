@@ -41,6 +41,15 @@ grep -E 'mResumedActivity|topResumedActivity' "$OUTPUT_DIR/activities.txt" > "$O
 grep -E 'FATAL EXCEPTION|ANR in|me.app.fermataX.debug|FermataMediaService|service_connect|AndroidRuntime' "$OUTPUT_DIR/logcat.txt" > "$OUTPUT_DIR/mola-logcat-filtered.txt" || true
 file "$OUTPUT_DIR/mola-screen-final.png" | tee "$OUTPUT_DIR/screenshot-info.txt"
 
+if grep -Eiq "isn.t responding|is not responding|keeps stopping|has stopped" "$OUTPUT_DIR/window.xml"; then
+  echo "::error::Android displayed a system/app not-responding dialog; emulator result is invalid."
+  exit 1
+fi
+if grep -Eq 'ANR in com\\.android\\.(systemui|phone|providers\\.media)' "$OUTPUT_DIR/logcat.txt"; then
+  echo "::error::Android system services entered ANR; emulator result is invalid."
+  exit 1
+fi
+
 if [ "$FOUND_FOREGROUND" -ne 1 ] || ! grep -q "$PACKAGE_NAME" "$OUTPUT_DIR/foreground.txt"; then
   echo "::error::MOLA did not become the resumed foreground activity."
   exit 1
