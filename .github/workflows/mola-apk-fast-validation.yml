@@ -28,18 +28,19 @@ jobs:
           run-id: 51183924551
           github-token: ${{ github.token }}
 
-      - name: Set up Android SDK tools
-        uses: android-actions/setup-android@v3
-
       - name: Validate package, manifest, signature and DEX
         shell: bash
         run: |
           set -euo pipefail
           APK="out/Mola-Mobile-ARM32.apk"
           test -s "$APK"
-          sdkmanager "build-tools;35.0.0" >/dev/null
-          BT="$ANDROID_HOME/build-tools/35.0.0"
           mkdir -p out/report
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          "$SDKMANAGER" --install "build-tools;35.0.0" --sdk_root="$ANDROID_HOME" > out/report/sdk-install.txt
+          BT="$ANDROID_HOME/build-tools/35.0.0"
           sha256sum "$APK" | tee out/report/sha256.txt
           "$BT/apksigner" verify --verbose --print-certs "$APK" > out/report/signature.txt
           "$BT/aapt" dump badging "$APK" > out/report/badging.txt
