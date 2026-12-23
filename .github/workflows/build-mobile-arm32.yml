@@ -167,6 +167,7 @@ jobs:
     if: needs.mobile-apk.result == 'success'
     env:
       ANDROID_I_WANT_MY_TCG: 'yes'
+      MOLA_REQUIRE_ACCESSIBILITY: 'false'
     strategy:
       fail-fast: false
       matrix:
