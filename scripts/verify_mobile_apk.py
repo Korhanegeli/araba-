@@ -44,7 +44,7 @@ with zipfile.ZipFile(a.apk) as z:
                 assert ("Lme/aap/fermata/addon/"+addon+"/").encode() not in dex, addon
             assert b"Lme/aap/fermata/addon/web/stremio/" not in dex
 min_sdk = int(re.search(r"sdkVersion:'([0-9]+)'",badging).group(1))
-target_sdk = int(re.search(r"targetSdkVersion='([0-9]+)'",badging).group(1))
+target_sdk = int(re.search(r"targetSdkVersion[:=]'([0-9]+)'",badging).group(1))
 assert min_sdk <= 28, f"Expected Android 9-compatible min SDK <= 28, found {min_sdk}"
 assert target_sdk == 33, f"Expected Android 13 target SDK 33, found {target_sdk}"
 with a.apk.open("rb") as f: checksum=hashlib.file_digest(f,"sha256").hexdigest()
