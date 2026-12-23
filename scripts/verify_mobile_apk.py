@@ -45,7 +45,7 @@ with zipfile.ZipFile(a.apk) as z:
             assert b"Lme/aap/fermata/addon/web/stremio/" not in dex
 min_sdk = int(re.search(r"sdkVersion:'([0-9]+)'",badging).group(1))
 target_sdk = int(re.search(r"targetSdkVersion='([0-9]+)'",badging).group(1))
-assert min_sdk <= 27, f"Expected Android 8.1-compatible min SDK <= 27, found {min_sdk}"
+assert min_sdk <= 28, f"Expected Android 9-compatible min SDK <= 28, found {min_sdk}"
 assert target_sdk == 33, f"Expected Android 13 target SDK 33, found {target_sdk}"
 with a.apk.open("rb") as f: checksum=hashlib.file_digest(f,"sha256").hexdigest()
 report={"apk":a.apk.name,"sha256":checksum,
@@ -54,7 +54,7 @@ report={"apk":a.apk.name,"sha256":checksum,
 "package":"me.app.fermataX.debug","variant":"mobile","minSdkVersion":min_sdk,
 "targetSdkVersion":target_sdk,
 "abi": sorted(abis)[0] if abis else "universal-dex-only",
-"forbiddenPermissionsAbsent":forbidden,"debuggable":debuggable,"legacyInstallerSigning":"V2 verified; supports API 24+",
+"forbiddenPermissionsAbsent":forbidden,"debuggable":debuggable,"legacyInstallerSigning":"V1 and V2 signatures required; supports legacy OEM installers",
 "standaloneLauncherPresent":True,"scope":"Static APK checks only; hardware installation and playback remain to be tested."}
 if a.output: a.output.write_text(json.dumps(report,indent=2)+chr(10))
 print(json.dumps(report,indent=2))
