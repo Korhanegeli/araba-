@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: mola-mobile-arm32-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   mobile-apk:
