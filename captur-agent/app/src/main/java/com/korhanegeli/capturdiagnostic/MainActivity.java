@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
     private String latestSummary = "Henüz tarama yapılmadı.";
     private static final String[] CAN_WORDS = {
             "canbus", "can_bus", "can.", "vehicle", "mcu", "obd", "syu", "wits",
-            "tlink", "zlink", "tima", "carservice", "car_service", "serial",
+            "tlink", "zlink", "tima", "carservice", "car_service", "climate", "steering", "radio", "launcher", "wheel", "door", "gear", "serial",
             "uart", "rn v1", "rn_", "fermata", "mola", "tarmac", "altair571"
     };
 
@@ -224,6 +224,7 @@ public class MainActivity extends Activity {
         List<String> allPackages = appendPackages(r);
         appendSystemProperties(r);
         appendSystemServices(r);
+        appendExtendedPassiveDiagnostics(r);
         appendDeviceNodes(r);
         appendCompatibility(r, allPackages);
         r.append("\\nARAÇ GENEL TEŞHİSİ: Standart EOBD/OBD-II okuması ayrı ekrandan ve yalnızca eşleştirilmiş uyumlu adaptör ile yapılır. ABS/airbag/BCM/şanzıman ve diğer ECU'lar için üreticiye özgü salt-okunur protokol veya uyumlu cihaz gerekir.\\n");
@@ -557,9 +558,137 @@ public class MainActivity extends Activity {
         r.append("Servis adının görünmesi erişim/çağrı yetkisi olduğu anlamına gelmez.\n");
     }
 
+
+    /**
+     * Extra passive snapshots inspired by the supplied head-unit shell report.
+     * No shell is used, no settings are changed, and raw logcat is never placed in the report.
+     */
+    private void appendExtendedPassiveDiagnostics(StringBuilder r) {
+        section(r, "14. EK PASİF SİSTEM KONTROLLERİ");
+
+        String seLinux = runCommand(new String[]{"getenforce"}, 300);
+        item(r, "SELinux durumu", cleanCommandOutput(seLinux, 300));
+
+        String wmSize = runCommand(new String[]{"wm", "size"}, 500);
+        String wmDensity = runCommand(new String[]{"wm", "density"}, 500);
+        item(r, "Ekran boyutu (wm)", cleanCommandOutput(wmSize, 500));
+        item(r, "Ekran yoğunluğu (wm)", cleanCommandOutput(wmDensity, 500));
+
+        String home = runCommand(new String[]{"cmd", "package", "resolve-activity", "--brief",
+                "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME"}, 1200);
+        item(r, "Varsayılan HOME/launcher çözümlemesi", cleanCommandOutput(home, 1200));
+
+        appendFilteredCommand(r, "Window/display servis ayrıntıları",
+                new String[]{"dumpsys", "window", "displays"},
+                new String[]{"display", "rotation", "density", "resolution", "mfocusedapp", "mcurrentfocus"},
+                3500, 35);
+
+        appendFilteredCommand(r, "Çalışan Android servislerinde araç izleri",
+                new String[]{"dumpsys", "activity", "services"},
+                new String[]{"canbus", "can_bus", "vehicle", "carservice", "car_service", "mcu",
+                        "uart", "serial", "steering", "wheel", "climate", "radio", "gear", "door",
+                        "rn_", "xc_", "a2dp", "avrcp"},
+                6500, 70);
+
+        appendFilteredCommand(r, "Audio servisinde ses yönlendirme izleri",
+                new String[]{"dumpsys", "audio"},
+                new String[]{"a2dp", "avrcp", "bluetooth", "sco", "device", "route", "focus",
+                        "strategy", "stream", "music", "volume", "car", "radio", "output", "input", "usb"},
+                5000, 65);
+
+        appendFilteredCommand(r, "Bluetooth servisinde profil/bağlantı izleri",
+                new String[]{"dumpsys", "bluetooth_manager"},
+                new String[]{"a2dp", "avrcp", "hfp", "hsp", "state", "enabled", "address", "bond",
+                        "profile", "connected", "codec", "device"},
+                4500, 55);
+
+        // This is a short read-only snapshot. Android may deny log access to ordinary apps.
+        // Only vehicle-related matching lines are retained, after identifier redaction.
+        appendFilteredCommand(r, "Son sistem loglarında araçla ilişkili satırlar (filtrelenmiş)",
+                new String[]{"logcat", "-d", "-t", "350", "-v", "time"},
+                new String[]{"canbus", "can_bus", "vehicle", "carservice", "car_service", "mcu",
+                        "uart", "tty", "xc_", "rn_", "steering", "wheel", "climate", "door",
+                        "gear", "avrcp", "a2dp", "keyevent", "key_event", "radio", "ecu"},
+                7000, 70);
+        r.append("Not: Ham logcat kaydedilmez. Android READ_LOGS izni vermiyorsa bu bölüm erişilemez görünür.\n");
+    }
+
+    private void appendFilteredCommand(StringBuilder r, String label, String[] command,
+                                       String[] filters, int maxChars, int maxLines) {
+        String raw = runCommand(command, maxChars * 3);
+        if (raw == null || raw.trim().isEmpty()) {
+            item(r, label, "Komut çıktısı yok veya erişim kısıtlı.");
+            return;
+        }
+        String lowerRaw = raw.toLowerCase(Locale.ROOT);
+        if (lowerRaw.contains("permission denied") || lowerRaw.contains("not allowed")) {
+            item(r, label, "Android izin vermedi; erişim atlanmıştır.");
+            return;
+        }
+        StringBuilder selected = new StringBuilder();
+        int hits = 0;
+        for (String line : raw.split("\\r?\\n")) {
+            String low = line.toLowerCase(Locale.ROOT);
+            if (!containsAny(low, filters)) continue;
+            if (hits >= maxLines || selected.length() >= maxChars) break;
+            selected.append("  ").append(redactDiagnosticLine(line)).append("\n");
+            hits++;
+        }
+        if (hits == 0) {
+            item(r, label, "İlgili satır bulunamadı veya servis çıktısı erişime kapalı.");
+        } else {
+            item(r, label + " (eşleşen satır)", hits);
+            r.append(selected);
+        }
+    }
+
+    private String cleanCommandOutput(String value, int maxChars) {
+        if (value == null || value.trim().isEmpty()) return "Komut kullanılamadı veya erişim yok.";
+        String clean = redactDiagnosticLine(value.trim());
+        return clean.length() > maxChars ? clean.substring(0, maxChars) + " …" : clean;
+    }
+
+    private String redactDiagnosticLine(String value) {
+        if (value == null) return "";
+        String clean = safe(value);
+        clean = clean.replaceAll("(?i)\\\\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\\\b", "[MAC-REDACTED]");
+        clean = clean.replaceAll("(?i)\\\\b(?:[0-9]{1,3}\\\\.){3}[0-9]{1,3}\\\\b", "[IP-REDACTED]");
+        clean = clean.replaceAll("(?i)\\\\b[A-HJ-NPR-Z0-9]{17}\\\\b", "[VIN-REDACTED]");
+        clean = clean.replaceAll("(?i)(serial(?:number)?|imei|meid|android[_ ]?id|device[_ ]?id|token|password|passwd)\\\\s*[:=]\\\\s*[^\\\\s,;]+",
+                "$1=[REDACTED]");
+        return clean;
+    }
+
+    private void appendDevNodeAccess(StringBuilder r) {
+        File dev = new File("/dev");
+        File[] nodes = dev.listFiles();
+        if (nodes == null) {
+            item(r, "/dev düğüm izinleri", "Dizin okunamadı.");
+            return;
+        }
+        int count = 0;
+        for (File node : nodes) {
+            String name = node.getName().toLowerCase(Locale.ROOT);
+            if (!(name.startsWith("tty") || name.startsWith("can") ||
+                    name.startsWith("mcu") || name.startsWith("serial"))) continue;
+            if (count >= 60) {
+                r.append("  … devamı sınır nedeniyle gösterilmedi.\n");
+                break;
+            }
+            r.append("  ").append(node.getAbsolutePath())
+                    .append(" | readable=").append(node.canRead())
+                    .append(" | writable=").append(node.canWrite())
+                    .append(" | exists=").append(node.exists()).append("\n");
+            count++;
+        }
+        item(r, "/dev altında eşleşen düğüm", count);
+        if (count == 0) r.append("  Eşleşen düğüm görünmüyor veya Android erişimi kısıtlıyor.\n");
+    }
+
     private void appendDeviceNodes(StringBuilder r) {
-        section(r, "14. SERİ PORT / CAN / USB SİSTEM DÜĞÜMLERİ");
+        section(r, "15. SERİ PORT / CAN / USB SİSTEM DÜĞÜMLERİ");
         appendDirectoryMatches(r, "/dev", new String[]{"tty", "serial", "can", "usb", "mcu"});
+        appendDevNodeAccess(r);
         appendDirectoryMatches(r, "/sys/class/tty", new String[]{""});
         appendDirectoryMatches(r, "/sys/bus/usb/devices", new String[]{""});
         appendDirectoryMatches(r, "/sys/class/net", new String[]{""});
@@ -593,7 +722,7 @@ public class MainActivity extends Activity {
     }
 
     private void appendCompatibility(StringBuilder r, List<String> packages) {
-        section(r, "15. UYUMLULUK / TESPİT SONUÇLARI");
+        section(r, "16. UYUMLULUK / TESPİT SONUÇLARI");
         int api = Build.VERSION.SDK_INT;
         check(r, "Android 13 beklentisi", api >= 33,
                 "Canlı API=" + api + " / sürüm=" + Build.VERSION.RELEASE);
@@ -699,24 +828,33 @@ public class MainActivity extends Activity {
 
     private String runCommand(String[] command, int maxChars) {
         Process process = null;
+        File outputFile = null;
         try {
-            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            // Redirect to private cache file to prevent a full pipe from blocking dumpsys/logcat.
+            outputFile = File.createTempFile("captur_diag_", ".txt", getCacheDir());
+            process = new ProcessBuilder(command).redirectErrorStream(true)
+                    .redirectOutput(outputFile).start();
             boolean done = process.waitFor(4, TimeUnit.SECONDS);
             if (!done) {
                 process.destroyForcibly();
+                process.waitFor(1, TimeUnit.SECONDS);
                 return "Komut zaman aşımına uğradı.";
             }
             StringBuilder out = new StringBuilder();
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = br.readLine()) != null && out.length() < maxChars) {
-                    out.append(line).append("\n");
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(outputFile)))) {
+                char[] buffer = new char[1024];
+                int read;
+                while ((read = br.read(buffer)) != -1 && out.length() < maxChars) {
+                    int keep = Math.min(read, maxChars - out.length());
+                    out.append(buffer, 0, keep);
                 }
             }
             return out.toString();
         } catch (Exception e) {
             if (process != null) process.destroyForcibly();
             return "";
+        } finally {
+            if (outputFile != null && outputFile.exists()) outputFile.delete();
         }
     }
 
