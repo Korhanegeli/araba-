@@ -38,6 +38,7 @@ import android.widget.Toast;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
@@ -64,6 +65,7 @@ public class MainActivity extends Activity {
     private Button copyButton;
     private Button obdButton;
     private String latestReport = "";
+    private File cachedReportFile;
     private String latestSummary = "Henüz tarama yapılmadı.";
     private static final String[] CAN_WORDS = {
             "canbus", "can_bus", "can.", "vehicle", "mcu", "obd", "syu", "wits",
@@ -74,6 +76,17 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        cachedReportFile = new File(getCacheDir(), "captur_latest_report.txt");
+        if (cachedReportFile.isFile() && cachedReportFile.length() > 0) {
+            try (FileInputStream in = new FileInputStream(cachedReportFile);
+                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int n;
+                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                latestReport = out.toString("UTF-8");
+                latestSummary = makeSummary(latestReport);
+            } catch (Exception ignored) { latestReport = ""; }
+        }
         buildUi();
         if (Build.VERSION.SDK_INT >= 31 &&
                 checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -125,10 +138,14 @@ public class MainActivity extends Activity {
         cp.topMargin = dp(6);
         root.addView(copyButton, cp);
         copyButton.setOnClickListener(v -> {
-            android.content.ClipboardManager cm =
-                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("Captur teşhis raporu", latestReport));
-            Toast.makeText(this, "Rapor panoya kopyalandı.", Toast.LENGTH_LONG).show();
+            try {
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Captur teşhis raporu", latestReport));
+                Toast.makeText(this, "Rapor panoya kopyalandı.", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Kopyalama başarısız: " + safe(e.getMessage()), Toast.LENGTH_LONG).show();
+            }
         });
 
         statusView = new TextView(this);
@@ -783,8 +800,28 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private void persistReportToCache() {
+        if (latestReport == null || latestReport.isEmpty()) return;
+        File temp = new File(getCacheDir(), "captur_latest_report.tmp");
+        File target = new File(getCacheDir(), "captur_latest_report.txt");
+        try (FileOutputStream out = new FileOutputStream(temp, false)) {
+            out.write(latestReport.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.flush();
+            if (target.exists() && !target.delete()) throw new IllegalStateException("Eski rapor önbelleği silinemedi.");
+            if (!temp.renameTo(target)) throw new IllegalStateException("Rapor önbelleğe taşınamadı.");
+            cachedReportFile = target;
+        } catch (Exception e) {
+            if (temp.exists()) temp.delete();
+            Toast.makeText(this, "Rapor geçici belleğe yazılamadı: " + safe(e.getMessage()), Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void saveReport() {
-        if (latestReport.isEmpty()) return;
+        if (latestReport == null || latestReport.isEmpty()) {
+            Toast.makeText(this, "Önce tam tarama yapmalısın.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        persistReportToCache();
         String name = "Captur_Teshis_" +
                 new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date()) + ".txt";
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -794,31 +831,31 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(intent, CREATE_REPORT);
         } catch (Exception e) {
-            shareReport();
+            Toast.makeText(this, "Dosya seçici açılamadı: " + safe(e.getMessage()), Toast.LENGTH_LONG).show();
         }
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == CREATE_REPORT && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
-                if (out == null) throw new IllegalStateException("Dosya akışı açılamadı.");
-                out.write(latestReport.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                out.flush();
-                Toast.makeText(this, "Teşhis raporu kaydedildi.", Toast.LENGTH_LONG).show();
-            } catch (Exception e) {
-                Toast.makeText(this, "Rapor kaydedilemedi: " + safe(e.getMessage()), Toast.LENGTH_LONG).show();
-            }
+        if (requestCode != CREATE_REPORT || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        File source = cachedReportFile != null && cachedReportFile.isFile()
+                ? cachedReportFile : new File(getCacheDir(), "captur_latest_report.txt");
+        if (!source.isFile() || source.length() == 0) {
+            Toast.makeText(this, "Önbellekte rapor bulunamadı. Yeniden tarama yap.", Toast.LENGTH_LONG).show();
+            return;
         }
-    }
-
-    private void shareReport() {
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_SUBJECT, "Captur Derin Teşhis Raporu");
-        send.putExtra(Intent.EXTRA_TEXT, latestReport);
-        startActivity(Intent.createChooser(send, "Teşhis raporunu paylaş"));
+        try (FileInputStream in = new FileInputStream(source);
+             OutputStream out = getContentResolver().openOutputStream(data.getData(), "w")) {
+            if (out == null) throw new IllegalStateException("Dosya akışı açılamadı.");
+            byte[] buffer = new byte[8192];
+            int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            out.flush();
+            Toast.makeText(this, "Teşhis raporu USB/dosyaya kaydedildi.", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Rapor kaydedilemedi: " + safe(e.getMessage()), Toast.LENGTH_LONG).show();
+        }
     }
 
     private String makeSummary(String report) {
