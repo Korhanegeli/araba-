@@ -13,6 +13,10 @@ Bu araç yalnız MOLA veya Tarmac için değildir. Araç multimedya ünitesinin 
 - Android sistem özellikleri ve paylaşılan kütüphaneler
 - Görünür tüm kurulu uygulamalar: paket adı, sürüm, target SDK, kurulum/güncelleme zamanı, istenen izinler, servisler, receiver'lar ve provider'lar
 - Android'in listelemeye izin verdiği tüm sistem servisleri
+- SELinux modu, ekran yöneticisi ölçüleri ve varsayılan HOME/launcher çözümlemesi
+- Window/display, çalışan servis, ses yönlendirme ve Bluetooth profil dökümlerinden yalnızca ilgili satırlar
+- Son sınırlı logcat kaydından yalnızca araçla ilişkili eşleşmeler; ham log kaydedilmez
+- /dev altındaki TTY/CAN/MCU benzeri düğümlerin yalnızca varlık, okunabilirlik ve yazılabilirlik durumu
 - getprop, /dev, /sys, /proc, TTY, USB, I2C, SPI, platform bus ve kernel modül izlerinden erişilebilir donanım ipuçları
 - Bilinen Captur donanım referanslarıyla karşılaştırma. Önceden kullanıcı tarafından verilen değerler canlı keşiften ayrı gösterilir.
 
@@ -38,7 +42,8 @@ Standart EOBD/OBD-II ağırlıklı olarak motor ve emisyonla ilgili standart ver
 - Root, üretici imtiyazı veya gizli sistem izinleri gerektiren bilgiye erişmeye çalışmaz; erişilemeyen alanlar açıkça belirtilir.
 - CANBUS adında paket/servis/port veya kernel modülü bulmak, CAN mesajlarının okunabildiği anlamına gelmez. Gerçek CAN sinyalleri için multimedyanın üretici CAN/MCU API'si veya uyumlu CAN arayüzü ve protokol gerekir.
 - Bu sürüm CAN hattına doğrudan rastgele veri göndermez; OBD ekranı dışındaki tarama araç sistemine istek göndermez.
-- VIN, seri numarası, IMEI, MAC, SSID gibi tekilleştirici alanlar gizlilik için rapordan ayıklanır.
+- VIN, seri numarası, IMEI, MAC, IP, SSID, BSSID, Bluetooth adresi ve loglarda görülebilen parola/token benzeri alanlar gizlilik için rapordan ayıklanır.
+- Logcat yalnızca kısa, son kayıt aralığında okunur; araçla ilişkili eşleşen satırlar seçilir. Ham sistem günlüğü rapora eklenmez. Android izin vermezse bölüm boş/erişilemez olarak raporlanır.
 - Bluetooth eşleştirme adlarını ve OBD adaptörünü okuyabilmek için Android 12+ üzerinde Bluetooth bağlantı izni gerekir.
 - USB belleğe kendiliğinden çalışan autorun dosyası konulamaz. APK multimedya ekranından kullanıcı tarafından açılır.
 
