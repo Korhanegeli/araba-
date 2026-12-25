@@ -319,7 +319,7 @@ public final class DashboardActivity extends Activity {
 
     private void showApps() {
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> apps = new ArrayList<>(getPackageManager().queryIntentActivities(launcher, PackageManager.MATCH_DEFAULT_ONLY));
+        List<ResolveInfo> apps = new ArrayList<>(getPackageManager().queryIntentActivities(launcher, 0));
         Collections.sort(apps, (a, b) -> String.valueOf(a.loadLabel(getPackageManager()))
                 .compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));
         if (apps.isEmpty()) {
