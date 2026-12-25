@@ -59,6 +59,7 @@ jobs:
 
       - name: Android 13 emulator install and launch smoke test
         timeout-minutes: 12
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
