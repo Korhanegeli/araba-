@@ -481,6 +481,7 @@ public class MainActivity extends Activity {
                         .append(" | version=").append(p.versionName)
                         .append(" | versionCode=").append(p.versionCode)
                         .append(" | targetSdk=").append(p.applicationInfo == null ? "?" : p.applicationInfo.targetSdkVersion)
+                        .append(" | apkPath=").append(p.applicationInfo == null ? "?" : safe(p.applicationInfo.sourceDir))
                         .append(" | install=").append(p.firstInstallTime)
                         .append(" | update=").append(p.lastUpdateTime)
                         .append(" | ").append(system ? "SYSTEM" : "USER").append("\n");
@@ -524,9 +525,14 @@ public class MainActivity extends Activity {
             String low = line.toLowerCase(Locale.ROOT);
             if (low.contains("serialno") || low.contains("serial_number") || low.contains("serialnumber") ||
                     low.contains("imei") || low.contains("meid") || low.contains("macaddr") ||
+                    low.contains(".mac") || low.contains("bt.address") || low.contains("bt_addr") ||
                     low.contains("wifi.ssid") || low.contains("bluetooth.address") ||
                     low.contains("bssid") || low.contains("device_unique") || low.contains("android_id")) continue;
-            r.append(line).append("\n");
+            r.append(redactDiagnosticLine(line)).append("\n");
+            if (containsAny(low, new String[]{"ro.product", "ro.build", "ro.board", "persist.sys",
+                    "can", "mcu", "car", "vehicle", "xc_", "rn_", "bluetooth", "bt.", "audio", "ui", "uart"})) {
+                r.append("  [ÖNCELİKLİ ÜNİTE/ARAÇ İZİ] ").append(redactDiagnosticLine(line)).append("\n");
+            }
             count++;
         }
         item(r, "Listelenen güvenli sistem özelliği", count);
