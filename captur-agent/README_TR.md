@@ -1,4 +1,6 @@
-# Captur Derin Teşhis Ajanı
+# Captur Derin Teşhis Ajanı 1.0.1
+
+Rapor kaydetme kararlılığı için güncellenmiş test paketi. Android uygulama kimliği: `com.korhanegeli.capturdiagnostic.reportfix`.
 
 Bu araç yalnız MOLA veya Tarmac için değildir. Araç multimedya ünitesinin Android tarafından görünür kıldığı kaynakları proje adı ayırt etmeden toplar. Ayrıca uyumlu bir ELM327 Bluetooth Classic OBD-II adaptörü eşleştirildiğinde standart EOBD/OBD-II üzerinden erişilebilen araç verilerini salt-okunur olarak alır.
 
