@@ -306,9 +306,10 @@ public class ObdDiagnosticsActivity extends Activity {
             String pid = cmd.substring(2);
             String prefix = "41" + pid;
             int start = compact.indexOf(prefix);
-            if (start < 0 || compact.length() < start + 8) return raw;
+            if (start < 0 || compact.length() < start + 6) return raw;
             int a = Integer.parseInt(compact.substring(start + 4, start + 6), 16);
-            int b = Integer.parseInt(compact.substring(start + 6, start + 8), 16);
+            int b = compact.length() >= start + 8
+                    ? Integer.parseInt(compact.substring(start + 6, start + 8), 16) : 0;
             double value;
             switch (pid) {
                 case "04": value = a * 100.0 / 255.0; return raw + String.format(Locale.US, " | Motor yükü: %.1f%%", value);
