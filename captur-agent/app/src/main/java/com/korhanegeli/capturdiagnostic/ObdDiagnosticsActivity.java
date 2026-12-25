@@ -133,6 +133,7 @@ public class ObdDiagnosticsActivity extends Activity {
     }
 
     @SuppressWarnings("MissingPermission")
+    @SuppressWarnings("MissingPermission")
     private void chooseAdapter() {
         if (Build.VERSION.SDK_INT >= 31 &&
                 checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
