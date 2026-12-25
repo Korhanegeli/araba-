@@ -621,6 +621,10 @@ public class MainActivity extends Activity {
             return;
         }
         String lowerRaw = raw.toLowerCase(Locale.ROOT);
+        if (lowerRaw.contains("komut zaman aşımına uğradı")) {
+            item(r, label, "Komut güvenli zaman sınırını aştı; tarama bekletilmeden atlandı.");
+            return;
+        }
         if (lowerRaw.contains("permission denied") || lowerRaw.contains("not allowed")) {
             item(r, label, "Android izin vermedi; erişim atlanmıştır.");
             return;
@@ -654,7 +658,7 @@ public class MainActivity extends Activity {
         clean = clean.replaceAll("(?i)\\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b", "[MAC-REDACTED]");
         clean = clean.replaceAll("(?i)\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b", "[IP-REDACTED]");
         clean = clean.replaceAll("(?i)\\b[A-HJ-NPR-Z0-9]{17}\\b", "[VIN-REDACTED]");
-        clean = clean.replaceAll("(?i)(serial(?:number)?|imei|meid|android[_ ]?id|device[_ ]?id|token|password|passwd)\\s*[:=]\\s*[^\\s,;]+",
+        clean = clean.replaceAll("(?i)(serialno|serial_number|serialnumber|serial(?:number)?|imei|meid|android[_ .]?id|device[_ .]?id|token|password|passwd|wifi[_ .]?ssid|bssid|bluetooth[_ .]?address)\\s*[:=]\\s*[^\\s,;]+",
                 "$1=[REDACTED]");
         return clean;
     }
