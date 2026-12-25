@@ -58,6 +58,7 @@ jobs:
           sha256sum "$APK"
 
       - name: Android 13 emulator install and launch smoke test
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -79,11 +80,12 @@ jobs:
             adb exec-out screencap -p > captur-agent-smoke.png
 
       - name: Upload diagnostic APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: captur-full-diagnostic-agent
           path: |
             captur-agent/app/build/outputs/apk/debug/app-debug.apk
             captur-agent-smoke.png
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
