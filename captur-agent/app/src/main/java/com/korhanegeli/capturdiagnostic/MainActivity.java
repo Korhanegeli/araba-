@@ -1,0 +1,710 @@
+package com.korhanegeli.capturdiagnostic;
+
+import android.Manifest;
+import android.app.Activity;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.StatFs;
+import android.provider.Settings;
+import android.util.DisplayMetrics;
+import android.view.Display;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+public class MainActivity extends Activity {
+    private static final int REQUEST_BT = 7101;
+    private static final int CREATE_REPORT = 7102;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private TextView statusView;
+    private TextView resultView;
+    private Button scanButton;
+    private Button exportButton;
+    private Button copyButton;
+    private String latestReport = "";
+    private String latestSummary = "Henüz tarama yapılmadı.";
+    private static final String[] CAN_WORDS = {
+            "canbus", "can_bus", "can.", "vehicle", "mcu", "obd", "syu", "wits",
+            "tlink", "zlink", "tima", "carservice", "car_service", "serial",
+            "uart", "rn v1", "rn_", "fermata", "mola", "tarmac", "altair571"
+    };
+
+    @Override
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        buildUi();
+        if (Build.VERSION.SDK_INT >= 31 &&
+                checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, REQUEST_BT);
+        }
+    }
+
+    private void buildUi() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(14), dp(18), dp(14));
+        root.setBackgroundColor(0xFF101216);
+
+        TextView title = new TextView(this);
+        title.setText("CAPTUR  /  DERİN TEŞHİS");
+        title.setTextColor(0xFFFFFFFF);
+        title.setTextSize(23);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setPadding(0, 0, 0, dp(8));
+        root.addView(title, new LinearLayout.LayoutParams(-1, dp(44)));
+
+        TextView sub = new TextView(this);
+        sub.setText("Salt-okunur sistem taraması • Araç komutu göndermez");
+        sub.setTextColor(0xFFB8BEC9);
+        sub.setTextSize(13);
+        root.addView(sub, new LinearLayout.LayoutParams(-1, dp(30)));
+
+        scanButton = makeButton("TAM TARAMA BAŞLAT", 0xFFB3262D);
+        root.addView(scanButton, new LinearLayout.LayoutParams(-1, dp(54)));
+        scanButton.setOnClickListener(v -> startScan());
+
+        exportButton = makeButton("RAPORU USB / DOSYAYA KAYDET", 0xFF303843);
+        exportButton.setEnabled(false);
+        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, dp(48));
+        ep.topMargin = dp(8);
+        root.addView(exportButton, ep);
+        exportButton.setOnClickListener(v -> saveReport());
+
+        copyButton = makeButton("RAPORU KOPYALA", 0xFF303843);
+        copyButton.setEnabled(false);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(44));
+        cp.topMargin = dp(6);
+        root.addView(copyButton, cp);
+        copyButton.setOnClickListener(v -> {
+            android.content.ClipboardManager cm =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Captur teşhis raporu", latestReport));
+            Toast.makeText(this, "Rapor panoya kopyalandı.", Toast.LENGTH_LONG).show();
+        });
+
+        statusView = new TextView(this);
+        statusView.setText("Hazır. USB belleği takılı bırakıp tam taramayı başlat.");
+        statusView.setTextColor(0xFF62D6A5);
+        statusView.setTextSize(14);
+        statusView.setPadding(0, dp(12), 0, dp(8));
+        root.addView(statusView, new LinearLayout.LayoutParams(-1, -2));
+
+        ScrollView scroll = new ScrollView(this);
+        resultView = new TextView(this);
+        resultView.setText(latestSummary + "\n\nTarama tamamlandığında cihaz özeti burada gösterilir.");
+        resultView.setTextColor(0xFFE3E7ED);
+        resultView.setTextSize(13);
+        resultView.setTextIsSelectable(true);
+        resultView.setPadding(dp(10), dp(10), dp(10), dp(20));
+        resultView.setBackgroundColor(0xFF191E25);
+        scroll.addView(resultView);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        sp.topMargin = dp(5);
+        root.addView(scroll, sp);
+
+        TextView foot = new TextView(this);
+        foot.setText("CANBUS canlı veri okuması, üretici servisi/protokolü veya uyumlu CAN adaptörü olmadan mümkün olmayabilir.");
+        foot.setTextColor(0xFFFFC66D);
+        foot.setTextSize(11);
+        foot.setPadding(0, dp(8), 0, 0);
+        root.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+        setContentView(root);
+    }
+
+    private Button makeButton(String text, int color) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(13);
+        b.setTextColor(0xFFFFFFFF);
+        b.setAllCaps(false);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(color));
+        return b;
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void startScan() {
+        if (latestReport.isEmpty()) exportButton.setEnabled(false);
+        scanButton.setEnabled(false);
+        exportButton.setEnabled(false);
+        copyButton.setEnabled(false);
+        statusView.setText("Tarama sürüyor… Donanım, Android, uygulamalar, servisler ve CAN izleri inceleniyor.");
+        resultView.setText("Tarama devam ediyor. Bu sırada multimedya ekranını kapatma.");
+        executor.execute(() -> {
+            String report;
+            try {
+                report = collectReport();
+            } catch (Exception e) {
+                report = "CAPTUR TEŞHİS RAPORU\nTarama sırasında beklenmeyen hata: " +
+                        e.getClass().getSimpleName() + ": " + safe(e.getMessage());
+            }
+            final String completed = report;
+            runOnUiThread(() -> {
+                latestReport = completed;
+                latestSummary = makeSummary(completed);
+                resultView.setText(latestSummary);
+                statusView.setText("Tarama tamamlandı. Raporu kaydedip bu sohbetten paylaş.");
+                scanButton.setEnabled(true);
+                exportButton.setEnabled(true);
+                copyButton.setEnabled(true);
+            });
+        });
+    }
+
+    private String collectReport() {
+        StringBuilder r = new StringBuilder(24000);
+        String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(new Date());
+        r.append("CAPTUR DERİN TEŞHİS RAPORU\n");
+        r.append("Rapor zamanı: ").append(stamp).append("\n");
+        r.append("Uygulama: Captur Derin Teşhis 1.0.0\n");
+        r.append("Güvenlik modeli: salt-okunur; ECU/CAN komutu gönderilmez.\n");
+        r.append("Kişisel tanımlayıcılar: seri numarası/IMEI/MAC gibi alanlar rapordan ayıklanır.\n\n");
+
+        appendDevice(r);
+        appendCpuMemory(r);
+        appendDisplay(r);
+        appendBattery(r);
+        appendNetwork(r);
+        appendBluetooth(r);
+        appendUsb(r);
+        appendSensors(r);
+        List<String> allPackages = appendPackages(r);
+        appendSystemProperties(r);
+        appendSystemServices(r);
+        appendDeviceNodes(r);
+        appendCompatibility(r, allPackages);
+        return r.toString();
+    }
+
+    private void appendDevice(StringBuilder r) {
+        section(r, "1. ANDROID / CİHAZ KİMLİĞİ");
+        item(r, "Üretici", Build.MANUFACTURER);
+        item(r, "Marka", Build.BRAND);
+        item(r, "Model", Build.MODEL);
+        item(r, "Cihaz kodu", Build.DEVICE);
+        item(r, "Ürün", Build.PRODUCT);
+        item(r, "Donanım", Build.HARDWARE);
+        item(r, "Kart", Build.BOARD);
+        item(r, "Bootloader", Build.BOOTLOADER);
+        item(r, "Build ID", Build.ID);
+        item(r, "Build display", Build.DISPLAY);
+        item(r, "Build fingerprint", Build.FINGERPRINT);
+        item(r, "Android sürümü", Build.VERSION.RELEASE);
+        item(r, "API seviyesi", String.valueOf(Build.VERSION.SDK_INT));
+        item(r, "Güvenlik yaması", Build.VERSION.SECURITY_PATCH);
+        item(r, "Build türü", Build.TYPE + " / tags=" + Build.TAGS);
+        item(r, "Desteklenen ABI", join(Build.SUPPORTED_ABIS));
+        item(r, "32-bit ABI", join(Build.SUPPORTED_32_BIT_ABIS));
+        item(r, "64-bit ABI", join(Build.SUPPORTED_64_BIT_ABIS));
+        item(r, "Dil / bölge", Locale.getDefault().toLanguageTag());
+        item(r, "Saat dilimi", java.util.TimeZone.getDefault().getID());
+        item(r, "Android ID", "Gizlilik nedeniyle rapora alınmadı.");
+    }
+
+    private void appendCpuMemory(StringBuilder r) {
+        section(r, "2. CPU / RAM / DEPOLAMA");
+        item(r, "İşlemci çekirdeği (Runtime)", String.valueOf(Runtime.getRuntime().availableProcessors()));
+        item(r, "Java VM", System.getProperty("java.vm.name") + " " + System.getProperty("java.vm.version"));
+        item(r, "Uygulama heap üst sınırı", Runtime.getRuntime().maxMemory() / (1024 * 1024) + " MB");
+        item(r, "/proc/cpuinfo", readFile("/proc/cpuinfo", 9000));
+        item(r, "/proc/meminfo", readFile("/proc/meminfo", 3500));
+        try {
+            StatFs stat = new StatFs(Environment.getDataDirectory().getAbsolutePath());
+            long total = stat.getBlockCountLong() * stat.getBlockSizeLong();
+            long free = stat.getAvailableBlocksLong() * stat.getBlockSizeLong();
+            item(r, "Dahili data alanı", formatBytes(total) + " toplam / " + formatBytes(free) + " boş");
+        } catch (Exception e) {
+            item(r, "Dahili data alanı", "Okunamadı: " + safe(e.getMessage()));
+        }
+        item(r, "Harici depolama durumu", Environment.getExternalStorageState());
+    }
+
+    private void appendDisplay(StringBuilder r) {
+        section(r, "3. EKRAN");
+        try {
+            DisplayMetrics dm = new DisplayMetrics();
+            Display display = getWindowManager().getDefaultDisplay();
+            display.getRealMetrics(dm);
+            item(r, "Piksel çözünürlük", dm.widthPixels + " x " + dm.heightPixels);
+            item(r, "Yoğunluk", dm.densityDpi + " dpi (density " + dm.density + ")");
+            item(r, "Yön", String.valueOf(display.getRotation()));
+            if (Build.VERSION.SDK_INT >= 23) {
+                item(r, "Yenileme hızı", display.getMode().getRefreshRate() + " Hz");
+            }
+            item(r, "Fiziksel yaklaşık boyut", String.format(Locale.US, "%.1f x %.1f inç",
+                    dm.widthPixels / dm.xdpi, dm.heightPixels / dm.ydpi));
+        } catch (Exception e) {
+            item(r, "Ekran", "Okunamadı: " + safe(e.getMessage()));
+        }
+    }
+
+    private void appendBattery(StringBuilder r) {
+        section(r, "4. GÜÇ / BATARYA");
+        try {
+            android.content.Intent battery = registerReceiver(null,
+                    new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (battery != null) {
+                int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+                int pct = (level >= 0 && scale > 0) ? (level * 100 / scale) : -1;
+                item(r, "Seviye", pct < 0 ? "Bilinmiyor" : pct + "%");
+                item(r, "Şarj durumu", battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1));
+                item(r, "Sağlık kodu", battery.getIntExtra(BatteryManager.EXTRA_HEALTH, -1));
+                item(r, "Takılı güç kaynağı", battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1));
+                item(r, "Sıcaklık", battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) / 10.0 + " °C");
+                item(r, "Voltaj", battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) + " mV");
+            } else item(r, "Batarya", "Sistem batarya bilgisi yayınlamıyor.");
+        } catch (Exception e) {
+            item(r, "Batarya", "Okunamadı: " + safe(e.getMessage()));
+        }
+    }
+
+    private void appendNetwork(StringBuilder r) {
+        section(r, "5. AĞ / BAĞLANTI");
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            Network n = cm == null ? null : cm.getActiveNetwork();
+            NetworkCapabilities c = (cm == null || n == null) ? null : cm.getNetworkCapabilities(n);
+            item(r, "Aktif ağ", c == null ? "Bağlı aktif ağ görünmüyor" : "Bağlantı var");
+            if (c != null) {
+                item(r, "Wi-Fi taşıyıcısı", c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI));
+                item(r, "Mobil ağ taşıyıcısı", c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR));
+                item(r, "Ethernet taşıyıcısı", c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
+                item(r, "Bluetooth PAN", c.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH));
+                item(r, "İnternet doğrulandı", c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+                item(r, "Downstream", c.getLinkDownstreamBandwidthKbps() + " Kbit/s");
+                item(r, "Upstream", c.getLinkUpstreamBandwidthKbps() + " Kbit/s");
+            }
+            item(r, "Ağ kimlikleri", "SSID, IP, MAC ve BSSID gizlilik için rapora yazılmadı.");
+        } catch (Exception e) {
+            item(r, "Ağ", "Okunamadı: " + safe(e.getMessage()));
+        }
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private void appendBluetooth(StringBuilder r) {
+        section(r, "6. BLUETOOTH");
+        try {
+            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+            if (adapter == null) {
+                item(r, "Bluetooth donanımı", "Adaptör bulunamadı");
+                return;
+            }
+            item(r, "Adaptör", "Mevcut");
+            item(r, "Açık mı?", adapter.isEnabled());
+            if (Build.VERSION.SDK_INT >= 31 &&
+                    checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                item(r, "Eşleşmiş cihazlar", "BLUETOOTH_CONNECT izni verilmedi.");
+            } else {
+                item(r, "Adaptör adı", safe(adapter.getName()));
+                Set<BluetoothDevice> paired = adapter.getBondedDevices();
+                item(r, "Eşleşmiş cihaz sayısı", paired == null ? "Bilinmiyor" : paired.size());
+                if (paired != null) for (BluetoothDevice d : paired) {
+                    try { r.append("  - ").append(safe(d.getName())).append("\n"); }
+                    catch (SecurityException se) { r.append("  - Cihaz adı izinsiz okunamadı\n"); }
+                }
+            }
+        } catch (SecurityException e) {
+            item(r, "Bluetooth", "İzin gerekli: " + safe(e.getMessage()));
+        } catch (Exception e) {
+            item(r, "Bluetooth", "Okunamadı: " + safe(e.getMessage()));
+        }
+    }
+
+    private void appendUsb(StringBuilder r) {
+        section(r, "7. USB DONANIM ENVANTERİ");
+        try {
+            UsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);
+            if (manager == null) {
+                item(r, "USB yöneticisi", "Sistem servisi bulunamadı");
+                return;
+            }
+            Map<String, UsbDevice> devices = manager.getDeviceList();
+            item(r, "Bağlı USB aygıt sayısı", devices.size());
+            if (devices.isEmpty()) item(r, "USB", "Şu anda listelenen USB aygıtı yok. Bellek bağlıysa host üzerinden görünmüyor olabilir.");
+            for (UsbDevice d : devices.values()) {
+                r.append("  - ").append(d.getDeviceName())
+                        .append(" VID=0x").append(Integer.toHexString(d.getVendorId()))
+                        .append(" PID=0x").append(Integer.toHexString(d.getProductId()))
+                        .append(" class=").append(d.getDeviceClass())
+                        .append(" subclass=").append(d.getDeviceSubclass())
+                        .append(" interfaces=").append(d.getInterfaceCount());
+                if (Build.VERSION.SDK_INT >= 21) {
+                    r.append(" manufacturer=").append(safe(d.getManufacturerName()));
+                    r.append(" product=").append(safe(d.getProductName()));
+                }
+                r.append("\n");
+            }
+        } catch (Exception e) {
+            item(r, "USB", "Okunamadı: " + safe(e.getMessage()));
+        }
+    }
+
+    private void appendSensors(StringBuilder r) {
+        section(r, "8. SENSÖRLER");
+        try {
+            SensorManager sm = (SensorManager) getSystemService(SENSOR_SERVICE);
+            List<Sensor> sensors = sm == null ? Collections.emptyList() : sm.getSensorList(Sensor.TYPE_ALL);
+            item(r, "Sensör sayısı", sensors.size());
+            for (Sensor s : sensors) {
+                r.append("  - ").append(s.getName())
+                        .append(" | vendor=").append(s.getVendor())
+                        .append(" | type=").append(s.getType())
+                        .append(" | version=").append(s.getVersion())
+                        .append(" | wakeup=").append(s.isWakeUpSensor())
+                        .append(" | range=").append(s.getMaximumRange())
+                        .append("\n");
+            }
+        } catch (Exception e) {
+            item(r, "Sensörler", "Okunamadı: " + safe(e.getMessage()));
+        }
+    }
+
+    private List<String> appendPackages(StringBuilder r) {
+        section(r, "9. KURULU UYGULAMALAR / ARAÇ SERVİSLERİ");
+        List<String> names = new ArrayList<>();
+        try {
+            PackageManager pm = getPackageManager();
+            List<PackageInfo> packages = pm.getInstalledPackages(0);
+            for (PackageInfo p : packages) if (p.packageName != null) names.add(p.packageName);
+            Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+            item(r, "Görünen paket sayısı", names.size());
+            for (PackageInfo p : packages) {
+                if (p.packageName == null) continue;
+                String label;
+                try { label = String.valueOf(p.applicationInfo.loadLabel(pm)); }
+                catch (Exception e) { label = "?"; }
+                boolean system = p.applicationInfo != null &&
+                        (p.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+                r.append("  - ").append(p.packageName)
+                        .append(" | ").append(label)
+                        .append(" | version=").append(p.versionName)
+                        .append(" | ").append(system ? "SYSTEM" : "USER")
+                        .append("\n");
+            }
+        } catch (Exception e) {
+            item(r, "Uygulama listesi", "Okunamadı: " + safe(e.getMessage()));
+        }
+        r.append("\nAraç/CAN/MCU/OBD/MOLA/Tarmac ile ilişkili paket eşleşmeleri:\n");
+        int matches = 0;
+        for (String p : names) {
+            String low = p.toLowerCase(Locale.ROOT);
+            if (containsAny(low, CAN_WORDS)) {
+                r.append("  * ").append(p).append("\n");
+                matches++;
+            }
+        }
+        if (matches == 0) r.append("  Eşleşme bulunmadı. Üretici servisleri gizlenmiş veya farklı isimde olabilir.\n");
+        return names;
+    }
+
+    private void appendSystemProperties(StringBuilder r) {
+        section(r, "10. ANDROID / VENDOR SİSTEM ÖZELLİKLERİ (SEÇİLMİŞ)");
+        String props = runCommand(new String[]{"getprop"}, 18000);
+        if (props.isEmpty()) {
+            item(r, "getprop", "Komut kullanılamadı veya erişim yok.");
+            return;
+        }
+        int count = 0;
+        for (String line : props.split("\\r?\\n")) {
+            String low = line.toLowerCase(Locale.ROOT);
+            if (low.contains("serialno") || low.contains("serial_number") || low.contains("imei") ||
+                    low.contains("meid") || low.contains("macaddr") || low.contains("wifi.ssid") ||
+                    low.contains("bluetooth.address") || low.contains("bssid")) continue;
+            if (containsAny(low, new String[]{"ro.build", "ro.product", "ro.hardware", "ro.board",
+                    "ro.boot", "vendor.", "persist.", "can", "mcu", "vehicle", "uart", "tty",
+                    "serial", "bluetooth", "usb", "car"})) {
+                r.append(line).append("\n");
+                count++;
+            }
+            if (count >= 100) break;
+        }
+        if (count == 0) r.append("İlgili özellik anahtarı bulunamadı veya getprop erişimi sınırlı.\n");
+    }
+
+    private void appendSystemServices(StringBuilder r) {
+        section(r, "11. ANDROID SİSTEM SERVİSLERİ");
+        String services = runCommand(new String[]{"dumpsys", "-l"}, 10000);
+        if (services.isEmpty()) {
+            item(r, "dumpsys -l", "Liste alınamadı (Android sürüm/izin kısıtı olabilir).");
+            return;
+        }
+        int count = 0;
+        for (String line : services.split("\\r?\\n")) {
+            String low = line.toLowerCase(Locale.ROOT);
+            if (containsAny(low, new String[]{"car", "vehicle", "can", "mcu", "serial", "usb",
+                    "bluetooth", "radio", "syu", "automotive", "input", "display"})) {
+                r.append("  - ").append(line.trim()).append("\n");
+                count++;
+            }
+        }
+        if (count == 0) r.append("Araç/CAN/MCU adıyla açıkça eşleşen servis yok.\n");
+        r.append("Not: Bu liste yalnızca Android'in göstermesine izin verdiği servis adlarıdır.\n");
+    }
+
+    private void appendDeviceNodes(StringBuilder r) {
+        section(r, "12. SERİ PORT / CAN / USB SİSTEM DÜĞÜMLERİ");
+        appendDirectoryMatches(r, "/dev", new String[]{"tty", "serial", "can", "usb", "mcu"});
+        appendDirectoryMatches(r, "/sys/class/tty", new String[]{""});
+        appendDirectoryMatches(r, "/sys/bus/usb/devices", new String[]{""});
+        appendDirectoryMatches(r, "/sys/class/net", new String[]{""});
+        item(r, "/proc/tty/drivers", readFile("/proc/tty/drivers", 3000));
+        r.append("ÖNEMLİ: Port adının görünmesi, CAN protokolünün bilindiği veya hatta güvenli biçimde erişilebildiği anlamına gelmez.\n");
+    }
+
+    private void appendDirectoryMatches(StringBuilder r, String path, String[] filters) {
+        File dir = new File(path);
+        File[] children = dir.listFiles();
+        if (children == null) {
+            item(r, path, "Erişim yok veya bulunamadı.");
+            return;
+        }
+        List<String> found = new ArrayList<>();
+        for (File f : children) {
+            String name = f.getName();
+            if (filters.length == 1 && filters[0].isEmpty()) found.add(name);
+            else if (containsAny(name.toLowerCase(Locale.ROOT), filters)) found.add(name);
+        }
+        Collections.sort(found);
+        item(r, path, found.isEmpty() ? "Eşleşen aygıt yok." : join(found));
+    }
+
+    private void appendCompatibility(StringBuilder r, List<String> packages) {
+        section(r, "13. UYUMLULUK / TESPİT SONUÇLARI");
+        int api = Build.VERSION.SDK_INT;
+        check(r, "Android 13 beklentisi", api >= 33,
+                "Canlı API=" + api + " / sürüm=" + Build.VERSION.RELEASE);
+        boolean arm32 = false, arm64 = false;
+        for (String abi : Build.SUPPORTED_ABIS) {
+            if (abi.equals("armeabi-v7a")) arm32 = true;
+            if (abi.equals("arm64-v8a")) arm64 = true;
+        }
+        check(r, "ARM32 desteği", arm32, join(Build.SUPPORTED_ABIS));
+        check(r, "ARM64 desteği", arm64, join(Build.SUPPORTED_ABIS));
+        check(r, "Tarmac paketi", hasPackageLike(packages, "com.altair571.tarmac"),
+                "com.altair571.tarmac paketi listede aranmıştır.");
+        check(r, "MOLA/Fermata paketi", hasPackageLike(packages, "fermata") ||
+                hasPackageLike(packages, "mola"), "İsim eşleşmesiyle arama; farklı paket adı olabilir.");
+        check(r, "CAN/araç uygulama veya servisi", hasAnyPackage(packages, CAN_WORDS),
+                "İsim eşleşmesi yoksa üretici servisi gizli veya farklı isimde olabilir.");
+        check(r, "Canlı CAN protokolü", false,
+                "Bu uygulama CAN veri çerçevesi almıyor; üretici CANBUS SDK/servisi veya uyumlu CAN adaptörü ve protokol gerekir.");
+
+        r.append("\nÖNCEDEN PAYLAŞILAN ÜNİTE REFERANSLARI (BU TARAMA İLE DOĞRULANMIŞ DEĞİLDİR):\n");
+        r.append("  - Ana ünite SoC bilgisi: UIS8141E\n");
+        r.append("  - MCU: XC_815_F15_GD15P32F32\n");
+        r.append("  - CANBUS etiketi/yazılımı: RN V1.04.102BYPS\n");
+        r.append("  - Beklenen ekran: 1280 x 720\n");
+        r.append("  - Beklenen RAM: 4 GB\n");
+        r.append("Bu değerler önceki kullanıcı paylaşımlarından eklenmiştir; bu raporun canlı keşif bulgusu gibi değerlendirilmemelidir.\n");
+
+        r.append("\nSONUÇ / SONRAKİ TEKNİK ADIM:\n");
+        r.append("1) Bu rapor Android tarafındaki görünür donanım ve yazılım envanterini verir.\n");
+        r.append("2) CANBUS kutusunun gerçek modeli, MCU firmware'i ve araç sinyalleri için ilgili üretici uygulaması/servis API'si veya kutunun bağlantı/protokol bilgisi gerekir.\n");
+        r.append("3) CAN hattına yazma/komut gönderme yapılmamıştır. Güvenlik nedeniyle hiçbir ECU, klima, kapı, aydınlatma veya araç ayarı değiştirilmemiştir.\n");
+    }
+
+    private void check(StringBuilder r, String label, boolean ok, String detail) {
+        r.append(ok ? "[UYGUN / GÖRÜLDÜ] " : "[DOĞRULANAMADI / EKSİK] ")
+                .append(label).append(" — ").append(detail).append("\n");
+    }
+
+    private boolean hasPackageLike(List<String> packages, String part) {
+        for (String p : packages) if (p.toLowerCase(Locale.ROOT).contains(part.toLowerCase(Locale.ROOT))) return true;
+        return false;
+    }
+
+    private boolean hasAnyPackage(List<String> packages, String[] words) {
+        for (String p : packages) if (containsAny(p.toLowerCase(Locale.ROOT), words)) return true;
+        return false;
+    }
+
+    private void saveReport() {
+        if (latestReport.isEmpty()) return;
+        String name = "Captur_Teshis_" +
+                new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date()) + ".txt";
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TITLE, name);
+        try {
+            startActivityForResult(intent, CREATE_REPORT);
+        } catch (Exception e) {
+            shareReport();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == CREATE_REPORT && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                if (out == null) throw new IllegalStateException("Dosya akışı açılamadı.");
+                out.write(latestReport.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.flush();
+                Toast.makeText(this, "Teşhis raporu kaydedildi.", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Rapor kaydedilemedi: " + safe(e.getMessage()), Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private void shareReport() {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "Captur Derin Teşhis Raporu");
+        send.putExtra(Intent.EXTRA_TEXT, latestReport);
+        startActivity(Intent.createChooser(send, "Teşhis raporunu paylaş"));
+    }
+
+    private String makeSummary(String report) {
+        StringBuilder s = new StringBuilder();
+        s.append("TARAMA TAMAMLANDI\n\n");
+        s.append("Cihaz: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
+        s.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+        s.append("İşlemci mimarisi: ").append(join(Build.SUPPORTED_ABIS)).append("\n");
+        s.append("Ekran: ").append(getResources().getDisplayMetrics().widthPixels)
+                .append(" x ").append(getResources().getDisplayMetrics().heightPixels).append("\n\n");
+        s.append("Rapor bölümleri: Android, CPU/RAM, depolama, ekran, güç, ağ, Bluetooth, USB, sensörler, uygulamalar, servisler, sistem özellikleri ve CAN izleri.\n\n");
+        s.append("CANBUS: Servis/port/paket izleri araştırılır; gerçek CAN çerçevesi için üretici arayüzü veya CAN adaptörü gerekir.\n\n");
+        s.append("Rapor uzunluğu: ").append(report.length()).append(" karakter.\n");
+        s.append("Şimdi RAPORU USB / DOSYAYA KAYDET düğmesine bas ve dosya seçicide USB belleği seç.");
+        return s.toString();
+    }
+
+    private String runCommand(String[] command, int maxChars) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            boolean done = process.waitFor(4, TimeUnit.SECONDS);
+            if (!done) {
+                process.destroyForcibly();
+                return "Komut zaman aşımına uğradı.";
+            }
+            StringBuilder out = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = br.readLine()) != null && out.length() < maxChars) {
+                    out.append(line).append("\n");
+                }
+            }
+            return out.toString();
+        } catch (Exception e) {
+            if (process != null) process.destroyForcibly();
+            return "";
+        }
+    }
+
+    private String readFile(String path, int maxChars) {
+        File f = new File(path);
+        if (!f.exists() || !f.canRead()) return "Erişim yok veya dosya bulunamadı.";
+        StringBuilder out = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f)))) {
+            String line;
+            while ((line = br.readLine()) != null && out.length() < maxChars) out.append(line).append("\n");
+            return out.toString();
+        } catch (Exception e) {
+            return "Okunamadı: " + safe(e.getMessage());
+        }
+    }
+
+    private void section(StringBuilder r, String title) {
+        r.append("\n==================================================\n")
+                .append(title).append("\n==================================================\n");
+    }
+
+    private void item(StringBuilder r, String name, Object value) {
+        r.append(name).append(": ").append(value == null ? "bilinmiyor" : value).append("\n");
+    }
+
+    private String formatBytes(long bytes) {
+        return String.format(Locale.US, "%.2f GB", bytes / 1073741824.0);
+    }
+
+    private String join(String[] values) {
+        if (values == null || values.length == 0) return "bilinmiyor";
+        StringBuilder b = new StringBuilder();
+        for (String v : values) {
+            if (b.length() > 0) b.append(", ");
+            b.append(v);
+        }
+        return b.toString();
+    }
+
+    private String join(List<String> values) {
+        if (values == null || values.isEmpty()) return "yok";
+        StringBuilder b = new StringBuilder();
+        for (String v : values) {
+            if (b.length() > 0) b.append(", ");
+            b.append(v);
+        }
+        return b.toString();
+    }
+
+    private boolean containsAny(String value, String[] words) {
+        for (String word : words) if (value.contains(word)) return true;
+        return false;
+    }
+
+    private String safe(String value) {
+        if (value == null || value.trim().isEmpty()) return "boş / erişilemiyor";
+        return value.replaceAll("[\\r\\n]+", " ").trim();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_BT) {
+            statusView.setText(grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED
+                    ? "Bluetooth izni verildi. Tam taramayı başlatabilirsin."
+                    : "Bluetooth izni verilmedi. Diğer teşhis bölümleri yine taranabilir.");
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        executor.shutdownNow();
+    }
+}
