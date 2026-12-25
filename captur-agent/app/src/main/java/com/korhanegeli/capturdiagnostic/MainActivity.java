@@ -596,27 +596,29 @@ public class MainActivity extends Activity {
         }
         check(r, "ARM32 desteği", arm32, join(Build.SUPPORTED_ABIS));
         check(r, "ARM64 desteği", arm64, join(Build.SUPPORTED_ABIS));
-        check(r, "Herhangi bir proje için tam paket envanteri", !packages.isEmpty(),\n                "MOLA, Tarmac, CarPlay ve başka tüm uygulamalar listelenir; ajan proje isminden bağımsızdır.");\n        check(r, "Tarmac paketi (ek kontrol)", hasPackageLike(packages, "com.altair571.tarmac"),
-                "com.altair571.tarmac paketi listede aranmıştır.");
+        check(r, "Herhangi bir proje için tam paket envanteri", !packages.isEmpty(),
+                "MOLA, Tarmac, CarPlay ve başka tüm uygulamalar listelenir; ajan proje isminden bağımsızdır.");
+        check(r, "Tarmac paketi (ek kontrol)", hasPackageLike(packages, "com.altair571.tarmac"),
+                "Yalnızca ek kontrol; ajan Tarmac'a özel değildir.");
         check(r, "MOLA/Fermata paketi (ek kontrol)", hasPackageLike(packages, "fermata") ||
-                hasPackageLike(packages, "mola"), "İsim eşleşmesiyle arama; farklı paket adı olabilir.");
+                hasPackageLike(packages, "mola"), "Yalnızca ek kontrol; ajan MOLA'ya özel değildir.");
         check(r, "CAN/araç adında uygulama izi", hasAnyPackage(packages, CAN_WORDS),
-                "İsim eşleşmesi yoksa üretici servisi gizli veya farklı isimde olabilir.");
+                "Bu yalnızca ad eşleşmesidir; gerçek CAN erişimi anlamına gelmez.");
         check(r, "Canlı CAN protokolü", false,
-                "Bu uygulama CAN veri çerçevesi almıyor; üretici CANBUS SDK/servisi veya uyumlu CAN adaptörü ve protokol gerekir.");
+                "Bu ilk sürüm CAN veri çerçevesi almıyor; üretici CANBUS SDK/servisi veya uyumlu CAN adaptörü ve protokol gerekir.");
 
-        r.append("\nÖNCEDEN PAYLAŞILAN ÜNİTE REFERANSLARI (BU TARAMA İLE DOĞRULANMIŞ DEĞİLDİR):\n");
-        r.append("  - Ana ünite SoC bilgisi: UIS8141E\n");
-        r.append("  - MCU: XC_815_F15_GD15P32F32\n");
-        r.append("  - CANBUS etiketi/yazılımı: RN V1.04.102BYPS\n");
-        r.append("  - Beklenen ekran: 1280 x 720\n");
-        r.append("  - Beklenen RAM: 4 GB\n");
-        r.append("Bu değerler önceki kullanıcı paylaşımlarından eklenmiştir; bu raporun canlı keşif bulgusu gibi değerlendirilmemelidir.\n");
+        r.append("\\nÖNCEDEN PAYLAŞILAN ÜNİTE REFERANSLARI (BU TARAMA İLE DOĞRULANMIŞ DEĞİLDİR):\\n");
+        r.append("  - Ana ünite SoC bilgisi: UIS8141E\\n");
+        r.append("  - MCU: XC_815_F15_GD15P32F32\\n");
+        r.append("  - CANBUS etiketi/yazılımı: RN V1.04.102BYPS\\n");
+        r.append("  - Beklenen ekran: 1280 x 720\\n");
+        r.append("  - Beklenen RAM: 4 GB\\n");
+        r.append("Bu değerler önceki kullanıcı paylaşımlarından eklenmiştir; bu raporun canlı keşif bulgusu gibi değerlendirilmemelidir.\\n");
 
-        r.append("\nSONUÇ / SONRAKİ TEKNİK ADIM:\n");
-        r.append("1) Bu rapor Android tarafındaki görünür donanım ve yazılım envanterini verir.\n");
-        r.append("2) CANBUS kutusunun gerçek modeli, MCU firmware'i ve araç sinyalleri için ilgili üretici uygulaması/servis API'si veya kutunun bağlantı/protokol bilgisi gerekir.\n");
-        r.append("3) CAN hattına yazma/komut gönderme yapılmamıştır. Güvenlik nedeniyle hiçbir ECU, klima, kapı, aydınlatma veya araç ayarı değiştirilmemiştir.\n");
+        r.append("\\nSONUÇ / SONRAKİ TEKNİK ADIM:\\n");
+        r.append("1) Bu rapor Android tarafındaki görünür donanım ve yazılım envanterini verir.\\n");
+        r.append("2) CANBUS kutusunun gerçek modeli, MCU firmware'i ve araç sinyalleri için ilgili üretici uygulaması/servis API'si veya kutunun bağlantı/protokol bilgisi gerekir.\\n");
+        r.append("3) CAN hattına yazma/komut gönderme yapılmamıştır. Güvenlik nedeniyle hiçbir ECU, klima, kapı, aydınlatma veya araç ayarı değiştirilmemiştir.\\n");
     }
 
     private void check(StringBuilder r, String label, boolean ok, String detail) {
