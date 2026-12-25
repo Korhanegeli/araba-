@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "captur-home/**"
-      - ".github/workflows/captur-home.yml"
   push:
     branches:
       - feature/captur-mola-launcher
