@@ -1,6 +1,12 @@
 name: Captur MOLA Launcher
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "captur-home/**"
+      - ".github/workflows/captur-home.yml"
   push:
     branches:
       - feature/captur-mola-launcher
