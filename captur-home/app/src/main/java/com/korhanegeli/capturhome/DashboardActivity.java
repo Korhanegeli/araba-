@@ -265,11 +265,12 @@ public final class DashboardActivity extends Activity {
 
     private ResolveInfo findMolaApp() {
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> apps = getPackageManager().queryIntentActivities(launcher, PackageManager.MATCH_DEFAULT_ONLY);
+        List<ResolveInfo> apps = getPackageManager().queryIntentActivities(launcher, 0);
         for (ResolveInfo app : apps) {
             String packageName = app.activityInfo.packageName;
             String label = String.valueOf(app.loadLabel(getPackageManager())).toLowerCase(new Locale("tr", "TR"));
-            if (packageName.startsWith("me.app.fermataX") || packageName.startsWith("me.aap.fermata") || label.contains("mola")) {
+            if (!packageName.equals(getPackageName()) &&
+                    (packageName.startsWith("me.app.fermataX") || packageName.startsWith("me.aap.fermata") || label.contains("mola"))) {
                 return app;
             }
         }
@@ -415,6 +416,7 @@ final class TarmacMapPanel extends FrameLayout {
         setOnClickListener(v -> openCarPlay());
         status.setOnClickListener(v -> openCarPlay());
 
+        map.setOnClickListener(v -> openCarPlay());
         map.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(SurfaceHolder holder) {
@@ -446,7 +448,7 @@ final class TarmacMapPanel extends FrameLayout {
     void start() {
         Intent query = new Intent(ACTION);
         List<android.content.pm.ResolveInfo> services = getContext().getPackageManager()
-                .queryIntentServices(query, PackageManager.MATCH_DEFAULT_ONLY);
+                .queryIntentServices(query, 0);
         android.content.pm.ServiceInfo match = null;
         for (android.content.pm.ResolveInfo resolve : services) {
             if (resolve.serviceInfo != null && RECEIVER_PACKAGES.contains(resolve.serviceInfo.packageName)) {
@@ -486,6 +488,7 @@ final class TarmacMapPanel extends FrameLayout {
         }
         bound = false;
         service = null;
+        map.setChildSurfacePackage(null);
     }
 
     void openCarPlay() {
