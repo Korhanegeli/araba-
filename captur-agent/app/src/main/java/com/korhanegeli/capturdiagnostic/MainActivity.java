@@ -447,7 +447,7 @@ public class MainActivity extends Activity {
             item(r, "Ses modu", am.getMode());
             item(r, "Müzik ses seviyesi", am.getStreamVolume(AudioManager.STREAM_MUSIC));
             item(r, "Müzik maksimum ses", am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-            AudioDeviceInfo[] devices = am.getDevices(AudioManager.GET_DEVICES_ALL);
+            AudioDeviceInfo[] devices = am.getDevices(AudioManager.GET_DEVICES_INPUTS | AudioManager.GET_DEVICES_OUTPUTS);
             item(r, "Ses aygıtı sayısı", devices.length);
             for (AudioDeviceInfo d : devices) {
                 r.append("  audio: id=").append(d.getId()).append(" product=").append(d.getProductName())
