@@ -77,6 +77,14 @@ jobs:
           ! grep -E "android.permission.(INTERNET|WRITE_SETTINGS|WRITE_SECURE_SETTINGS|READ_LOGS|SYSTEM_ALERT_WINDOW)" permissions.txt
           sha256sum "$APK"
 
+      - name: Upload diagnostic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: captur-full-diagnostic-agent
+          path: captur-agent/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Android 13 emulator install and launch smoke test
         timeout-minutes: 12
         continue-on-error: true
@@ -103,13 +111,11 @@ jobs:
             adb shell dumpsys activity activities | grep -F "com.korhanegeli.capturdiagnostic/.MainActivity"
             adb exec-out screencap -p > captur-agent-smoke.png
 
-      - name: Upload diagnostic APK
+      - name: Upload emulator screenshot
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: captur-full-diagnostic-agent
-          path: |
-            captur-agent/app/build/outputs/apk/debug/app-debug.apk
-            captur-agent-smoke.png
-          if-no-files-found: warn
+          name: captur-emulator-smoke
+          path: captur-agent-smoke.png
+          if-no-files-found: ignore
           retention-days: 14
