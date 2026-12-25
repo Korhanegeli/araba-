@@ -11,6 +11,9 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.view.InputDevice;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.net.ConnectivityManager;
@@ -209,6 +212,8 @@ public class MainActivity extends Activity {
         appendBluetooth(r);
         appendUsb(r);
         appendSensors(r);
+        appendSystemFeaturesAndLibraries(r);
+        appendInputAndAudio(r);
         List<String> allPackages = appendPackages(r);
         appendSystemProperties(r);
         appendSystemServices(r);
@@ -401,15 +406,61 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void appendSystemFeaturesAndLibraries(StringBuilder r) {
+        section(r, "9. ANDROID DONANIM ÖZELLİKLERİ / PAYLAŞILAN KÜTÜPHANELER");
+        try {
+            PackageManager pm = getPackageManager();
+            android.content.pm.FeatureInfo[] features = pm.getSystemAvailableFeatures();
+            item(r, "Sistem özellikleri sayısı", features == null ? 0 : features.length);
+            if (features != null) for (android.content.pm.FeatureInfo f : features) {
+                r.append("  feature: ").append(f.name == null ? "(version feature)" : f.name)
+                        .append(" version=").append(f.version).append("\n");
+            }
+            item(r, "Paylaşılan sistem kütüphaneleri", join(pm.getSystemSharedLibraryNames()));
+        } catch (Exception e) { item(r, "Sistem özellikleri", "Okunamadı: " + safe(e.getMessage())); }
+    }
+
+    private void appendInputAndAudio(StringBuilder r) {
+        section(r, "10. GİRİŞ AYGITLARI / SES DONANIMI");
+        try {
+            int[] ids = InputDevice.getDeviceIds();
+            item(r, "Giriş aygıtı sayısı", ids.length);
+            for (int id : ids) {
+                InputDevice d = InputDevice.getDevice(id);
+                if (d != null) r.append("  input: id=").append(id).append(" name=").append(d.getName())
+                        .append(" descriptor=").append(d.getDescriptor())
+                        .append(" keyboardType=").append(d.getKeyboardType())
+                        .append(" sources=0x").append(Integer.toHexString(d.getSources())).append("\n");
+            }
+        } catch (Exception e) { item(r, "Giriş aygıtları", "Okunamadı: " + safe(e.getMessage())); }
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am == null) { item(r, "Ses yöneticisi", "Bulunamadı"); return; }
+            item(r, "Ses modu", am.getMode());
+            item(r, "Müzik ses seviyesi", am.getStreamVolume(AudioManager.STREAM_MUSIC));
+            item(r, "Müzik maksimum ses", am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+            AudioDeviceInfo[] devices = am.getDevices(AudioManager.GET_DEVICES_ALL);
+            item(r, "Ses aygıtı sayısı", devices.length);
+            for (AudioDeviceInfo d : devices) {
+                r.append("  audio: id=").append(d.getId()).append(" product=").append(d.getProductName())
+                        .append(" type=").append(d.getType()).append(" source=").append(d.isSource())
+                        .append(" sink=").append(d.isSink()).append("\n");
+            }
+        } catch (Exception e) { item(r, "Ses donanımı", "Okunamadı: " + safe(e.getMessage())); }
+    }
+
     private List<String> appendPackages(StringBuilder r) {
-        section(r, "9. KURULU UYGULAMALAR / ARAÇ SERVİSLERİ");
+        section(r, "11. TÜM KURULU UYGULAMALAR / PROJE BAĞIMSIZ ENVANTER");
         List<String> names = new ArrayList<>();
         try {
             PackageManager pm = getPackageManager();
-            List<PackageInfo> packages = pm.getInstalledPackages(0);
+            int flags = PackageManager.GET_PERMISSIONS | PackageManager.GET_SERVICES |
+                    PackageManager.GET_RECEIVERS | PackageManager.GET_PROVIDERS;
+            List<PackageInfo> packages = pm.getInstalledPackages(flags);
             for (PackageInfo p : packages) if (p.packageName != null) names.add(p.packageName);
             Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
             item(r, "Görünen paket sayısı", names.size());
+            r.append("Envanter tüm projeleri kapsar; MOLA/Tarmac dışındaki uygulamalar da dahildir.\n");
             for (PackageInfo p : packages) {
                 if (p.packageName == null) continue;
                 String label;
@@ -417,74 +468,89 @@ public class MainActivity extends Activity {
                 catch (Exception e) { label = "?"; }
                 boolean system = p.applicationInfo != null &&
                         (p.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-                r.append("  - ").append(p.packageName)
-                        .append(" | ").append(label)
+                r.append("  - ").append(p.packageName).append(" | ").append(label)
                         .append(" | version=").append(p.versionName)
-                        .append(" | ").append(system ? "SYSTEM" : "USER")
-                        .append("\n");
+                        .append(" | versionCode=").append(p.versionCode)
+                        .append(" | targetSdk=").append(p.applicationInfo == null ? "?" : p.applicationInfo.targetSdkVersion)
+                        .append(" | install=").append(p.firstInstallTime)
+                        .append(" | update=").append(p.lastUpdateTime)
+                        .append(" | ").append(system ? "SYSTEM" : "USER").append("\n");
+                if (p.requestedPermissions != null && p.requestedPermissions.length > 0) {
+                    r.append("      requestedPermissions: ").append(join(p.requestedPermissions)).append("\n");
+                }
+                if (p.services != null) for (android.content.pm.ServiceInfo service : p.services) {
+                    r.append("      service: ").append(service.name).append(" exported=").append(service.exported).append("\n");
+                }
+                if (p.receivers != null) for (android.content.pm.ActivityInfo receiver : p.receivers) {
+                    r.append("      receiver: ").append(receiver.name).append(" exported=").append(receiver.exported).append("\n");
+                }
+                if (p.providers != null) for (android.content.pm.ProviderInfo provider : p.providers) {
+                    r.append("      provider: ").append(provider.name).append(" exported=").append(provider.exported)
+                            .append(" authority=").append(provider.authority).append("\n");
+                }
             }
         } catch (Exception e) {
-            item(r, "Uygulama listesi", "Okunamadı: " + safe(e.getMessage()));
+            item(r, "Uygulama envanteri", "Okunamadı: " + safe(e.getMessage()));
         }
-        r.append("\nAraç/CAN/MCU/OBD/MOLA/Tarmac ile ilişkili paket eşleşmeleri:\n");
+        r.append("\nAraç/CAN/MCU/OBD/MOLA/Tarmac sözcükleriyle eşleşen paket izleri (yalnızca isim eşleşmesi):\n");
         int matches = 0;
-        for (String p : names) {
-            String low = p.toLowerCase(Locale.ROOT);
-            if (containsAny(low, CAN_WORDS)) {
-                r.append("  * ").append(p).append("\n");
-                matches++;
-            }
+        for (String p : names) if (containsAny(p.toLowerCase(Locale.ROOT), CAN_WORDS)) {
+            r.append("  * ").append(p).append("\n");
+            matches++;
         }
-        if (matches == 0) r.append("  Eşleşme bulunmadı. Üretici servisleri gizlenmiş veya farklı isimde olabilir.\n");
+        if (matches == 0) r.append("  Eşleşme yok; üretici bileşenleri farklı isimde olabilir.\n");
         return names;
     }
 
     private void appendSystemProperties(StringBuilder r) {
-        section(r, "10. ANDROID / VENDOR SİSTEM ÖZELLİKLERİ (SEÇİLMİŞ)");
-        String props = runCommand(new String[]{"getprop"}, 18000);
+        section(r, "12. ANDROID / ÜRETİCİ SİSTEM ÖZELLİKLERİ");
+        String props = runCommand(new String[]{"getprop"}, 30000);
         if (props.isEmpty()) {
             item(r, "getprop", "Komut kullanılamadı veya erişim yok.");
             return;
         }
         int count = 0;
+        r.append("Gizlilik için seri no/IMEI/MAC/SSID/BSSID gibi tekilleştirici alanlar ayıklanır; kalan erişilebilir özellikler proje ayrımı olmadan listelenir.\n");
         for (String line : props.split("\\r?\\n")) {
             String low = line.toLowerCase(Locale.ROOT);
-            if (low.contains("serialno") || low.contains("serial_number") || low.contains("imei") ||
-                    low.contains("meid") || low.contains("macaddr") || low.contains("wifi.ssid") ||
-                    low.contains("bluetooth.address") || low.contains("bssid")) continue;
-            if (containsAny(low, new String[]{"ro.build", "ro.product", "ro.hardware", "ro.board",
-                    "ro.boot", "vendor.", "persist.", "can", "mcu", "vehicle", "uart", "tty",
-                    "serial", "bluetooth", "usb", "car"})) {
-                r.append(line).append("\n");
-                count++;
-            }
-            if (count >= 100) break;
+            if (low.contains("serialno") || low.contains("serial_number") || low.contains("serialnumber") ||
+                    low.contains("imei") || low.contains("meid") || low.contains("macaddr") ||
+                    low.contains("wifi.ssid") || low.contains("bluetooth.address") ||
+                    low.contains("bssid") || low.contains("device_unique") || low.contains("android_id")) continue;
+            r.append(line).append("\n");
+            count++;
         }
-        if (count == 0) r.append("İlgili özellik anahtarı bulunamadı veya getprop erişimi sınırlı.\n");
+        item(r, "Listelenen güvenli sistem özelliği", count);
+        if (count == 0) r.append("getprop çıktısı boş veya erişim kısıtlı.\n");
     }
 
     private void appendSystemServices(StringBuilder r) {
-        section(r, "11. ANDROID SİSTEM SERVİSLERİ");
-        String services = runCommand(new String[]{"dumpsys", "-l"}, 10000);
+        section(r, "13. TÜM ANDROID SİSTEM SERVİSLERİ");
+        String services = runCommand(new String[]{"dumpsys", "-l"}, 18000);
         if (services.isEmpty()) {
             item(r, "dumpsys -l", "Liste alınamadı (Android sürüm/izin kısıtı olabilir).");
             return;
         }
+        String[] lines = services.split("\\r?\\n");
+        item(r, "Android'in listelediği toplam servis", lines.length);
+        r.append("TÜM GÖRÜNÜR SERVİSLER (proje adı ayrımı yapılmaz):\n");
+        for (String line : lines) r.append("  - ").append(line.trim()).append("\n");
+        r.append("\nAraç/CAN/MCU/USB/seri/radyo/OBD ile isim benzerliği olan servisler:\n");
         int count = 0;
-        for (String line : services.split("\\r?\\n")) {
+        for (String line : lines) {
             String low = line.toLowerCase(Locale.ROOT);
             if (containsAny(low, new String[]{"car", "vehicle", "can", "mcu", "serial", "usb",
-                    "bluetooth", "radio", "syu", "automotive", "input", "display"})) {
-                r.append("  - ").append(line.trim()).append("\n");
+                    "bluetooth", "radio", "syu", "automotive", "input", "display", "ecu", "obd"})) {
+                r.append("  * ").append(line.trim()).append("\n");
                 count++;
             }
         }
-        if (count == 0) r.append("Araç/CAN/MCU adıyla açıkça eşleşen servis yok.\n");
-        r.append("Not: Bu liste yalnızca Android'in göstermesine izin verdiği servis adlarıdır.\n");
+        if (count == 0) r.append("İsim benzerliği yok; üretici servisi farklı adla kayıtlı olabilir.\n");
+        r.append("Servis adının görünmesi erişim/çağrı yetkisi olduğu anlamına gelmez.\n");
     }
 
     private void appendDeviceNodes(StringBuilder r) {
-        section(r, "12. SERİ PORT / CAN / USB SİSTEM DÜĞÜMLERİ");
+        section(r, "14. SERİ PORT / CAN / USB SİSTEM DÜĞÜMLERİ");
         appendDirectoryMatches(r, "/dev", new String[]{"tty", "serial", "can", "usb", "mcu"});
         appendDirectoryMatches(r, "/sys/class/tty", new String[]{""});
         appendDirectoryMatches(r, "/sys/bus/usb/devices", new String[]{""});
@@ -511,7 +577,7 @@ public class MainActivity extends Activity {
     }
 
     private void appendCompatibility(StringBuilder r, List<String> packages) {
-        section(r, "13. UYUMLULUK / TESPİT SONUÇLARI");
+        section(r, "15. UYUMLULUK / TESPİT SONUÇLARI");
         int api = Build.VERSION.SDK_INT;
         check(r, "Android 13 beklentisi", api >= 33,
                 "Canlı API=" + api + " / sürüm=" + Build.VERSION.RELEASE);
@@ -522,11 +588,11 @@ public class MainActivity extends Activity {
         }
         check(r, "ARM32 desteği", arm32, join(Build.SUPPORTED_ABIS));
         check(r, "ARM64 desteği", arm64, join(Build.SUPPORTED_ABIS));
-        check(r, "Tarmac paketi", hasPackageLike(packages, "com.altair571.tarmac"),
+        check(r, "Herhangi bir proje için tam paket envanteri", !packages.isEmpty(),\n                "MOLA, Tarmac, CarPlay ve başka tüm uygulamalar listelenir; ajan proje isminden bağımsızdır.");\n        check(r, "Tarmac paketi (ek kontrol)", hasPackageLike(packages, "com.altair571.tarmac"),
                 "com.altair571.tarmac paketi listede aranmıştır.");
-        check(r, "MOLA/Fermata paketi", hasPackageLike(packages, "fermata") ||
+        check(r, "MOLA/Fermata paketi (ek kontrol)", hasPackageLike(packages, "fermata") ||
                 hasPackageLike(packages, "mola"), "İsim eşleşmesiyle arama; farklı paket adı olabilir.");
-        check(r, "CAN/araç uygulama veya servisi", hasAnyPackage(packages, CAN_WORDS),
+        check(r, "CAN/araç adında uygulama izi", hasAnyPackage(packages, CAN_WORDS),
                 "İsim eşleşmesi yoksa üretici servisi gizli veya farklı isimde olabilir.");
         check(r, "Canlı CAN protokolü", false,
                 "Bu uygulama CAN veri çerçevesi almıyor; üretici CANBUS SDK/servisi veya uyumlu CAN adaptörü ve protokol gerekir.");
