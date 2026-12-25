@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private Button scanButton;
     private Button exportButton;
     private Button copyButton;
+    private Button obdButton;
     private String latestReport = "";
     private String latestSummary = "Henüz tarama yapılmadı.";
     private static final String[] CAN_WORDS = {
@@ -96,7 +97,7 @@ public class MainActivity extends Activity {
         root.addView(title, new LinearLayout.LayoutParams(-1, dp(44)));
 
         TextView sub = new TextView(this);
-        sub.setText("Salt-okunur sistem taraması • Araç komutu göndermez");
+        sub.setText("Multimedya + tüm görünür sistem envanteri • Salt-okunur");
         sub.setTextColor(0xFFB8BEC9);
         sub.setTextSize(13);
         root.addView(sub, new LinearLayout.LayoutParams(-1, dp(30)));
@@ -104,6 +105,12 @@ public class MainActivity extends Activity {
         scanButton = makeButton("TAM TARAMA BAŞLAT", 0xFFB3262D);
         root.addView(scanButton, new LinearLayout.LayoutParams(-1, dp(54)));
         scanButton.setOnClickListener(v -> startScan());
+
+        obdButton = makeButton("ARAÇ OBD-II / MOTOR TEŞHİSİ", 0xFF394653);
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, dp(48));
+        op.topMargin = dp(7);
+        root.addView(obdButton, op);
+        obdButton.setOnClickListener(v -> startActivity(new Intent(this, ObdDiagnosticsActivity.class)));
 
         exportButton = makeButton("RAPORU USB / DOSYAYA KAYDET", 0xFF303843);
         exportButton.setEnabled(false);
@@ -219,6 +226,7 @@ public class MainActivity extends Activity {
         appendSystemServices(r);
         appendDeviceNodes(r);
         appendCompatibility(r, allPackages);
+        r.append("\\nARAÇ GENEL TEŞHİSİ: Standart EOBD/OBD-II okuması ayrı ekrandan ve yalnızca eşleştirilmiş uyumlu adaptör ile yapılır. ABS/airbag/BCM/şanzıman ve diğer ECU'lar için üreticiye özgü salt-okunur protokol veya uyumlu cihaz gerekir.\\n");
         return r.toString();
     }
 
