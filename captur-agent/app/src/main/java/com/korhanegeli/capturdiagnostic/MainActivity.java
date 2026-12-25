@@ -555,7 +555,15 @@ public class MainActivity extends Activity {
         appendDirectoryMatches(r, "/sys/class/tty", new String[]{""});
         appendDirectoryMatches(r, "/sys/bus/usb/devices", new String[]{""});
         appendDirectoryMatches(r, "/sys/class/net", new String[]{""});
+        appendDirectoryMatches(r, "/sys/module", new String[]{"can", "serial", "uart", "usb", "vehicle", "car", "mcu", "gpio", "spi", "i2c"});
+        appendDirectoryMatches(r, "/sys/bus/platform/devices", new String[]{"can", "serial", "uart", "usb", "vehicle", "car", "mcu", "gpio", "spi", "i2c"});
+        appendDirectoryMatches(r, "/sys/bus/i2c/devices", new String[]{""});
+        appendDirectoryMatches(r, "/sys/bus/spi/devices", new String[]{""});
         item(r, "/proc/tty/drivers", readFile("/proc/tty/drivers", 3000));
+        item(r, "/proc/cmdline", readFile("/proc/cmdline", 3000));
+        item(r, "/proc/interrupts", readFile("/proc/interrupts", 5000));
+        item(r, "CPU online", readFile("/sys/devices/system/cpu/online", 500));
+        item(r, "CPU max frequency", readFile("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", 500));
         r.append("ÖNEMLİ: Port adının görünmesi, CAN protokolünün bilindiği veya hatta güvenli biçimde erişilebildiği anlamına gelmez.\n");
     }
 
