@@ -43,10 +43,37 @@ jobs:
           chmod +x ./gradlew
           ./gradlew -p captur-home --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
-      - name: Upload debug APK
+      - name: Verify APK package and debug signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="captur-home/app/build/outputs/apk/debug/app-debug.apk"
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$TOOLS/aapt" dump badging "$APK" | grep "package: name='com.korhanegeli.capturhome'"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
+
+      - name: Smoke test on Android 13 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install -r captur-home/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.korhanegeli.capturhome/.DashboardActivity
+            sleep 5
+            adb shell pidof com.korhanegeli.capturhome
+            adb exec-out screencap -p > captur-home-smoke.png
+
+      - name: Upload debug APK and emulator screenshot
         uses: actions/upload-artifact@v4
         with:
           name: captur-mola-launcher-debug
-          path: captur-home/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            captur-home/app/build/outputs/apk/debug/app-debug.apk
+            captur-home-smoke.png
           if-no-files-found: error
           retention-days: 14
