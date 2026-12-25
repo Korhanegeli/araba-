@@ -39,7 +39,7 @@ public class ObdDiagnosticsActivity extends Activity {
             "0111", "0112", "0113", "0114", "0115", "011C", "011F",
             "0121", "012F", "0131", "0142", "0143", "0146", "0149",
             "014A", "014C", "015C", "015E",
-            "0200", "0201", "0205", "020C", "020D",
+            "020000", "020100", "020500", "020C00", "020D00",
             "03", "06", "07", "0902", "0904", "0906", "0A"
     };
 
@@ -236,7 +236,7 @@ public class ObdDiagnosticsActivity extends Activity {
                 r.append(cmd).append(" => ").append(sendVehicleRead(cmd)).append("\n");
             }
             r.append("\n--- Freeze-frame verileri (Mode 02) ---\n");
-            for (String cmd : new String[]{"0200", "0201", "0205", "020C", "020D"}) {
+            for (String cmd : new String[]{"020000", "020100", "020500", "020C00", "020D00"}) {
                 r.append(cmd).append(" => ").append(sendVehicleRead(cmd)).append("\n");
             }
             r.append("\n--- Okunan arıza kayıtları ---\n");
@@ -355,7 +355,16 @@ public class ObdDiagnosticsActivity extends Activity {
         return sendAdapterCommand(command, 3000);
     }
 
+    private boolean isAllowedTransportCommand(String command) {
+        String normalized = command.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        // Fixed ELM setup commands only; all ECU traffic must match the read-only PID/DTC whitelist.
+        String[] adapterSetup = {"ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATDP"};
+        for (String allowed : adapterSetup) if (allowed.equals(normalized)) return true;
+        return isAllowedReadRequest(normalized);
+    }
+
     private synchronized String sendAdapterCommand(String command, long timeoutMs) {
+        if (!isAllowedTransportCommand(command)) return "BLOCKED: transport whitelist dışında komut";
         try {
             if (stream == null || input == null || socket == null || !socket.isConnected()) return "NO CONNECTION";
             stream.write((command + "\r").getBytes(StandardCharsets.US_ASCII));
