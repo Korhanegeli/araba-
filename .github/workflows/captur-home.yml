@@ -1,0 +1,45 @@
+name: Captur MOLA Launcher
+
+on:
+  push:
+    branches:
+      - feature/captur-mola-launcher
+    paths:
+      - "captur-home/**"
+      - ".github/workflows/captur-home.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build launcher and run unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew -p captur-home --no-daemon :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: captur-mola-launcher-debug
+          path: captur-home/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
