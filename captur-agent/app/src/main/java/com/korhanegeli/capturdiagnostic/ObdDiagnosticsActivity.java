@@ -224,7 +224,7 @@ public class ObdDiagnosticsActivity extends Activity {
             r.append("ELM protokol tespiti: ").append(protocol).append("\n");
             r.append("\n--- Araç iletişimi / desteklenen PID haritası ---\n");
             for (String cmd : new String[]{"0100", "0120", "0140", "0160", "0180"}) {
-                r.append(cmd).append(" => ").append(sendVehicleRead(cmd)).append("\n");
+                r.append(cmd).append(" => ").append(describeResponse(cmd, sendVehicleRead(cmd))).append("\n");
             }
             r.append("\n--- Güncel motor verileri (Mode 01) ---\n");
             for (String cmd : new String[]{
@@ -240,10 +240,10 @@ public class ObdDiagnosticsActivity extends Activity {
                 r.append(cmd).append(" => ").append(sendVehicleRead(cmd)).append("\n");
             }
             r.append("\n--- Okunan arıza kayıtları ---\n");
-            r.append("Kayıtlı DTC (Mode 03): ").append(sendVehicleRead("03")).append("\n");
-            r.append("Araç içi test sonuçları (Mode 06): ").append(sendVehicleRead("06")).append("\n");
-            r.append("Bekleyen DTC (Mode 07): ").append(sendVehicleRead("07")).append("\n");
-            r.append("Kalıcı DTC (Mode 0A): ").append(sendVehicleRead("0A")).append("\n");
+            r.append("Kayıtlı DTC (Mode 03): ").append(describeResponse("03", sendVehicleRead("03"))).append("\n");
+            r.append("Araç içi test sonuçları (Mode 06): ").append(describeResponse("06", sendVehicleRead("06"))).append("\n");
+            r.append("Bekleyen DTC (Mode 07): ").append(describeResponse("07", sendVehicleRead("07"))).append("\n");
+            r.append("Kalıcı DTC (Mode 0A): ").append(describeResponse("0A", sendVehicleRead("0A"))).append("\n");
             r.append("\n--- Araç kimlik / kalibrasyon bilgileri (Mode 09) ---\n");
             for (String cmd : new String[]{"0902", "0904", "0906"}) {
                 r.append(cmd).append(" => ").append(sendVehicleRead(cmd)).append("\n");
@@ -284,6 +284,62 @@ public class ObdDiagnosticsActivity extends Activity {
         send.putExtra(android.content.Intent.EXTRA_SUBJECT, "Captur OBD salt-okunur teşhis raporu");
         send.putExtra(android.content.Intent.EXTRA_TEXT, report);
         startActivity(android.content.Intent.createChooser(send, "OBD raporunu paylaş"));
+    }
+
+    private String describeResponse(String command, String raw) {
+        if (raw == null) return "Yanıt yok";
+        String compact = raw.toUpperCase(Locale.ROOT).replaceAll("[^0-9A-F]", "");
+        String cmd = command.toUpperCase(Locale.ROOT);
+        if (cmd.equals("03") || cmd.equals("07") || cmd.equals("0A")) {
+            String prefix = cmd.equals("03") ? "43" : (cmd.equals("07") ? "47" : "4A");
+            int start = compact.indexOf(prefix);
+            if (start < 0) return raw;
+            String payload = compact.substring(start + 2);
+            List<String> dtcs = new ArrayList<>();
+            for (int i = 0; i + 3 < payload.length(); i += 4) {
+                String code = decodeDtc(payload.substring(i, i + 4));
+                if (code != null) dtcs.add(code);
+            }
+            return raw + (dtcs.isEmpty() ? " | Kod bildirilmedi" : " | Kodlar: " + dtcs);
+        }
+        if (cmd.length() == 4 && cmd.startsWith("01")) {
+            String pid = cmd.substring(2);
+            String prefix = "41" + pid;
+            int start = compact.indexOf(prefix);
+            if (start < 0 || compact.length() < start + 8) return raw;
+            int a = Integer.parseInt(compact.substring(start + 4, start + 6), 16);
+            int b = Integer.parseInt(compact.substring(start + 6, start + 8), 16);
+            double value;
+            switch (pid) {
+                case "04": value = a * 100.0 / 255.0; return raw + String.format(Locale.US, " | Motor yükü: %.1f%%", value);
+                case "05": return raw + " | Soğutma suyu: " + (a - 40) + " °C";
+                case "0C": value = ((a * 256.0) + b) / 4.0; return raw + String.format(Locale.US, " | Motor devri: %.0f rpm", value);
+                case "0D": return raw + " | Araç hızı: " + a + " km/s";
+                case "0F": return raw + " | Emme havası: " + (a - 40) + " °C";
+                case "10": value = ((a * 256.0) + b) / 100.0; return raw + String.format(Locale.US, " | Hava akışı: %.2f g/s", value);
+                case "11": value = a * 100.0 / 255.0; return raw + String.format(Locale.US, " | Gaz kelebeği: %.1f%%", value);
+                case "2F": value = a * 100.0 / 255.0; return raw + String.format(Locale.US, " | Yakıt seviyesi: %.1f%%", value);
+                case "42": value = ((a * 256.0) + b) / 1000.0; return raw + String.format(Locale.US, " | ECU voltajı: %.2f V", value);
+                case "46": return raw + " | Dış hava: " + (a - 40) + " °C";
+                case "5C": return raw + " | Motor yağı: " + (a - 40) + " °C";
+                case "5E": value = ((a * 256.0) + b) / 20.0; return raw + String.format(Locale.US, " | Yakıt debisi: %.2f L/saat", value);
+                default: return raw;
+            }
+        }
+        return raw;
+    }
+
+    private String decodeDtc(String bytes) {
+        if (bytes == null || bytes.length() != 4 || bytes.equals("0000")) return null;
+        int first = Integer.parseInt(bytes.substring(0, 2), 16);
+        int second = Integer.parseInt(bytes.substring(2, 4), 16);
+        String[] families = {"P", "C", "B", "U"};
+        String family = families[(first >> 6) & 0x03];
+        int digit2 = (first >> 4) & 0x03;
+        int digit3 = first & 0x0F;
+        int digit4 = (second >> 4) & 0x0F;
+        int digit5 = second & 0x0F;
+        return String.format(Locale.US, "%s%d%X%X%X", family, digit2, digit3, digit4, digit5);
     }
 
     private boolean isAllowedReadRequest(String command) {
