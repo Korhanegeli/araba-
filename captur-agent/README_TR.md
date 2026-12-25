@@ -1,12 +1,12 @@
 # Captur Derin Teşhis Ajanı
 
-Bu araç yalnız MOLA veya Tarmac için değildir. Araç multimedya ünitesinin Android tarafından görünür kıldığı kaynakları proje adı ayırt etmeden toplar. Aynı rapor MOLA, Tarmac, CarPlay, navigasyon, radyo, kamera, ses, Bluetooth veya daha sonra kurulacak farklı projelerin incelenmesinde kullanılabilir.
+Bu araç yalnız MOLA veya Tarmac için değildir. Araç multimedya ünitesinin Android tarafından görünür kıldığı kaynakları proje adı ayırt etmeden toplar. Ayrıca uyumlu bir ELM327 Bluetooth Classic OBD-II adaptörü eşleştirildiğinde standart EOBD/OBD-II üzerinden erişilebilen araç verilerini salt-okunur olarak alır.
 
-## Rapor kapsamı
+## Multimedya / Android raporu
 - Android sürümü/API, üretici/model/board/hardware/build fingerprint ve güvenlik yaması
 - ABI/mimari, CPU çekirdek sayısı, erişilebilen CPU/proc/sysfs verileri, RAM ve depolama
 - Ekran çözünürlüğü, yoğunluğu, yönü ve yenileme hızı
-- Tüm görünür sensörler, giriş aygıtları ve ses aygıtları
+- Görünür sensörler, giriş aygıtları ve ses aygıtları
 - Aktif ağ taşıyıcıları ve bant genişliği; kişisel ağ kimlikleri rapora yazılmaz
 - Bluetooth adaptör durumu ve izin verilirse eşleştirilmiş cihaz adları
 - USB cihaz envanteri, VID/PID ve sınıf bilgileri
@@ -16,19 +16,36 @@ Bu araç yalnız MOLA veya Tarmac için değildir. Araç multimedya ünitesinin 
 - getprop, /dev, /sys, /proc, TTY, USB, I2C, SPI, platform bus ve kernel modül izlerinden erişilebilir donanım ipuçları
 - Bilinen Captur donanım referanslarıyla karşılaştırma. Önceden kullanıcı tarafından verilen değerler canlı keşiften ayrı gösterilir.
 
-## Önemli sınırlar
-- Android'in normal uygulama arayüzleriyle görünür olan veriler toplanır. Root, üretici imtiyazı veya gizli sistem izinleri gerektiren bilgiye erişmeye çalışmaz; bunu raporda açıkça erişilemedi olarak belirtir.
-- CANBUS adında paket/servis/port veya kernel modülü bulmak, CAN mesajlarının okunabildiği anlamına gelmez. Gerçek araç sinyalleri için multimedyanın üretici CAN/MCU API'si, belgelenmiş seri protokolü veya uyumlu harici CAN/OBD adaptörü gerekir.
-- Bu sürüm CAN hattına hiçbir veri göndermez, ECU'ları sorgulamaz, kodlama/ayar değiştirmez, root istemez, dosya silmez ve yüklü MOLA/Tarmac/başka uygulamalara dokunmaz.
+## Araç / OBD raporu
+- ELM327 uyumlu Bluetooth Classic SPP adaptörüne bağlantı (önceden Android Bluetooth ayarlarında eşleştirilmiş olmalı)
+- Desteklenen OBD PID haritalarının sorgulanması
+- Mevcut güç aktarma verileri: ECU destekliyorsa motor devri, hız, soğutma suyu sıcaklığı, yük, gaz kelebeği, hava sıcaklığı/akışı, yakıt seviyesi, voltaj ve ilgili standart PID'ler
+- Freeze-frame (arıza anı) kayıtlarından standart PID'ler
+- Kayıtlı, bekleyen ve kalıcı emisyon arıza kodları
+- On-board monitor test sonuçları
+- VIN ve ECU kalibrasyon kimlikleri (araç/ECU destekliyorsa)
+- Adaptörün bildirdiği OBD protokolü ve desteklenmeyen sorgular
+
+## Kesin güvenlik sınırı
+OBD ekranındaki araç isteği listesi sabit bir salt-okunur beyaz listedir. İlk sürümde yalnızca standart bilgi okuma servisleri kullanılır: Mode 01/02/03/06/07/09/0A. Mode 04 (arıza/öğrenilmiş değer silme), Mode 08 (bileşen kontrolü), ECU yazma/kodlama, adaptasyon, güvenlik erişimi, rutin/aktüatör testi ve sıfırlama istekleri bulunmaz. Bilinmeyen istekler engellenir.
+
+Bu tarama diagnostic soket üzerinden ECU'ya bilgi talebi gönderir; fakat herhangi bir ayarı değiştirmez veya arıza kodunu silmez. Arıza kodları raporda aynen korunur. ECU'dan desteklenmeyen PID yanıtı almak tek başına arıza demek değildir.
+
+## OBD'nin sınırları
+Standart EOBD/OBD-II ağırlıklı olarak motor ve emisyonla ilgili standart verilere erişir. ABS, airbag, gövde kontrol modülü (BCM), direksiyon, klima, şanzıman ve diğer üreticiye özgü ECU'lar için Renault'ya özgü servis/protokol ve uygun arayüz gerekebilir. Bu birinci sürüm bu ECU'lara rastgele/üreticiye özel komut göndermez. Multimedya raporu üzerinde ilgili servisler ve bağlantı noktaları araştırılır; erişim yolu doğrulanmadan genişletilmiş sorgu başlatılmaz.
+
+## Diğer sınırlar ve gizlilik
+- Root, üretici imtiyazı veya gizli sistem izinleri gerektiren bilgiye erişmeye çalışmaz; erişilemeyen alanlar açıkça belirtilir.
+- CANBUS adında paket/servis/port veya kernel modülü bulmak, CAN mesajlarının okunabildiği anlamına gelmez. Gerçek CAN sinyalleri için multimedyanın üretici CAN/MCU API'si veya uyumlu CAN arayüzü ve protokol gerekir.
+- Bu sürüm CAN hattına doğrudan rastgele veri göndermez; OBD ekranı dışındaki tarama araç sistemine istek göndermez.
 - VIN, seri numarası, IMEI, MAC, SSID gibi tekilleştirici alanlar gizlilik için rapordan ayıklanır.
-- Bluetooth eşleştirme adlarını okuyabilmek için Android 12+ üzerinde izin gerekir. İzin reddedilirse diğer bölümler çalışmaya devam eder.
+- Bluetooth eşleştirme adlarını ve OBD adaptörünü okuyabilmek için Android 12+ üzerinde Bluetooth bağlantı izni gerekir.
 - USB belleğe kendiliğinden çalışan autorun dosyası konulamaz. APK multimedya ekranından kullanıcı tarafından açılır.
 
 ## Kullanım
-1. APK multimedya cihazına kurulur ve kullanıcı tarafından açılır.
-2. TAM TARAMA BAŞLAT düğmesine basılır.
-3. Tarama bitince RAPORU USB / DOSYAYA KAYDET seçilir.
-4. Dosya seçim ekranında USB belleğin ana klasörü seçilir.
-5. Oluşan TXT raporu bu sohbete yüklenir. Rapor üzerinden uygulama uyumluluğu, servis eşleşmeleri, mimari/API uyuşmazlıkları ve CAN erişim yolu değerlendirilir.
+1. Multimedya raporu için TAM TARAMA BAŞLAT düğmesine basılır.
+2. Araç verileri için uyumlu OBD adaptörü araçtaki OBD soketine takılır, Bluetooth ayarlarından eşleştirilir.
+3. Ajan içinden ARAÇ OBD-II / MOTOR TEŞHİSİ seçilir, eşleştirilmiş adaptör seçilir ve SADECE OKUMA TARAMASINI BAŞLAT düğmesine basılır.
+4. Rapor dosyaya kaydedilir veya paylaşılır ve bu sohbete gönderilir.
 
-Bu bir teşhis/keşif ajanıdır; henüz araçtaki CANBUS kutusunun her sinyalini okuyabildiği iddia edilmez. Canlı araç verisine geçiş ancak donanım/protokol tespitinden sonra yapılır.
+Bu bir teşhis/keşif aracıdır; henüz aracın tüm ECU'larını veya tüm CAN sinyallerini okuyabildiği iddia edilmez. Daha geniş Renault ECU teşhisi ancak uygun adaptör ve üretici protokolü doğrulandıktan sonra, yalnızca okuma komutlarıyla geliştirilir.
