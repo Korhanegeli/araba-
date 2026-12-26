@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private Button scanButton;
     private Button obdButton;
     private Button screenReportButton;
+    private Button exportReportButton;
     private Button previousPageButton;
     private Button nextPageButton;
     private TextView pageCounter;
@@ -138,6 +139,13 @@ public class MainActivity extends Activity {
         rp.topMargin = dp(8);
         root.addView(screenReportButton, rp);
         screenReportButton.setOnClickListener(v -> toggleReportView());
+
+        exportReportButton = makeButton("RAPORU USB / DOSYAYA KAYDET", 0xFF315D75);
+        exportReportButton.setEnabled(!latestReport.isEmpty());
+        LinearLayout.LayoutParams exportParams = new LinearLayout.LayoutParams(-1, dp(46));
+        exportParams.topMargin = dp(7);
+        root.addView(exportReportButton, exportParams);
+        exportReportButton.setOnClickListener(v -> exportReportToRemovableStorage());
 
         statusView = new TextView(this);
         statusView.setText("Hazır. Tam taramayı başlat; sonuçlar ekranda bölüm bölüm görüntülenecek.");
@@ -235,6 +243,7 @@ public class MainActivity extends Activity {
                 screenReportButton.setVisibility(View.VISIBLE);
                 screenReportButton.setText("RAPORU EKRANDA İNCELE");
                 screenReportButton.setEnabled(true);
+                exportReportButton.setEnabled(true);
                 resultView.setText(latestSummary);
                 persistReportToCache();
                 statusView.setText("Tarama tamamlandı. Raporu ekranda bölüm bölüm inceleyebilir, her sayfanın fotoğrafını çekebilirsin.");
@@ -911,6 +920,87 @@ public class MainActivity extends Activity {
 
         appendReportPage(pages, sectionTitle, partNumber, body);
         return pages;
+    }
+
+
+    /**
+     * Export without ACTION_CREATE_DOCUMENT because this head unit has no activity
+     * capable of handling the Android Storage Access Framework picker.
+     * App-specific directories on removable volumes are writable without broad
+     * storage permissions. If no removable volume is exposed, save a clearly
+     * labelled fallback copy in the app-specific primary external directory.
+     */
+    private void exportReportToRemovableStorage() {
+        if (latestReport == null || latestReport.isEmpty()) {
+            Toast.makeText(this, "Önce tam taramayı tamamla.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        exportReportButton.setEnabled(false);
+        executor.execute(() -> {
+            File savedFile = null;
+            boolean savedToUsb = false;
+            String failure = null;
+            try {
+                File[] dirs = getExternalFilesDirs(Environment.DIRECTORY_DOCUMENTS);
+                if (dirs != null) {
+                    for (File dir : dirs) {
+                        if (dir == null) continue;
+                        boolean removable;
+                        try { removable = Environment.isExternalStorageRemovable(dir); }
+                        catch (Exception ignored) { removable = false; }
+                        if (removable && Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(dir))) {
+                            if (!dir.exists() && !dir.mkdirs()) continue;
+                            if (dir.isDirectory() && dir.canWrite()) {
+                                savedFile = new File(dir, "Captur-Derin-Teshis-" +
+                                        new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt");
+                                savedToUsb = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (savedFile == null) {
+                    File fallback = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+                    if (fallback != null) {
+                        if (!fallback.exists() && !fallback.mkdirs()) throw new java.io.IOException("Belge klasörü oluşturulamadı.");
+                        if (fallback.isDirectory() && fallback.canWrite()) {
+                            savedFile = new File(fallback, "Captur-Derin-Teshis-" +
+                                    new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt");
+                        }
+                    }
+                }
+                if (savedFile == null) throw new java.io.IOException("Yazılabilir depolama alanı bulunamadı.");
+                byte[] bytes = latestReport.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                File temp = new File(savedFile.getParentFile(), savedFile.getName() + ".tmp");
+                try (FileOutputStream out = new FileOutputStream(temp, false)) {
+                    out.write(bytes);
+                    out.flush();
+                    out.getFD().sync();
+                }
+                if (!temp.renameTo(savedFile)) throw new java.io.IOException("Geçici dosya nihai dosyaya çevrilemedi.");
+                if (!savedFile.isFile() || savedFile.length() != bytes.length) {
+                    throw new java.io.IOException("Kaydedilen dosyanın boyutu doğrulanamadı.");
+                }
+            } catch (Exception e) {
+                failure = e.getClass().getSimpleName() + ": " + safe(e.getMessage());
+            }
+            final File resultFile = savedFile;
+            final boolean usbResult = savedToUsb;
+            final String error = failure;
+            runOnUiThread(() -> {
+                exportReportButton.setEnabled(true);
+                if (error != null) {
+                    statusView.setText("KAYIT BAŞARISIZ: " + error);
+                    Toast.makeText(this, "Rapor kaydedilemedi: " + error, Toast.LENGTH_LONG).show();
+                } else {
+                    statusView.setText((usbResult ? "USB BELLEĞE KAYDEDİLDİ: " :
+                            "USB UYGULAMAYA AÇIK DEĞİL — CİHAZ BELGELERİNE KAYDEDİLDİ: ") +
+                            resultFile.getAbsolutePath() + " (" + resultFile.length() + " bayt)");
+                    Toast.makeText(this, usbResult ? "Rapor USB belleğe kaydedildi." :
+                            "USB görünmedi; rapor cihazın uygulama klasörüne kaydedildi.", Toast.LENGTH_LONG).show();
+                }
+            });
+        });
     }
 
     private void toggleReportView() {
