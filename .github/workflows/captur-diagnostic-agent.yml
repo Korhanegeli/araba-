@@ -1,4 +1,5 @@
 name: Captur Full Diagnostic Agent
+# Re-triggered after repository Actions permissions were restored on 2026-12-26.
 
 on:
   push:
