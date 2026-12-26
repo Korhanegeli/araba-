@@ -451,6 +451,7 @@ public final class CinemaOverlay extends FrameLayout
 
 	/** Room for the keys: docked under a page, raised picture over a site's own controls. */
 	private void place() {
+		if (activity.getAppActivity().isDestroyed()) return;
 		int height = bar.getHeight() + 2 * dp(10);
 		LayoutParams p = (LayoutParams) menu.getLayoutParams();
 		int width = dp(CinemaPolicy.menuWidthDp(Math.round(

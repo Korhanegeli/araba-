@@ -58,7 +58,10 @@ public class FermataToolBarView extends ToolBarView {
 		super.onAttachedToWindow();
 		// Base construction may attach a fragment mediator before MainActivityDelegate stores this view.
 		// Reconcile canonical Back/title state once the real toolbar is attached to the activity tree.
-		post(this::refreshCanonicalTopBar);
+		post(() -> {
+			// The first start may recreate the activity (language) before this runs.
+			if (isAttachedToWindow()) refreshCanonicalTopBar();
+		});
 	}
 
 	@Override

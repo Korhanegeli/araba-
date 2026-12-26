@@ -12,7 +12,7 @@
     <item android:id="@android:id/background">
         <shape>
             <gradient android:angle="0"
-                android:startColor="@color/media_item"
+                android:startColor="?attr/colorSecondary"
                 android:endColor="?attr/colorPrimarySurface" />
 
             <corners android:radius="?attr/cornerRadius" />

@@ -10,8 +10,8 @@
 - Build: `.github/workflows/boreal-apk.yml`: pushes to `boreal` / `boreal-*` build, test and run
   an emulator smoke test (`scripts/boreal_smoke.py`); artifacts live 3 days. Release only on
   intent: tag `boreal-final-*` (full release, used by the updater) or manual run with "publish"
-  (prerelease). Never give the user intermediate APKs. Gradle does not run in the cloud agent
-  sandbox (Google/Maven blocked); CI is the compiler. `depends/utils` is committed; no submodules.
+  (prerelease). Never give the user intermediate APKs. A run is cancelled by a newer push
+  to the same branch. `depends/utils` is committed; no submodules.
 - Known flaky test: `DiagnosticRecorderTest.snapshotIsStableAndClearPreservesLaterEvents`
   (timing); the workflow retries the test step once.
 - Signing: optional secret `BOREAL_DEBUG_KEYSTORE_BASE64`; without it every build gets a new
@@ -42,9 +42,9 @@
   sound only). NO navigation entry: the owner's car shows Google Maps on its second screen and Boreal
   must not take it. The `FullScreenApp*` classes stay unregistered in the source.
 - Car preview on a phone or emulator: `am start -n <package>/me.aap.fermata.ui.activity.MainActivity
-  --ez boreal_car_preview true` (used by `scripts/boreal_smoke.py`). GitHub Actions were switched off
-  in the repository on 26 Dec 2026, so that build was made and looked at in the agent sandbox:
-  Gradle works there with a Maven mirror, the emulator only with `ANDROID_I_WANT_MY_TCG=yes` (slow).
+  --ez boreal_car_preview true` (used by `scripts/boreal_smoke.py`). CI builds and
+  signs; for a quick look without CI, Gradle also works in the agent sandbox with a Maven mirror and
+  the emulator with `ANDROID_I_WANT_MY_TCG=yes` (slow, and its ATD image never shows video).
 - Look (phone): dark green themes in `values/theme_{dark,light}.xml`, default follows the system day/night
   setting. Emblem: dark green "B" with a cut-out cedar on a pale mist plate (`boreal_emblem`,
   `dem_mark*`, `dem_icon_bg`, `notification`). Home (`DashboardModelBuilder` order): large tiles
