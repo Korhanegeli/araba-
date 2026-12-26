@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/captur-full-diagnostic-agent
+      - feature/captur-usb-saf-folder-picker
     paths:
       - "captur-agent/**"
       - ".github/workflows/captur-diagnostic-agent.yml"
