@@ -71,11 +71,13 @@ jobs:
           set -euo pipefail
           APK="captur-agent/app/build/outputs/apk/debug/app-debug.apk"
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          "$TOOLS/aapt" dump badging "$APK" | grep "package: name='com.korhanegeli.capturdiagnostic.reportfix' versionCode='3' versionName='1.0.2'"
+          "$TOOLS/aapt" dump badging "$APK" | grep "package: name='com.korhanegeli.capturdiagnostic.screenreport' versionCode='4' versionName='1.1.0'"
           MAIN="captur-agent/app/src/main/java/com/korhanegeli/capturdiagnostic/MainActivity.java"
           ! grep -q 'Intent.ACTION_CREATE_DOCUMENT' "$MAIN"
-          grep -q 'getExternalFilesDirs' "$MAIN"
-          grep -q 'MediaStore.Downloads.EXTERNAL_CONTENT_URI' "$MAIN"
+          ! grep -q 'MediaStore.Downloads.EXTERNAL_CONTENT_URI' "$MAIN"
+          grep -q 'buildReportPages' "$MAIN"
+          grep -q 'showReportPage' "$MAIN"
+          grep -q 'RAPORU EKRANDA İNCELE' "$MAIN"
           "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
           "$TOOLS/aapt" dump permissions "$APK" | tee permissions.txt
           ! grep -E "android.permission.(INTERNET|WRITE_SETTINGS|WRITE_SECURE_SETTINGS|READ_LOGS|SYSTEM_ALERT_WINDOW)" permissions.txt
@@ -84,7 +86,7 @@ jobs:
       - name: Upload diagnostic APK
         uses: actions/upload-artifact@v4
         with:
-          name: captur-full-diagnostic-agent
+          name: captur-screen-report-1.1.0
           path: captur-agent/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -109,10 +111,10 @@ jobs:
             set -euo pipefail
             APK="captur-agent/app/build/outputs/apk/debug/app-debug.apk"
             adb install -r "$APK"
-            adb shell am start -W -n com.korhanegeli.capturdiagnostic.reportfix/com.korhanegeli.capturdiagnostic.MainActivity
+            adb shell am start -W -n com.korhanegeli.capturdiagnostic.screenreport/com.korhanegeli.capturdiagnostic.MainActivity
             sleep 4
             adb shell pidof com.korhanegeli.capturdiagnostic.reportfix
-            adb shell dumpsys activity activities | grep -F "com.korhanegeli.capturdiagnostic.reportfix"
+            adb shell dumpsys activity activities | grep -F "com.korhanegeli.capturdiagnostic.screenreport"
             adb exec-out screencap -p > captur-agent-smoke.png
 
       - name: Upload emulator screenshot
