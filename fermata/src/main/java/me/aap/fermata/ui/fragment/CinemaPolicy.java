@@ -2,6 +2,9 @@ package me.aap.fermata.ui.fragment;
 
 import androidx.annotation.Nullable;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+
 import me.aap.fermata.R;
 
 /** Rules of the car screen: what is on it, and when the keys and the list may step aside. */
@@ -81,6 +84,25 @@ final class CinemaPolicy {
 	/** Black or white, whichever reads better on the colour. */
 	static int textOn(int color) {
 		return (brightness(color) > 140) ? 0xFF07130E : 0xFFFFFFFF;
+	}
+
+	/** The default Turkish radio playlist is not a channel list, even though TV also exposes it. */
+	static boolean isDefaultRadioUrl(@Nullable String url) {
+		if (url == null) return false;
+		try {
+			URI uri = new URI(url.trim());
+			String path = uri.getPath();
+			if (!"https".equalsIgnoreCase(uri.getScheme()) ||
+					!"all.api.radio-browser.info".equalsIgnoreCase(uri.getHost()) || path == null) {
+				return false;
+			}
+			while ((path.length() > 1) && path.endsWith("/")) {
+				path = path.substring(0, path.length() - 1);
+			}
+			return "/m3u/stations/search".equals(path);
+		} catch (URISyntaxException e) {
+			return false;
+		}
 	}
 
 	private static double brightness(int color) {

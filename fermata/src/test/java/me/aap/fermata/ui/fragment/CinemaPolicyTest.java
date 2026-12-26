@@ -61,6 +61,23 @@ public class CinemaPolicyTest {
 	}
 
 	@Test
+	public void recognizesTheDefaultRadioUrlAcrossQueryHostCaseAndTrailingSlashDifferences() {
+		assertTrue(CinemaPolicy.isDefaultRadioUrl(
+				"https://all.api.radio-browser.info/m3u/stations/search"));
+		assertTrue(CinemaPolicy.isDefaultRadioUrl(
+				"https://all.api.radio-browser.info/m3u/stations/search?countrycode=TR&limit=150"));
+		assertTrue(CinemaPolicy.isDefaultRadioUrl(
+				"https://ALL.API.RADIO-BROWSER.INFO/m3u/stations/search/"));
+		assertTrue(CinemaPolicy.isDefaultRadioUrl(
+				"https://ALL.api.radio-browser.info/m3u/stations/search/?countrycode=TR"));
+		assertFalse(CinemaPolicy.isDefaultRadioUrl(
+				"https://radio-browser.info/m3u/stations/search"));
+		assertFalse(CinemaPolicy.isDefaultRadioUrl(
+				"https://all.api.radio-browser.info/m3u/stations"));
+		assertFalse(CinemaPolicy.isDefaultRadioUrl(null));
+	}
+
+	@Test
 	public void sizesFitSmallAndWideCarScreens() {
 		assertEquals(368, CinemaPolicy.menuWidthDp(800));
 		assertEquals(400, CinemaPolicy.menuWidthDp(1920));

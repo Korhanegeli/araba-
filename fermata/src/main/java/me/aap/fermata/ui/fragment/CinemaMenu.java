@@ -40,10 +40,12 @@ import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Favorites;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.vfs.m3u.M3uFile;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Source;
 import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
+import me.aap.utils.vfs.VirtualResource;
 
 /**
  * The list that floats over the picture: the channels, or the videos of the open YouTube page. It only chooses; playing and hiding belong to {@link CinemaOverlay}.
@@ -222,7 +224,7 @@ final class CinemaMenu extends LinearLayout {
 		activity.getLib().getItem(last).main().onCompletion((item, err) -> {
 			if (id != request) return;
 			boolean usable = (item instanceof BrowsableItem) && !(item instanceof PlayableItem) &&
-					top.getRoot().equals(((BrowsableItem) item).getRoot());
+					top.getRoot().equals(((BrowsableItem) item).getRoot()) && !isDefaultRadioSource(item);
 			open(id, usable ? (BrowsableItem) item : top, !usable);
 		});
 	}
@@ -239,7 +241,7 @@ final class CinemaMenu extends LinearLayout {
 			}
 			List<Item> usable = new ArrayList<>(items.size());
 			for (Item i : items) {
-				if (isUsable(i)) usable.add(i);
+				if (isUsable(i) && ((f != root) || !isDefaultRadioSource(i))) usable.add(i);
 			}
 			if (descend && !usable.isEmpty() && isFolder(usable.get(0))) {
 				open(id, (BrowsableItem) usable.get(0), true);
@@ -260,7 +262,9 @@ final class CinemaMenu extends LinearLayout {
 			show((f == root) ? R.string.cinema_failed : R.string.cinema_empty_tv, false);
 		} else {
 			show(null, false);
-			if (!(f instanceof Favorites)) prefs().edit().putString(source.name(), f.getId()).apply();
+			if (!(f instanceof Favorites) && !isDefaultRadioSource(f)) {
+				prefs().edit().putString(source.name(), f.getId()).apply();
+			}
 		}
 		if (!(f instanceof Favorites)) addFavorites(id);
 		else scrollToPlaying();
@@ -295,6 +299,14 @@ final class CinemaMenu extends LinearLayout {
 
 	private static boolean isUsable(Item i) {
 		return (i instanceof PlayableItem) || (i instanceof BrowsableItem);
+	}
+
+	private static boolean isDefaultRadioSource(@Nullable Item item) {
+		if (item == null) return false;
+		VirtualResource resource = item.getResource();
+		if (resource == null) return false;
+		String url = (resource instanceof M3uFile m3u) ? m3u.getUrl() : resource.getRid().toString();
+		return CinemaPolicy.isDefaultRadioUrl(url);
 	}
 
 	private static boolean isFolder(Item i) {
