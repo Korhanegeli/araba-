@@ -92,7 +92,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Android 13 emulator install and launch smoke test
+      - name: Android 13 emulator full scan and report pager test
         timeout-minutes: 12
         continue-on-error: true
         env:
@@ -111,18 +111,93 @@ jobs:
           script: |
             set -euo pipefail
             APK="captur-agent/app/build/outputs/apk/debug/app-debug.apk"
+            APP_ID="com.korhanegeli.capturdiagnostic.screenreport"
             adb install -r "$APK"
-            adb shell am start -W -n com.korhanegeli.capturdiagnostic.screenreport/com.korhanegeli.capturdiagnostic.MainActivity
+            adb shell pm grant "$APP_ID" android.permission.BLUETOOTH_CONNECT || true
+            adb shell am start -W -n "$APP_ID/com.korhanegeli.capturdiagnostic.MainActivity"
             sleep 4
-            adb shell pidof com.korhanegeli.capturdiagnostic.screenreport
-            adb shell dumpsys activity activities | grep -F "com.korhanegeli.capturdiagnostic.screenreport"
+            adb shell pidof "$APP_ID"
+            adb shell dumpsys activity activities | grep -F "$APP_ID"
             adb exec-out screencap -p > captur-agent-smoke.png
+            python3 - <<'PY'
+            import re
+            import subprocess
+            import time
+            import xml.etree.ElementTree as ET
+
+            def ui_tree():
+                subprocess.run(
+                    ["adb", "shell", "uiautomator", "dump", "/sdcard/captur-window.xml"],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+                raw = subprocess.check_output(
+                    ["adb", "shell", "cat", "/sdcard/captur-window.xml"], text=True
+                )
+                return ET.fromstring(raw)
+
+            def texts(root):
+                return [node.attrib.get("text", "") for node in root.iter("node")]
+
+            def wait_fragment(fragment, timeout):
+                deadline = time.time() + timeout
+                last = []
+                while time.time() < deadline:
+                    root = ui_tree()
+                    last = texts(root)
+                    if any(fragment in value for value in last):
+                        return root
+                    time.sleep(2)
+                raise RuntimeError(
+                    "UI metni zaman aşımında bulunamadı: " + fragment +
+                    " | Son görülen metinler: " + repr(last[:30])
+                )
+
+            def tap_exact(label, timeout=30):
+                deadline = time.time() + timeout
+                while time.time() < deadline:
+                    root = ui_tree()
+                    for node in root.iter("node"):
+                        if node.attrib.get("text", "").strip() == label:
+                            match = re.fullmatch(
+                                r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
+                                node.attrib.get("bounds", "")
+                            )
+                            if match:
+                                x1, y1, x2, y2 = map(int, match.groups())
+                                x, y = (x1 + x2) // 2, (y1 + y2) // 2
+                                subprocess.run(
+                                    ["adb", "shell", "input", "tap", str(x), str(y)],
+                                    check=True
+                                )
+                                return
+                    time.sleep(2)
+                raise RuntimeError("Tıklanacak düğme bulunamadı: " + label)
+
+            tap_exact("TAM TARAMA BAŞLAT")
+            wait_fragment("Tarama tamamlandı", 300)
+            tap_exact("RAPORU EKRANDA İNCELE")
+            wait_fragment("SAYFA 1 /", 30)
+            subprocess.run(
+                ["adb", "exec-out", "screencap", "-p"],
+                check=True, stdout=open("captur-report-page-1.png", "wb")
+            )
+            tap_exact("SONRAKİ")
+            wait_fragment("SAYFA 2 /", 30)
+            subprocess.run(
+                ["adb", "exec-out", "screencap", "-p"],
+                check=True, stdout=open("captur-report-page-2.png", "wb")
+            )
+            print("PASS: full scan completed; report page 1 and page 2 displayed.")
+            PY
 
       - name: Upload emulator screenshot
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: captur-emulator-smoke
-          path: captur-agent-smoke.png
+          path: |
+            captur-agent-smoke.png
+            captur-report-page-1.png
+            captur-report-page-2.png
           if-no-files-found: ignore
           retention-days: 14
