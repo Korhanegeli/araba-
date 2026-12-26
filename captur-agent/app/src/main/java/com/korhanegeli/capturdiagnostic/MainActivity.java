@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
     private TextView pageCounter;
     private LinearLayout pageNavigation;
     private ScrollView reportScrollView;
+    private TextView footView;
     private final List<String> reportPages = new ArrayList<>();
     private int reportPageIndex = 0;
     private boolean viewingReport = false;
@@ -211,12 +212,12 @@ public class MainActivity extends Activity {
         sp.topMargin = dp(5);
         root.addView(scroll, sp);
 
-        TextView foot = new TextView(this);
-        foot.setText("CANBUS canlı veri okuması, üretici servisi/protokolü veya uyumlu CAN adaptörü olmadan mümkün olmayabilir.");
-        foot.setTextColor(0xFFFFC66D);
-        foot.setTextSize(11);
-        foot.setPadding(0, dp(8), 0, 0);
-        root.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+        footView = new TextView(this);
+        footView.setText("CANBUS canlı veri okuması, üretici servisi/protokolü veya uyumlu CAN adaptörü olmadan mümkün olmayabilir.");
+        footView.setTextColor(0xFFFFC66D);
+        footView.setTextSize(11);
+        footView.setPadding(0, dp(8), 0, 0);
+        root.addView(footView, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
     }
 
@@ -261,7 +262,9 @@ public class MainActivity extends Activity {
                 reportPages.addAll(buildReportPages(completed));
                 reportPageIndex = 0;
                 viewingReport = false;
+                setReportModeVisibility(false);
                 pageNavigation.setVisibility(View.GONE);
+                screenReportButton.setVisibility(View.VISIBLE);
                 screenReportButton.setText("RAPORU EKRANDA AÇ");
                 screenReportButton.setEnabled(true);
                 resultView.setText(latestSummary);
@@ -1054,6 +1057,7 @@ public class MainActivity extends Activity {
         if (latestReport == null || latestReport.isEmpty()) return;
         if (viewingReport) {
             viewingReport = false;
+            setReportModeVisibility(false);
             pageNavigation.setVisibility(View.GONE);
             screenReportButton.setText("RAPORU EKRANDA AÇ");
             resultView.setText(latestSummary);
@@ -1067,10 +1071,21 @@ public class MainActivity extends Activity {
             return;
         }
         viewingReport = true;
+        setReportModeVisibility(true);
         reportPageIndex = 0;
         pageNavigation.setVisibility(View.VISIBLE);
         screenReportButton.setText("ÖZETE DÖN");
         showReportPage(0);
+    }
+
+    private void setReportModeVisibility(boolean reportMode) {
+        int normal = reportMode ? View.GONE : View.VISIBLE;
+        scanButton.setVisibility(normal);
+        obdButton.setVisibility(normal);
+        exportButton.setVisibility(normal);
+        copyButton.setVisibility(normal);
+        footView.setVisibility(normal);
+        screenReportButton.setVisibility(View.VISIBLE);
     }
 
     private void showReportPage(int pageIndex) {
