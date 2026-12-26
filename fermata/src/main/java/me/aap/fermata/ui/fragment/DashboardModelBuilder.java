@@ -10,7 +10,6 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-import me.aap.fermata.R;
 import me.aap.utils.pref.PreferenceStore;
 
 final class DashboardModelBuilder {
@@ -27,66 +26,21 @@ final class DashboardModelBuilder {
 		smartTopVisible = shouldShowSmartTop(automotive);
 	}
 
+	/**
+	 * The home is TV, YouTube, Netflix and Prime Video, nothing else (owner's decision, 26 Dec 2026).
+	 * The other tiles and shelves stay in the code but are not listed here, see CLAUDE.md.
+	 */
 	void rebuild(List<DashboardCard> cards, @Nullable DashboardCard smartTopCard) {
 		cards.clear();
-		DashboardCard visibleSmartTop = smartTopVisible ? smartTopCard : null;
-		DashboardItems.Item settings = null;
-		DashboardItems.Item equalizer = null;
-		List<DashboardCard> top = new ArrayList<>();
-		List<DashboardCard> radios = new ArrayList<>();
-		List<DashboardCard> rest = new ArrayList<>();
 		for (DashboardItems.Item item : DashboardItems.getDashboardItems(ctx, store)) {
-			// Settings closes the small tiles; the Equalizer stays with the user's own items.
-			if (DashboardItems.SETTINGS.equals(item.name)) {
-				settings = item;
-				continue;
-			}
-			if (DashboardItems.EQUALIZER.equals(item.name)) {
-				equalizer = item;
-				continue;
-			}
-			// Plain home: the games tile is hidden here (code and strings stay, see CLAUDE.md).
-			if (DashboardItems.GAMES.equals(item.name)) continue;
-			if (shouldSuppressRecent(visibleSmartTop != null, item.id)) continue;
-			if ((visibleSmartTop != null) && (visibleSmartTop.targetId == item.id)) continue;
+			if (!isLeading(item)) continue;
 			DashboardCard card = DashboardCard.item(item);
-			if (automotive && (item.addonInfo != null)) card = card.withTitle(emphasizeAddonTitle(card.title));
-			// TV and YouTube lead, radio joins the small tiles; the rest keeps the user's order.
-			if (isLeading(item)) top.add(card);
-			else if (isRadio(item)) radios.add(card);
-			else rest.add(card);
+			cards.add(automotive ? card.withTitle(emphasizeAddonTitle(card.title)) : card);
 		}
-		List<HomeLaunchers.Launcher> services = HomeLaunchers.services(ctx);
-		// Large tiles: TV, YouTube, Netflix, Prime Video.
-		cards.addAll(top);
-		for (HomeLaunchers.Launcher launcher : services.subList(0, 2)) {
+		for (HomeLaunchers.Launcher launcher : HomeLaunchers.services(ctx).subList(0, 2)) {
 			cards.add(DashboardCard.launcher(launcher));
 		}
-		if (visibleSmartTop != null) cards.add(visibleSmartTop);
-		// Small tiles: music, radio, map, home, work, settings.
-		for (HomeLaunchers.Launcher launcher : services.subList(2, services.size())) {
-			cards.add(DashboardCard.launcher(launcher));
-		}
-		cards.addAll(radios);
-		cards.add(DashboardCard.launcher(HomeLaunchers.map(ctx)));
-		cards.add(DashboardCard.launcher(HomeLaunchers.home(ctx)));
-		cards.add(DashboardCard.launcher(HomeLaunchers.work(ctx)));
-		if (settings != null) cards.add(DashboardCard.item(settings));
-		// Below, on scroll: favourite channels first, then everything else.
-		cards.add(DashboardCard.favoritesShelf(ctx));
-		cards.add(DashboardCard.group(ctx, R.id.dashboard_movies_shelf, R.string.movies_group));
-		cards.addAll(rest);
-		for (DashboardItems.Item item : DashboardItems.getWebShortcutItems(ctx, store)) {
-			cards.add(DashboardCard.item(item));
-		}
-		if (equalizer != null) cards.add(DashboardCard.item(equalizer));
-		// Hidden on the plain home, still bound by HomeGroups: music note, places, quiz, trip cost.
-		cards.add(DashboardCard.recentShelf(ctx));
-	}
-
-	private static boolean isRadio(DashboardItems.Item item) {
-		return (item.addonInfo != null) &&
-				(AddonUiMetadata.role(item.addonInfo) == AddonUiMetadata.Role.RADIO);
+		if (smartTopVisible && (smartTopCard != null)) cards.add(smartTopCard);
 	}
 
 	private static boolean isLeading(DashboardItems.Item item) {
@@ -105,10 +59,6 @@ final class DashboardModelBuilder {
 
 	static boolean shouldShowSmartTop(boolean automotive) {
 		return automotive;
-	}
-
-	static boolean shouldSuppressRecent(boolean smartTopVisible, int itemId) {
-		return smartTopVisible && (itemId == R.id.recent_fragment);
 	}
 
 	static float addonTitleScale(boolean automotive, boolean addon) {

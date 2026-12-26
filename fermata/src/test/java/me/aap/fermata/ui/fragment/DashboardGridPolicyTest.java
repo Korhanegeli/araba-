@@ -21,6 +21,16 @@ public class DashboardGridPolicyTest {
 	}
 
 	@Test
+	public void fourTilesFillThePhoneScreenWithinLimits() {
+		// Two rows share 600; a short screen keeps the minimum and scrolls, a tall one stops growing.
+		assertEquals(288, DashboardGridPolicy.tileHeight(600, 4, 2, 12, 168, 300));
+		assertEquals(168, DashboardGridPolicy.tileHeight(200, 4, 2, 12, 168, 300));
+		assertEquals(300, DashboardGridPolicy.tileHeight(2000, 4, 2, 12, 168, 300));
+		assertEquals(168, DashboardGridPolicy.tileHeight(0, 4, 2, 12, 168, 300));
+		assertEquals(288, DashboardGridPolicy.tileHeight(300, 4, 4, 12, 168, 300));
+	}
+
+	@Test
 	public void shelfAndPlaybackPanelsAlwaysSpanTheFullRow() {
 		for (int columns = 1; columns <= 4; columns++) {
 			int spans = DashboardGridPolicy.gridSpans(columns);

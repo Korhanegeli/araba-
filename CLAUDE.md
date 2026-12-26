@@ -47,23 +47,18 @@
   the emulator with `ANDROID_I_WANT_MY_TCG=yes` (slow, and its ATD image never shows video).
 - Look (phone): dark green themes in `values/theme_{dark,light}.xml`, default follows the system day/night
   setting. Emblem: dark green "B" with a cut-out cedar on a pale mist plate (`boreal_emblem`,
-  `dem_mark*`, `dem_icon_bg`, `notification`). Home (`DashboardModelBuilder` order): large tiles
-  TV, YouTube, Netflix, Prime Video (`dashboard_featured_item`, gradients in `TilePalette`, 4.5:1
-  checked); the continue card (car only); small surface tiles YouTube Music, Spotify, radio,
-  Harita, Eve git, İşe git, Settings (`dashboard_small_item`, `TilePalette.accent`); below on
-  scroll favourites shelf, movies group (beIN, TV+), the user's other items and web shortcuts,
-  recents. Wide screens (600 dp+) use 28 spans (4 large or 7 small per row), phones 2 columns.
-  Header chips: gold lock chip with the real limit (`drive/DriveLimit`, hidden if the lock is off)
-  and, on the phone, the Android Auto guide (`boreal_setup`) plus voice, in the car a status chip.
-  Harita (`Kind.MAP`, `CarIntents.navigate("")`) and Eve/İşe git (`Kind.PLACE`, `HomeGroups.goTo`,
-  `CarPlaces` address, set by tap/long press on the phone) only open the maps app: no mirror, no
-  new permission, not part of the speed cover. HIDDEN from the model, code and strings kept so they
-  can be restored: Games tile, Child mode tile (`HomeLaunchers.child`), old "Yol tarifi" tile
-  (`HomeLaunchers.routes`), the places group, the quiz and trip cost group, the music group with
-  the Spotify-in-Android-Auto note (`HomeGroups` still binds them; add the `DashboardCard.group`
-  lines back to restore). Games stay reachable only by code (`games_fragment`), so the smoke test
-  checks that the games and child mode tiles are absent from the home instead of playing them.
-  Official app icons (Netflix, Prime, YouTube, YouTube Music, Spotify) are read from the installed app at run time (`AppIcons`, `PackageIconCache`, `<queries>` only); none shipped, generic icon if missing. A "Harita + TV" tile was built and removed again (black screen in the car, phone mirror never started; Android Auto only gives apps the centre screen, never the instrument cluster): do not rebuild it; phone-only setup guide in
+  `dem_mark*`, `dem_icon_bg`, `notification`).
+- **Phone home (owner's decision, 26 Dec 2026, about the old tiles: "Bunları isteyen oldu mu?"):** the name, one setup
+  button (`boreal_setup`), four tiles TV, YouTube, Netflix, Prime Video (`DashboardModelBuilder`,
+  `dashboard_featured_item`, gradients in `TilePalette`, 4.5:1 checked, height from
+  `DashboardGridPolicy.tileHeight`) and the bottom menu (home, settings). Do not add anything to it and
+  tell the owner about every visible screen that a change leaves as it was. Not shown any more, code and
+  strings kept: the top strip (`PhonePlaybackCarHeaderController`, "Araçta aç"), the tool bar on the home
+  (`TopBarPolicy`), voice button, speed limit chip (the lock itself is unchanged), YouTube Music,
+  Spotify, radio, Harita, Eve git, İşe git, favourites and recent shelves, movies/places/quiz/trip cost
+  groups (`HomeGroups`), web shortcuts, mirroring, media, equalizer, games, child mode.
+  Colours must be read from a view's context: `getLocalizedContext` has no theme (dark text on dark).
+- Official app icons (Netflix, Prime, YouTube, YouTube Music, Spotify) are read from the installed app at run time (`AppIcons`, `PackageIconCache`, `<queries>` only); none shipped, generic icon if missing. A "Harita + TV" tile was built and removed again (black screen in the car, phone mirror never started; Android Auto only gives apps the centre screen, never the instrument cluster): do not rebuild it; phone-only setup guide in
   `setup/SetupGuideActivity` (`setup_status` is reserved for self-repair). No Mola artwork.
 - Features: steering keys + double press (`action/VoiceTriggerKeys`), ExoPlayer-first live
   streams (`FastStartPolicy`), TV hide/delete/restore (`media/lib/HiddenItems`), favourite

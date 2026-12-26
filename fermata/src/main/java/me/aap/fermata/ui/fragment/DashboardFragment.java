@@ -39,9 +39,6 @@ import java.util.function.IntPredicate;
 import me.aap.fermata.BuildConfig;
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
-import me.aap.fermata.drive.DriveGuard;
-import me.aap.fermata.drive.DriveLimit;
-import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.media.lib.MediaLib.Item;
@@ -160,23 +157,16 @@ public class DashboardFragment extends MainActivityFragment
 	}
 
 	/**
-	 * Header chips: the speed limit that closes video (the real limit, shown only while the lock
-	 * is on) and, on the phone, the Android Auto guide plus the voice assistant. The car shows
-	 * its own state instead; it has its own rail mic.
+	 * The one button above the tiles: the Android Auto guide. Colours come from the view, because the
+	 * localized context carries no theme.
 	 */
 	private static void bindHeaderActions(View view, MainActivityDelegate activity, Context ctx) {
 		boolean car = activity.getRuntimeHostMode().usesAutomotivePresentation();
-		TextView lock = view.findViewById(R.id.boreal_lock_chip);
 		TextView status = view.findViewById(R.id.boreal_setup);
-		View voice = view.findViewById(R.id.boreal_voice);
-		boolean lockOn = MainActivityPrefs.get().getBooleanPref(DriveGuard.SPEED_LOCK);
-		lock.setVisibility(lockOn ? View.VISIBLE : View.GONE);
-		lock.setText(ctx.getString(R.string.boreal_lock_chip, DriveLimit.kmh()));
-		lock.setTextColor(BorealTiles.goldText(ctx));
-		lock.setCompoundDrawableTintList(ColorStateList.valueOf(BorealTiles.goldText(ctx)));
-		status.setTextColor(BorealTiles.statusText(ctx));
+		int color = BorealTiles.statusText(view.getContext());
+		status.setTextColor(color);
+		status.setCompoundDrawableTintList(ColorStateList.valueOf(color));
 		if (car) {
-			voice.setVisibility(View.GONE);
 			status.setText(ctx.getString(R.string.boreal_chip_in_car));
 			status.setClickable(false);
 			status.setFocusable(false);
@@ -184,8 +174,6 @@ public class DashboardFragment extends MainActivityFragment
 		}
 		status.setText(ctx.getString(SetupGuideActivity.wasCarOpened(ctx) ?
 				R.string.boreal_setup_button : R.string.boreal_setup_missing));
-		voice.setContentDescription(ctx.getString(R.string.boreal_voice_button));
-		voice.setOnClickListener(v -> activity.startGlobalVoiceControl());
 		status.setOnClickListener(v -> v.getContext().startActivity(
 				new Intent(v.getContext(), SetupGuideActivity.class)));
 	}
@@ -389,6 +377,7 @@ public class DashboardFragment extends MainActivityFragment
 		}
 		if (editMode) spans = getEditSpanCount(spans);
 		spans = DashboardGridPolicy.gridSpans(spans);
+		if (adapter != null) adapter.fitTiles(list, spans);
 		if (spans != layoutManager.getSpanCount()) {
 			layoutManager.setSpanCount(spans);
 			layoutManager.getSpanSizeLookup().invalidateSpanIndexCache();
@@ -496,6 +485,7 @@ public class DashboardFragment extends MainActivityFragment
 		private boolean closed;
 		private boolean editMode;
 		private boolean manualReorder;
+		private int tileHeight;
 
 		private DashboardAdapter(MainActivityDelegate activity, Context ctx, PreferenceStore store) {
 			this.activity = activity;
@@ -740,12 +730,29 @@ public class DashboardFragment extends MainActivityFragment
 			card.setMinimumHeight(height);
 		}
 
+		/** The large tiles share the height of the screen instead of leaving its lower half empty. */
+		private void fitTiles(RecyclerView list, int spans) {
+			android.content.res.Resources res = list.getResources();
+			int gap = 2 * res.getDimensionPixelSize(R.dimen.dashboard_card_margin);
+			int height = DashboardGridPolicy.tileHeight(
+					list.getHeight() - list.getPaddingTop() - list.getPaddingBottom(),
+					cards.size(), (spans == DashboardGridPolicy.WIDE_SPANS) ? 4 : spans, gap,
+					res.getDimensionPixelSize(R.dimen.dashboard_featured_height),
+					res.getDimensionPixelSize(R.dimen.dashboard_featured_max_height));
+			if (height == tileHeight) return;
+			tileHeight = height;
+			list.post(() -> {
+				if (!closed) notifyDataSetChanged();
+			});
+		}
+
 		private void applyLaunchCardFontScale(View card, int heightRes) {
 			float density = ctx.getResources().getDisplayMetrics().density;
 			float fontScale = Math.max(1F, Math.min(2F,
 					ctx.getResources().getConfiguration().fontScale));
 			int height = ctx.getResources().getDimensionPixelSize(heightRes)
 					+ Math.round(72F * (fontScale - 1F) * density);
+			if (heightRes == R.dimen.dashboard_featured_height) height = Math.max(height, tileHeight);
 			ViewGroup.LayoutParams params = card.getLayoutParams();
 			if ((params != null) && (params.height != height)) {
 				params.height = height;

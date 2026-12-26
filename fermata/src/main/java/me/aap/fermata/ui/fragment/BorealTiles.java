@@ -110,18 +110,9 @@ final class BorealTiles {
 		return ((text >> 16 & 0xFF) + (text >> 8 & 0xFF) + (text & 0xFF)) > 3 * 128;
 	}
 
-	/** Gold text colour that stays readable on the current (dark or light) theme. */
-	static int goldText(Context context) {
-		int text = MediaHubStyle.color(context, android.R.attr.textColorPrimary, 0xFFEDF5EF);
-		boolean darkTheme = ((text >> 16 & 0xFF) + (text >> 8 & 0xFF) + (text & 0xFF)) > 3 * 128;
-		return darkTheme ? GOLD : 0xFF6B4A00;
-	}
-
 	/** Green text colour of the status chip, readable on the current theme. */
 	static int statusText(Context context) {
-		int text = MediaHubStyle.color(context, android.R.attr.textColorPrimary, 0xFFEDF5EF);
-		boolean darkTheme = ((text >> 16 & 0xFF) + (text >> 8 & 0xFF) + (text & 0xFF)) > 3 * 128;
-		return darkTheme ? 0xFF8FE0B5 : 0xFF14543A;
+		return isDark(context) ? 0xFF8FE0B5 : 0xFF14543A;
 	}
 
 	private static final class TileArt extends Drawable {

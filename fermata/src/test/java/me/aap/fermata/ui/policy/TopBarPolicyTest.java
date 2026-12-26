@@ -13,7 +13,7 @@ public class TopBarPolicyTest {
 	public void stremioHidesTheEntireTopBarWithoutAffectingOtherFragments() {
 		assertEquals(GONE, TopBarPolicy.resolveTopBarVisibility(R.id.stremio_fragment));
 		assertEquals(VISIBLE, TopBarPolicy.resolveTopBarVisibility(R.id.youtube_fragment));
-		assertEquals(VISIBLE, TopBarPolicy.resolveTopBarVisibility(R.id.dashboard_fragment));
+		assertEquals(GONE, TopBarPolicy.resolveTopBarVisibility(R.id.dashboard_fragment));
 	}
 
 	@Test

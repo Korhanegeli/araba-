@@ -14,6 +14,13 @@ final class DashboardGridPolicy {
 		return (columns >= 4) ? WIDE_SPANS : Math.max(1, columns);
 	}
 
+	/** The height that lets all tiles fill the list without scrolling, within sensible limits. */
+	static int tileHeight(int available, int tiles, int columns, int gap, int min, int max) {
+		if ((available <= 0) || (tiles <= 0) || (columns <= 0)) return min;
+		int rows = (tiles + columns - 1) / columns;
+		return Math.max(min, Math.min(max, available / rows - gap));
+	}
+
 	/** Shelves and the playback panel take the whole row, tiles their share of it. */
 	static int itemSpan(boolean small, boolean wide, int spans) {
 		if (wide) return spans;

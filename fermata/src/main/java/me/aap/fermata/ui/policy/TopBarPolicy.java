@@ -39,7 +39,9 @@ public final class TopBarPolicy {
 
 	/** A hidden shell always wins over route-specific top-bar visibility. */
 	public static int resolveTopBarVisibility(int activeFragmentId, boolean barsHidden) {
-		return barsHidden || (activeFragmentId == me.aap.fermata.R.id.stremio_fragment) ?
+		// The home has its own header and the menu below it; a bar would only repeat them.
+		return barsHidden || (activeFragmentId == me.aap.fermata.R.id.stremio_fragment) ||
+				(activeFragmentId == me.aap.fermata.R.id.dashboard_fragment) ?
 				GONE : VISIBLE;
 	}
 

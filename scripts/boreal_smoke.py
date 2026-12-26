@@ -305,14 +305,17 @@ def main():
     tap(wait_for('setup-close', ident='setup_close'))
 
     wait_for('home-again', ident='boreal_setup')
-    # Plain home: the games and child mode tiles are hidden (their code stays, not reachable from home).
-    wait_for('movies-tile-home', text={'Netflix'}, scroll=True)
-    wait_for('harita-tile', text=labels('boreal_strings.xml', 'boreal_tile_map'), scroll=True)
+    # The home is the setup button and four tiles; the older tiles and buttons are not shown.
+    for tile in ({'TV'}, {'YouTube', 'Youtube'}, {'Netflix'}, {'Prime Video'}):
+        wait_for(f'tile-{min(tile)}', text=tile)
     tree = nodes()
-    gone = labels('games_strings.xml', 'games_title') | labels('boreal_strings.xml', 'child_mode')
-    assert find(tree, text=gone) is None, 'a hidden home tile (games or child mode) is shown'
-    wait_for('go-home-tile', text=labels('boreal_strings.xml', 'boreal_tile_home_go'), scroll=True)
-    wait_for('go-work-tile', text=labels('boreal_strings.xml', 'boreal_tile_work_go'), scroll=True)
+    gone = {'Spotify', 'YouTube Music'} | labels('games_strings.xml', 'games_title')
+    for key in ('child_mode', 'boreal_tile_map', 'boreal_tile_home_go', 'boreal_tile_work_go'):
+        gone |= labels('boreal_strings.xml', key)
+    assert find(tree, text=gone) is None, 'a removed home tile is shown'
+    for ident in ('phone_header_aa_status', 'tool_bar', 'dashboard_edit', 'boreal_voice', 'boreal_lock_chip'):
+        assert find(tree, ident=ident) is None, f'{ident} is shown on the home'
+    show('04-phone-home')
     shot('04-plain-home')
     alive('plain home')
 
@@ -335,8 +338,6 @@ def main():
     # Restart, then open an official service (no app here: browser).
     adb('shell', 'am', 'force-stop', PKG)
     launch()
-    wait_for('music-tile', text={'Spotify'}, scroll=True)
-    wait_for('music-tile-yt', text={'YouTube Music'}, scroll=True)
     tap(wait_for('movies-tile', text={'Netflix'}, scroll=True))
     time.sleep(15)
     shot('06-netflix')

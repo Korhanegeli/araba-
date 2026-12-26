@@ -70,7 +70,6 @@ import me.aap.fermata.addon.AddonCapability;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.AddonState;
 import me.aap.fermata.addon.FermataAddon;
-import me.aap.fermata.auto.AutomotiveNavigationController;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.engine.MediaEngineManager;
 import me.aap.fermata.media.lib.AtvInterface;
@@ -112,7 +111,6 @@ import me.aap.fermata.ui.view.BodyLayout;
 import me.aap.fermata.ui.view.ControlPanelView;
 import me.aap.fermata.ui.view.MediaItemListViewAdapter;
 import me.aap.fermata.ui.view.PhoneBottomMenuController;
-import me.aap.fermata.ui.view.PhonePlaybackCarHeaderController;
 import me.aap.fermata.ui.view.UiShellController;
 import me.aap.fermata.ui.view.NavBarController;
 import me.aap.fermata.ui.view.VideoView;
@@ -158,7 +156,6 @@ public class MainActivityDelegate extends ActivityDelegate
 	private FloatingButton floatingButton;
 	private ContentLoadingProgressBar progressBar;
 	private PhoneBottomMenuController phoneBottomMenuController;
-	private PhonePlaybackCarHeaderController phonePlaybackCarHeaderController;
 	private FutureSupplier<?> contentLoading;
 	private final AsyncOperationController contentOperations =
 			new AsyncOperationController(this::onContentOperationChanged);
@@ -525,7 +522,6 @@ public class MainActivityDelegate extends ActivityDelegate
 		getMediaServiceBinder().getMediaSessionCallback().removeAssistant(this);
 		getPrefs().removeBroadcastListener(this);
 		voiceInteraction.close();
-		if (phonePlaybackCarHeaderController != null) phonePlaybackCarHeaderController.close();
 
 		AddonManager.get().onActivityDestroy(this);
 
@@ -750,12 +746,6 @@ public class MainActivityDelegate extends ActivityDelegate
 		home.setVisibility(PhoneRootPolicy.showPersistentHomeButton(getRuntimeHostMode(),
 				isBarsHidden()) ? VISIBLE : GONE);
 		CarChromeLayout.syncVoiceButton(getAppActivity());
-	}
-
-	public void refreshPhonePlaybackCarHeader() {
-		if (phonePlaybackCarHeaderController != null) {
-			phonePlaybackCarHeaderController.refresh(getRuntimeHostMode(), isBarsHidden());
-		}
 	}
 
 	private boolean isCurrentSplitMode() {
@@ -1325,11 +1315,6 @@ public class MainActivityDelegate extends ActivityDelegate
 		phoneBottomMenuController = new PhoneBottomMenuController(this,
 				a.findViewById(R.id.phone_bottom_menu));
 		if (PhoneRootPolicy.usesPhoneRoots(getRuntimeHostMode())) {
-			phonePlaybackCarHeaderController = new PhonePlaybackCarHeaderController(
-					mediaServiceBinder, AutomotiveNavigationController.get().getOpenOnCarMode(),
-					a.findViewById(R.id.phone_open_on_car_strip),
-					a.findViewById(R.id.phone_open_on_car_toggle));
-			refreshPhonePlaybackCarHeader();
 			// The player panel sits under the list instead of covering its last rows.
 			androidx.constraintlayout.widget.ConstraintLayout root =
 					a.findViewById(R.id.main_activity);

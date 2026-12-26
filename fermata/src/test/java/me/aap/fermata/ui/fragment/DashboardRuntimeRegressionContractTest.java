@@ -37,39 +37,36 @@ public class DashboardRuntimeRegressionContractTest {
 		assertFalse(dashboard.contains("recentPanel, recentTitle, List.of(recentItems[0]));"));
 	}
 
+	/** Owner's decision: TV, YouTube, Netflix and Prime Video, one setup button, nothing else. */
 	@Test
-	public void plainHomeHidesGamesChildPlacesToolsAndRoutes() throws Exception {
+	public void homeListsTheFourTilesOnly() throws Exception {
 		String builder = source(
 				"fermata/src/main/java/me/aap/fermata/ui/fragment/DashboardModelBuilder.java");
-		assertTrue(builder.contains("DashboardItems.GAMES.equals(item.name)) continue;"));
-		assertFalse(builder.contains("HomeLaunchers.child("));
-		assertFalse(builder.contains("dashboard_places_shelf"));
-		assertFalse(builder.contains("dashboard_tools_shelf"));
-		assertFalse(builder.contains("dashboard_music_shelf"));
-		assertTrue(builder.contains("dashboard_movies_shelf"));
-		assertTrue(builder.contains("HomeLaunchers.map(ctx)"));
-		assertOrder(builder, "cards.addAll(top);", "services.subList(0, 2)",
-				"cards.add(visibleSmartTop)", "services.subList(2, services.size())",
-				"cards.addAll(radios);", "HomeLaunchers.map(ctx)", "HomeLaunchers.home(ctx)",
-				"HomeLaunchers.work(ctx)", "DashboardCard.item(settings)", "favoritesShelf(ctx)",
-				"dashboard_movies_shelf", "cards.addAll(rest);", "getWebShortcutItems",
-				"recentShelf(ctx)");
-		String dash = source("fermata/src/main/java/me/aap/fermata/ui/fragment/DashboardFragment.java");
-		assertTrue(dash.contains("case MAP ->"));
-		String launchers = source(
-				"fermata/src/main/java/me/aap/fermata/ui/fragment/HomeLaunchers.java");
-		assertTrue(launchers.contains("static List<Launcher> services(Context ctx) {"));
-		assertFalse(launchers.substring(launchers.indexOf("services(Context"),
-				launchers.indexOf("static Launcher routes")).contains("Kind.ROUTES"));
+		String rebuild = builder.substring(builder.indexOf("void rebuild("),
+				builder.indexOf("private static boolean isLeading("));
+		assertTrue(rebuild.contains("if (!isLeading(item)) continue;"));
+		assertTrue(rebuild.contains("HomeLaunchers.services(ctx).subList(0, 2)"));
+		for (String gone : new String[]{"HomeLaunchers.map", "HomeLaunchers.home", "HomeLaunchers.work",
+				"HomeLaunchers.child", "favoritesShelf", "recentShelf", "DashboardCard.group",
+				"getWebShortcutItems"}) {
+			assertFalse(gone, builder.contains(gone));
+		}
+		for (String dir : new String[]{"layout", "layout-w600dp"}) {
+			String layout = source("fermata/src/main/res/" + dir + "/dashboard_fragment.xml");
+			assertTrue(layout.contains("@+id/boreal_setup"));
+			assertFalse(layout.contains("boreal_voice"));
+			assertFalse(layout.contains("boreal_lock_chip"));
+		}
+		assertFalse(source("fermata/src/main/java/me/aap/fermata/ui/activity/MainActivityDelegate.java")
+				.contains("PhonePlaybackCarHeaderController"));
 	}
 
-	private static void assertOrder(String source, String... parts) {
-		int last = -1;
-		for (String part : parts) {
-			int at = source.indexOf(part);
-			assertTrue("Out of order: " + part, at > last);
-			last = at;
-		}
+	/** The localized context has no theme: colours read from it come out dark on dark. */
+	@Test
+	public void setupButtonTakesItsColourFromTheThemedView() throws Exception {
+		String dash = source("fermata/src/main/java/me/aap/fermata/ui/fragment/DashboardFragment.java");
+		assertTrue(dash.contains("BorealTiles.statusText(view.getContext())"));
+		assertFalse(dash.contains("statusText(ctx)"));
 	}
 
 	private static String source(String relativePath) throws Exception {

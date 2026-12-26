@@ -1,11 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
- <LinearLayout android:layout_width="match_parent" android:layout_height="72dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="24dp" android:paddingEnd="76dp">
-  <ImageView android:layout_width="56dp" android:layout_height="56dp" android:padding="6dp" android:src="@drawable/boreal_emblem" android:background="@drawable/boreal_mark_bg" android:scaleType="fitCenter" android:contentDescription="@null" android:importantForAccessibility="no" />
-  <TextView android:id="@+id/boreal_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/app_name" android:layout_marginStart="12dp" android:textSize="28sp" android:textStyle="bold" android:fontFamily="sans-serif-medium" android:textColor="?android:attr/textColorPrimary" android:maxLines="1" android:ellipsize="end" />
-  <TextView android:id="@+id/boreal_lock_chip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="44dp" android:background="@drawable/boreal_chip_gold" android:drawableStart="@drawable/boreal_ic_lock" android:drawablePadding="8dp" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="16dp" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
-  <TextView android:id="@+id/boreal_setup" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginStart="12dp" android:background="@drawable/boreal_chip_green" android:drawableStart="@drawable/boreal_ic_car_accent" android:drawablePadding="8dp" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="16dp" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:clickable="true" android:focusable="true" />
-  <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/boreal_voice" android:layout_width="48dp" android:layout_marginStart="12dp" android:layout_height="48dp" android:background="@drawable/boreal_button_voice" android:src="@drawable/boreal_ic_mic" android:padding="12dp" android:scaleType="fitCenter" android:contentDescription="@string/boreal_voice_button" />
- </LinearLayout>
- <androidx.recyclerview.widget.RecyclerView android:id="@+id/dashboard_list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipToPadding="false" android:padding="@dimen/dashboard_content_padding" android:scrollbars="vertical" />
+<!-- Home: name, the car setup button and the four tiles. Nothing else (owner's decision). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="72dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
+
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/boreal_mark_bg"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/boreal_emblem" />
+
+        <TextView
+            android:id="@+id/boreal_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/app_name"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/boreal_setup"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:background="@drawable/boreal_chip_green"
+            android:clickable="true"
+            android:drawableStart="@drawable/boreal_ic_car_accent"
+            android:drawableEnd="@drawable/boreal_ic_chevron"
+            android:drawablePadding="12dp"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:minHeight="56dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/dashboard_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:padding="@dimen/dashboard_content_padding"
+        android:scrollbars="none" />
 </LinearLayout>

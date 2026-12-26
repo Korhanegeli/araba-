@@ -379,9 +379,6 @@ public class SettingsFragment extends MainActivityFragment
 		PlaybackPrefsBuilder.add(a, playback, mediaPrefs, audioEffectsProfiles, audioEffectsDraft);
 		MediaEnginePrefsBuilder.add(a, playback, mediaPrefs, isCar);
 
-
-
-		DashboardPrefsBuilder.add(a, set, this::refreshPrefs);
 		addAddons(set);
 
 		long logGeneration = viewGeneration;
