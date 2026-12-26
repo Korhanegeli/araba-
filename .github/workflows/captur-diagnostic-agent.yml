@@ -71,7 +71,11 @@ jobs:
           set -euo pipefail
           APK="captur-agent/app/build/outputs/apk/debug/app-debug.apk"
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          "$TOOLS/aapt" dump badging "$APK" | grep "package: name='com.korhanegeli.capturdiagnostic.reportfix' versionCode='2' versionName='1.0.1'"
+          "$TOOLS/aapt" dump badging "$APK" | grep "package: name='com.korhanegeli.capturdiagnostic.reportfix' versionCode='3' versionName='1.0.2'"
+          MAIN="captur-agent/app/src/main/java/com/korhanegeli/capturdiagnostic/MainActivity.java"
+          ! grep -q 'Intent.ACTION_CREATE_DOCUMENT' "$MAIN"
+          grep -q 'getExternalFilesDirs' "$MAIN"
+          grep -q 'MediaStore.Downloads.EXTERNAL_CONTENT_URI' "$MAIN"
           "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
           "$TOOLS/aapt" dump permissions "$APK" | tee permissions.txt
           ! grep -E "android.permission.(INTERNET|WRITE_SETTINGS|WRITE_SECURE_SETTINGS|READ_LOGS|SYSTEM_ALERT_WINDOW)" permissions.txt
