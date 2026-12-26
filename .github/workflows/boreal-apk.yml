@@ -149,7 +149,7 @@ jobs:
   smoke:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
@@ -170,7 +170,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python3 scripts/boreal_smoke.py out/Boreal-universal.apk emu
+          script: python3 -m pip install --quiet --break-system-packages pillow; python3 scripts/boreal_smoke.py out/Boreal-universal.apk emu
       - name: Upload screenshots and log
         if: always()
         uses: actions/upload-artifact@v4

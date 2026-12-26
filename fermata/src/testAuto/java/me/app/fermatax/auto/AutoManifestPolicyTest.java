@@ -105,6 +105,24 @@ public class AutoManifestPolicyTest {
 		assertTrue(hasNamed(fullScreen, "category", "androidx.car.app.category.NAVIGATION"));
 	}
 
+	@Test
+	public void carLauncherEntriesHaveTheirOwnNameAndIcon() throws Exception {
+		Document manifest = parse("src/auto/AndroidManifest.xml");
+		for (String name : new String[]{"CarService", "FullScreenAppService"}) {
+			Element entry = findNamed(manifest, "service", "me.app.fermatax.auto." + name);
+			assertNotNull(entry);
+			assertEquals("true", entry.getAttributeNS(ANDROID_NS, "exported"));
+			assertFalse(entry.getAttributeNS(ANDROID_NS, "label").isEmpty());
+			assertFalse(entry.getAttributeNS(ANDROID_NS, "icon").isEmpty());
+		}
+		Element entry = findNamed(manifest, "service", "me.app.fermatax.auto.CarService");
+		assertTrue(hasNamed(entry, "action", "android.intent.action.MAIN"));
+		assertTrue(hasNamed(entry, "category",
+				"com.google.android.gms.car.category.CATEGORY_PROJECTION"));
+		// Opening "Boreal" must not take the route from Google Maps.
+		assertFalse(hasNamed(entry, "category", "androidx.car.app.category.NAVIGATION"));
+	}
+
     @Test
     public void nativeCaptureIsInternalAndLegacyPrivilegesAreNotAdvertised() throws Exception {
         Document manifest = parse("src/auto/AndroidManifest.xml");

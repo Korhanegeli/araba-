@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Car screen: full screen video. Only English and Turkish are translated. -->
+<resources>
+    <string name="cinema_channels">Kanallar</string>
+    <string name="cinema_videos">Telefondaki videolar</string>
+    <string name="cinema_page_videos">Videolar</string>
+    <string name="cinema_my_videos">Videolarım</string>
+    <string name="cinema_browse_youtube">YouTube’da ara ve gez</string>
+    <string name="cinema_back">Geri</string>
+    <string name="cinema_empty_tv">Burada kanal yok. Listeyi telefondan ekleyin.</string>
+    <string name="cinema_empty_videos">Telefonda video bulunamadı.</string>
+    <string name="cinema_empty_page">Bu sayfada video yok.</string>
+    <string name="cinema_failed">Liste açılamadı. Yeniden denemek için dokunun.</string>
+    <string name="cinema_playing">Oynuyor</string>
+    <string name="cinema_folder">Klasör</string>
+    <string name="cinema_apps">Uygulamalar</string>
+    <string name="cinema_seek">Konum</string>
+    <string name="cinema_desktop">Masaüstü</string>
+</resources>

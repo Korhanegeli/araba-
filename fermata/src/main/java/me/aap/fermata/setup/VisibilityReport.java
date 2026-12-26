@@ -18,6 +18,10 @@ import me.aap.fermata.privileged.ShellCommand;
 final class VisibilityReport {
 	static final String ANDROID_AUTO = "com.google.android.projection.gearhead";
 
+	/** Android Auto shows apps with such a service under "Customize launcher". */
+	private static final String CAR_ENTRY =
+			"com.google.android.gms.car.category.CATEGORY_PROJECTION";
+
 	enum Verdict { NO_ANDROID_AUTO, NO_CAR_ENTRY, WRONG_INSTALLER, OK }
 
 	@Nullable final String androidAutoVersion;
@@ -52,7 +56,7 @@ final class VisibilityReport {
 		} catch (PackageManager.NameNotFoundException ignored) {
 		}
 		boolean entry = !packages.queryIntentServices(
-				new Intent("androidx.car.app.CarAppService").setPackage(own), 0).isEmpty();
+				new Intent(Intent.ACTION_MAIN).addCategory(CAR_ENTRY).setPackage(own), 0).isEmpty();
 		boolean developer = Settings.Global.getInt(context.getContentResolver(),
 				Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0;
 		return new VisibilityReport(version, installer(packages, own), entry, developer);

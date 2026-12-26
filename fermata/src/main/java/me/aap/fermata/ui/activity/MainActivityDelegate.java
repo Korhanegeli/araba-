@@ -88,6 +88,8 @@ import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.media.service.MediaServiceRuntimeGate;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.media.service.MediaSessionCallbackAssistant;
+import me.aap.fermata.ui.fragment.CinemaHomeFragment;
+import me.aap.fermata.ui.fragment.CinemaOverlay;
 import me.aap.fermata.ui.fragment.DashboardFragment;
 import me.aap.fermata.ui.fragment.FavoritesFragment;
 import me.aap.fermata.ui.fragment.FoldersFragment;
@@ -152,6 +154,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	private NavBarView navBar;
 	private BodyLayout body;
 	private ControlPanelView controlPanel;
+	@Nullable private CinemaOverlay cinema;
 	private FloatingButton floatingButton;
 	private ContentLoadingProgressBar progressBar;
 	private PhoneBottomMenuController phoneBottomMenuController;
@@ -691,6 +694,13 @@ public class MainActivityDelegate extends ActivityDelegate
 	public void onTextInputVisibilityChanged(boolean inputActive) {
 		ControlPanelView panel = controlPanel;
 		if (panel != null) panel.onTextInputVisibilityChanged(inputActive);
+		if (cinema != null) cinema.onInputChanged(inputActive);
+	}
+
+	/** The car screen's keys and list; null on the phone. */
+	@Nullable
+	public CinemaOverlay getCinema() {
+		return cinema;
 	}
 
 	public FloatingButton getFloatingButton() {
@@ -979,7 +989,8 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	protected ActivityFragment createFragment(int id) {
 		if (id == R.id.dashboard_fragment) {
-			return new DashboardFragment();
+			return getRuntimeHostMode().usesAutomotivePresentation() ? new CinemaHomeFragment() :
+					new DashboardFragment();
 		} else if (id == R.id.folders_fragment) {
 			return new FoldersFragment();
 		} else if (id == R.id.favorites_fragment) {
@@ -1337,6 +1348,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (getRuntimeHostMode().usesAutomotivePresentation()) floatingButton.setVisibility(GONE);
 		controlPanel.bind(getMediaServiceBinder());
 		phoneBottomMenuController.refresh();
+		if (getRuntimeHostMode().usesAutomotivePresentation()) cinema = CinemaOverlay.attach(this);
 
 		if (VERSION.SDK_INT >= VERSION_CODES.VANILLA_ICE_CREAM && !a.isCarActivity()) {
 			ViewCompat.setOnApplyWindowInsetsListener(toolBar, (v, insets) -> {

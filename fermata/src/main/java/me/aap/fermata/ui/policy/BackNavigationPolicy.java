@@ -75,6 +75,7 @@ public final class BackNavigationPolicy {
 			if (menu.back()) return;
 			else if (a.hideActiveMenu()) return;
 		}
+		if ((a.getCinema() != null) && a.getCinema().onBack()) return;
 
 		ToolBarView tb = a.getToolBar();
 		if ((tb != null) && tb.onBackPressed()) return;

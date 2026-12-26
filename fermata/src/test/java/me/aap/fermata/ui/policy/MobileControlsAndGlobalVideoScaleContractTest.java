@@ -14,7 +14,7 @@ public class MobileControlsAndGlobalVideoScaleContractTest {
 	@Test
 	public void phoneBackOverlayIsSuppressedByCommonFloatingButtonBoundary() throws Exception {
 		String button = fermataSource("ui/view/FermataFloatingButton.java");
-		assertTrue(button.contains("!activity.getRuntimeHostMode().usesAutomotivePresentation()"));
+		assertTrue(button.contains("activity.getRuntimeHostMode().usesAutomotivePresentation() ||"));
 		assertTrue(button.contains("activity.isVideoMode() || !activity.isRootPage()"));
 		assertTrue(button.contains("super.setVisibility((visibility == VISIBLE)"));
 

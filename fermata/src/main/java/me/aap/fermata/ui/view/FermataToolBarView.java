@@ -32,6 +32,21 @@ public class FermataToolBarView extends ToolBarView {
 		initializeDock();
 	}
 
+	/** The car screen is the picture alone; its keys are in the bar along the bottom. */
+	@Override
+	public void setVisibility(int visibility) {
+		super.setVisibility(isCarScreen() ? GONE : visibility);
+	}
+
+	private boolean isCarScreen() {
+		try {
+			return MainActivityDelegate.get(getContext()).getRuntimeHostMode()
+					.usesAutomotivePresentation();
+		} catch (RuntimeException ignored) {
+			return false;
+		}
+	}
+
 	private void initializeDock() {
 		setBackgroundResource(R.drawable.media_hub_menu_bg);
 		int padding = UiUtils.toIntPx(getContext(), 10);

@@ -51,6 +51,7 @@ public final class PhoneRootPolicy {
 
 	/** The floating Home stays for the car and for full-screen phone content only. */
 	public static boolean showPersistentHomeButton(RuntimeHostMode mode, boolean barsHidden) {
-		return !showPhoneBottomMenu(mode, barsHidden);
+		// The car screen has its own keys along the bottom.
+		return usesPhoneRoots(mode) && !showPhoneBottomMenu(mode, barsHidden);
 	}
 }

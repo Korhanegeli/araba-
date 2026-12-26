@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the car shows while nothing plays: an original picture; the channel list floats left. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cinema_home"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF050F0C">
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:src="@drawable/cinema_backdrop" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/cinema_scrim" />
+
+    <LinearLayout
+        android:id="@+id/cinema_brand"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/app_name"
+            android:textColor="#FFF2F7F4"
+            android:textSize="24sp" />
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="12dp"
+            android:background="@drawable/boreal_mark_bg"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:padding="6dp"
+            android:src="@drawable/boreal_emblem" />
+    </LinearLayout>
+</FrameLayout>

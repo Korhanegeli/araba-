@@ -27,6 +27,7 @@ import java.util.Set;
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.ui.fragment.CinemaOverlay;
 import me.aap.fermata.ui.view.BodyLayout;
 import me.aap.utils.function.BooleanSupplier;
 import me.aap.utils.pref.PreferenceStore.Pref;
@@ -166,6 +167,7 @@ public final class DriveGuard implements Runnable {
 		coverEpoch++;
 		Context ctx = activity.getContext();
 		LinearLayout panel = new LinearLayout(ctx);
+		panel.setId(R.id.drive_cover);
 		panel.setOrientation(LinearLayout.VERTICAL);
 		panel.setGravity(Gravity.CENTER);
 		panel.setBackgroundColor(Color.BLACK);
@@ -191,12 +193,15 @@ public final class DriveGuard implements Runnable {
 			panel.addView(button(ctx, R.string.drive_location_allow,
 					() -> DrivePermissionActivity.open(ctx)));
 		}
-		panel.addView(button(ctx, R.string.drive_go_home, this::goHome));
+		// The car screen's own keys stay above the cover and lead away from the picture.
+		CinemaOverlay cinema = activity.getCinema();
+		if (cinema == null) panel.addView(button(ctx, R.string.drive_go_home, this::goHome));
 
 		if (attach(panel, false)) {
 			cover = panel;
 			coverVerdict = reason;
 			panel.requestFocus();
+			if (cinema != null) cinema.onCoverChanged(true);
 		}
 	}
 
@@ -209,9 +214,11 @@ public final class DriveGuard implements Runnable {
 	}
 
 	private void uncover() {
+		if (cover == null) return;
 		remove(cover);
 		cover = null;
 		coverVerdict = null;
+		if (activity.getCinema() != null) activity.getCinema().onCoverChanged(false);
 	}
 
 	private void showBanner(@StringRes int message) {

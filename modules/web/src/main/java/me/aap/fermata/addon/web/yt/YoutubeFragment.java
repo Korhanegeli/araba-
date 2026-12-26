@@ -31,6 +31,7 @@ import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.media.service.PlaybackSnapshot;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.VoiceCommand;
+import me.aap.fermata.ui.fragment.CinemaPage;
 import me.aap.fermata.ui.view.TopBarController;
 import me.aap.fermata.ui.view.TopBarMediatorSupport;
 import me.aap.fermata.ui.view.TopBarPlaybackContext;
@@ -46,7 +47,7 @@ import me.aap.utils.ui.view.ToolBarView;
 @Keep
 @SuppressWarnings("unused")
 public class YoutubeFragment extends WebBrowserFragment
-		implements FermataServiceUiBinder.Listener, TopBarPlaybackContext {
+		implements FermataServiceUiBinder.Listener, TopBarPlaybackContext, CinemaPage {
 	private static final String DEFAULT_URL = "https://m.youtube.com";
 	private static final long[] HOST_RESTORE_RETRY_MS = {100L, 300L, 750L, 1500L, 3000L};
 	private boolean playOnResume;
@@ -351,6 +352,54 @@ public class YoutubeFragment extends WebBrowserFragment
 	public void loadUrl(String url) {
 		YoutubeWebView v = getWebView();
 		if (v != null) v.loadExplicitUrl(url);
+	}
+
+	@Override
+	public void loadCinemaVideos(java.util.function.Consumer<java.util.List<Video>> result,
+			java.util.function.Consumer<String> pictureArrived) {
+		YoutubeWebView v = getWebView();
+		if (v == null) {
+			result.accept(java.util.List.of());
+			return;
+		}
+		v.evaluateJavascript(BorealYtScripts.PAGE_VIDEOS, answer -> {
+			java.util.List<Video> videos = new java.util.ArrayList<>();
+			org.json.JSONArray pictures = new org.json.JSONArray();
+			try {
+				org.json.JSONArray found = new org.json.JSONArray(answer);
+				for (int i = 0; i < found.length(); i++) {
+					org.json.JSONArray video = found.getJSONArray(i);
+					String id = video.getString(0);
+					if (!BorealYtText.isVideoId(id)) continue;
+					videos.add(new Video(id, BorealYtText.cleanTitle(video.getString(1), id)));
+					pictures.put(new org.json.JSONArray().put(id).put(video.optString(2, "")));
+				}
+			} catch (org.json.JSONException | RuntimeException ex) {
+				me.aap.utils.log.Log.d(ex, "Unexpected video list result");
+			}
+			result.accept(videos);
+			if (videos.isEmpty()) return;
+			v.getBoreal().setThumbListener(pictureArrived);
+			v.getBoreal().requestThumbnails(pictures);
+		});
+	}
+
+	@Nullable
+	@Override
+	public android.graphics.Bitmap cinemaPicture(String id) {
+		YoutubeWebView v = getWebView();
+		return (v == null) ? null : v.getBoreal().thumbnail(id);
+	}
+
+	@Override
+	public void openCinemaVideo(String id) {
+		if (BorealYtText.isVideoId(id)) loadUrl(BorealYtText.watchUrl(id));
+	}
+
+	@Override
+	public void browseCinemaPage() {
+		YoutubeWebView v = getWebView();
+		if ((v != null) && !v.exitPlaybackFullScreenForBack()) v.leavePlaybackPresentation();
 	}
 
 	private static boolean isYoutubePlaybackActive(MainActivityDelegate activity,

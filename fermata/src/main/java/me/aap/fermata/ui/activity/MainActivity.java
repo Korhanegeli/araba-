@@ -21,6 +21,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.play.core.splitcompat.SplitCompat;
 
+import me.aap.fermata.BuildConfig;
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.AddonManager;
@@ -33,9 +34,12 @@ import me.aap.utils.ui.activity.SplitCompatActivityBase;
 
 public class MainActivity extends SplitCompatActivityBase
 		implements FermataActivity, AddonManager.Listener {
+	/** Test builds: shows the car screen on a phone, for the emulator test. */
+	private static final String CAR_PREVIEW = "boreal_car_preview";
 	private static FermataMediaServiceConnection service;
 	private static MainActivity activeInstance;
 	private static MainActivity currentInstance;
+	private boolean carPreview;
 
 	@Nullable
 	public static MainActivity getActiveInstance() {
@@ -85,6 +89,10 @@ public class MainActivity extends SplitCompatActivityBase
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		currentInstance = this;
+		if (BuildConfig.DEBUG && getIntent().getBooleanExtra(CAR_PREVIEW, false)) {
+			carPreview = true;
+			FermataApplication.get().setMirroringMode(1);
+		}
 		MainActivityDelegate.setTheme(this,
 				isCarActivity() || FermataApplication.get().isMirroringMode());
 		AddonManager.get().addBroadcastListener(this);
@@ -110,6 +118,7 @@ public class MainActivity extends SplitCompatActivityBase
 	protected void onDestroy() {
 		if (currentInstance == this) currentInstance = null;
 		if (activeInstance == this) activeInstance = null;
+		if (carPreview && !isChangingConfigurations()) FermataApplication.get().setMirroringMode(0);
 		AddonManager.get().removeBroadcastListener(this);
 		super.onDestroy();
 	}

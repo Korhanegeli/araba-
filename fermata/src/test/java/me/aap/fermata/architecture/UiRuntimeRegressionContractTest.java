@@ -21,7 +21,7 @@ public class UiRuntimeRegressionContractTest {
 		}
 
 		String button = source("fermata/src/main/java/me/aap/fermata/ui/view/FermataFloatingButton.java");
-		assertTrue(button.contains("!activity.getRuntimeHostMode().usesAutomotivePresentation()"));
+		assertTrue(button.contains("activity.getRuntimeHostMode().usesAutomotivePresentation() ||"));
 		assertTrue(button.contains("activity.isVideoMode() || !activity.isRootPage()"));
 		assertTrue(button.contains("super.setVisibility((visibility == VISIBLE)"));
 	}

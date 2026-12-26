@@ -1,6 +1,7 @@
 package me.aap.fermata.setup;
 
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -26,8 +27,9 @@ import me.aap.fermata.ui.view.MediaHubStyle;
 
 /**
  * Phone only guide, one step per screen, for installing Boreal so that Android Auto lists it.
- * The first step reports visibility and leads to {@link RepairActivity}; the others are the manual
- * way and only open pages and system screens.
+ * First {@link RepairActivity}, because Android Auto hides apps that do not come from the Play Store;
+ * then what the owner ticks in the Android Auto app itself; last the installation by hand. The
+ * steps only open pages and system screens.
  */
 public class SetupGuideActivity extends AppCompatActivity {
 	private static final String PREFS = "boreal_setup";
@@ -37,19 +39,23 @@ public class SetupGuideActivity extends AppCompatActivity {
 	private static final String BOREAL_URL = "https://github.com/yazilimvar-design/araba-/releases";
 	private static final String SHIZUKU_URL = "https://www.youtube.com/watch?v=CdU0OlLds2k";
 	private static final String ANDROID_AUTO = VisibilityReport.ANDROID_AUTO;
+	private static final String AUTO_SETTINGS =
+			"com.google.android.projection.gearhead.companion.settings.DefaultSettingsActivity";
+	private static final String CAR_OPENED = "car_opened";
 
 	private enum Step {
 		CHECK(R.string.setup_check_title, R.string.setup_check_body, R.string.setup_check_button, 0),
-		DOWNLOAD(R.string.setup_download_title, R.string.setup_download_body,
-				R.string.setup_download_kinginstaller, R.string.setup_download_boreal),
-		PERMISSION(R.string.setup_permission_title, R.string.setup_permission_body,
-				R.string.setup_permission_button, 0),
-		INSTALL(R.string.setup_install_title, R.string.setup_install_body, 0, 0),
 		DEVELOPER(R.string.setup_developer_title, R.string.setup_developer_body,
 				R.string.setup_auto_button, 0),
 		LAUNCHER(R.string.setup_launcher_title, R.string.setup_launcher_body,
 				R.string.setup_auto_button, 0),
-		CAR(R.string.setup_car_title, R.string.setup_car_body, R.string.setup_shizuku_button, 0);
+		CAR(R.string.setup_car_title, R.string.setup_car_body, R.string.setup_auto_info_button, 0),
+		DOWNLOAD(R.string.setup_download_title, R.string.setup_download_body,
+				R.string.setup_download_kinginstaller, R.string.setup_download_boreal),
+		PERMISSION(R.string.setup_permission_title, R.string.setup_permission_body,
+				R.string.setup_permission_button, 0),
+		INSTALL(R.string.setup_install_title, R.string.setup_install_body,
+				R.string.setup_shizuku_button, 0);
 
 		final int title;
 		final int body;
@@ -65,6 +71,16 @@ public class SetupGuideActivity extends AppCompatActivity {
 	}
 
 	private int step;
+
+	/** Boreal is on a car screen: the phone need not ask about it any more. */
+	public static void rememberCarOpened(Context ctx) {
+		if (!wasCarOpened(ctx)) ctx.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+				.putBoolean(CAR_OPENED, true).apply();
+	}
+
+	public static boolean wasCarOpened(Context ctx) {
+		return ctx.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(CAR_OPENED, false);
+	}
 
 	@Override
 	protected void onCreate(@Nullable Bundle state) {
@@ -172,27 +188,34 @@ public class SetupGuideActivity extends AppCompatActivity {
 	private void run(Step s, boolean second) {
 		switch (s) {
 			case CHECK -> startActivity(new Intent(this, RepairActivity.class));
-			case DOWNLOAD -> open(view(second ? BOREAL_URL : KINGINSTALLER_URL), null);
+			case DOWNLOAD -> open(view(second ? BOREAL_URL : KINGINSTALLER_URL));
 			case PERMISSION -> open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
 					new Intent(Settings.ACTION_SETTINGS));
-			case DEVELOPER, LAUNCHER -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-					Uri.fromParts("package", ANDROID_AUTO, null)), new Intent(Settings.ACTION_SETTINGS));
-			case CAR -> open(view(SHIZUKU_URL), null);
-			case INSTALL -> {
-			}
+			case DEVELOPER, LAUNCHER -> open(new Intent().setClassName(ANDROID_AUTO, AUTO_SETTINGS),
+					autoInfo(), new Intent(Settings.ACTION_SETTINGS));
+			case CAR -> open(autoInfo(), new Intent(Settings.ACTION_SETTINGS));
+			case INSTALL -> open(view(SHIZUKU_URL));
 		}
+	}
+
+	private static Intent autoInfo() {
+		return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+				Uri.fromParts("package", ANDROID_AUTO, null));
 	}
 
 	private static Intent view(String url) {
 		return new Intent(Intent.ACTION_VIEW, Uri.parse(url));
 	}
 
-	private void open(Intent intent, @Nullable Intent fallback) {
-		try {
-			startActivity(intent);
-		} catch (ActivityNotFoundException | SecurityException e) {
-			if (fallback != null) open(fallback, null);
-			else Toast.makeText(this, R.string.setup_open_failed, Toast.LENGTH_LONG).show();
+	/** Opens the first of these screens that this phone has. */
+	private void open(Intent... screens) {
+		for (Intent screen : screens) {
+			try {
+				startActivity(screen);
+				return;
+			} catch (ActivityNotFoundException | SecurityException ignored) {
+			}
 		}
+		Toast.makeText(this, R.string.setup_open_failed, Toast.LENGTH_LONG).show();
 	}
 }

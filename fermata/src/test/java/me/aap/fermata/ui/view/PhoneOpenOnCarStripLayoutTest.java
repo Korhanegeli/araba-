@@ -113,7 +113,8 @@ public class PhoneOpenOnCarStripLayoutTest {
 				me.aap.fermata.ui.policy.RuntimeHostMode.PHONE, false));
 		assertTrue(me.aap.fermata.ui.policy.PhoneRootPolicy.showPersistentHomeButton(
 				me.aap.fermata.ui.policy.RuntimeHostMode.PHONE, true));
-		assertTrue(me.aap.fermata.ui.policy.PhoneRootPolicy.showPersistentHomeButton(
+		// The car screen has its own keys along the bottom.
+		assertFalse(me.aap.fermata.ui.policy.PhoneRootPolicy.showPersistentHomeButton(
 				me.aap.fermata.ui.policy.RuntimeHostMode.AA_PROJECTION, false));
 	}
 

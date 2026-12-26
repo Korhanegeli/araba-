@@ -182,7 +182,8 @@ public class DashboardFragment extends MainActivityFragment
 			status.setFocusable(false);
 			return;
 		}
-		status.setText(ctx.getString(R.string.boreal_setup_button));
+		status.setText(ctx.getString(SetupGuideActivity.wasCarOpened(ctx) ?
+				R.string.boreal_setup_button : R.string.boreal_setup_missing));
 		voice.setContentDescription(ctx.getString(R.string.boreal_voice_button));
 		voice.setOnClickListener(v -> activity.startGlobalVoiceControl());
 		status.setOnClickListener(v -> v.getContext().startActivity(

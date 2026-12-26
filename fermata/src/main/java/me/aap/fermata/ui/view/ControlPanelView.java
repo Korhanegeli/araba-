@@ -669,7 +669,8 @@ public class ControlPanelView extends ConstraintLayout
 	}
 
 	private void updatePanelVisibility(State state) {
-		boolean visible = PlaybackUiPolicy.shouldRenderPlayerBar(
+		// The car screen has its own keys; this panel only keeps its gestures there.
+		boolean visible = !isAutoUi(getActivity()) && PlaybackUiPolicy.shouldRenderPlayerBar(
 				state.controlsVisible(), textInputActive);
 		setPanelVisibility(visible ? VISIBLE : GONE);
 	}
