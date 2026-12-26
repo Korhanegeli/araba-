@@ -843,41 +843,73 @@ public class MainActivity extends Activity {
         }
     }
 
-    /*
-     * Araç teyplerinde DocumentsUI / dosya seçici çoğu zaman yüklü değildir.
-     * Bu nedenle dosya seçici açılmaz: önce çıkarılabilir USB/SD, sonra İndirilenler kullanılır.
-     */
+    private void appendReportPage(List<String> pages, String sectionTitle,
+                                  int partNumber, StringBuilder body) {
+        if (body.length() == 0) return;
+        String heading = "BÖLÜM: " + sectionTitle;
+        if (partNumber > 1) heading += "  •  DEVAM " + partNumber;
+        pages.add(heading + "\n\n" + body.toString().trim());
+    }
+
     private List<String> buildReportPages(String report) {
         List<String> pages = new ArrayList<>();
         if (report == null || report.isEmpty()) return pages;
 
-        StringBuilder page = new StringBuilder();
+        final String separator = "==================================================";
+        final int maxLines = 18;
+        final int maxChars = 1350;
+        String sectionTitle = "GENEL";
+        StringBuilder body = new StringBuilder();
         int lineCount = 0;
+        int partNumber = 1;
+        // 0 = normal text, 1 = next line is a section heading, 2 = wait for closing divider.
+        int sectionMarkerState = 0;
+
         String[] lines = report.replace("\r", "").split("\n", -1);
         for (String line : lines) {
-            // Very long system lines are split so each page remains photographable.
-            if (line.length() > 1200) {
-                if (page.length() > 0) {
-                    pages.add(page.toString());
-                    page.setLength(0);
-                    lineCount = 0;
-                }
-                for (int offset = 0; offset < line.length(); offset += 1100) {
-                    pages.add(line.substring(offset, Math.min(line.length(), offset + 1100)));
+            if (line.trim().equals(separator)) {
+                if (sectionMarkerState == 0) sectionMarkerState = 1;
+                else if (sectionMarkerState == 2) sectionMarkerState = 0;
+                continue;
+            }
+
+            if (sectionMarkerState == 1) {
+                appendReportPage(pages, sectionTitle, partNumber, body);
+                body.setLength(0);
+                lineCount = 0;
+                sectionTitle = line.trim().isEmpty() ? "ADSIZ BÖLÜM" : line.trim();
+                partNumber = 1;
+                sectionMarkerState = 2;
+                continue;
+            }
+
+            if (line.length() > maxChars) {
+                appendReportPage(pages, sectionTitle, partNumber, body);
+                body.setLength(0);
+                lineCount = 0;
+                partNumber++;
+                for (int offset = 0; offset < line.length(); offset += 900) {
+                    body.append(line, offset, Math.min(line.length(), offset + 900));
+                    appendReportPage(pages, sectionTitle, partNumber, body);
+                    body.setLength(0);
+                    partNumber++;
                 }
                 continue;
             }
-            if (page.length() > 0 &&
-                    (lineCount >= 24 || page.length() + line.length() + 1 > 1650)) {
-                pages.add(page.toString());
-                page.setLength(0);
+
+            if (lineCount >= maxLines ||
+                    (body.length() > 0 && body.length() + line.length() + 1 > maxChars)) {
+                appendReportPage(pages, sectionTitle, partNumber, body);
+                body.setLength(0);
                 lineCount = 0;
+                partNumber++;
             }
-            if (page.length() > 0) page.append('\n');
-            page.append(line);
+            if (body.length() > 0) body.append('\n');
+            body.append(line);
             lineCount++;
         }
-        if (page.length() > 0) pages.add(page.toString());
+
+        appendReportPage(pages, sectionTitle, partNumber, body);
         return pages;
     }
 
