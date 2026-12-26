@@ -32,6 +32,13 @@
   `CinemaMenu` lists channels (starts in the first group, remembers the last one) or, over a playing
   YouTube video, the page's videos (`CinemaPage`). Under the speed cover the keys stay, the list goes.
   The owner wants nothing else there: no map, no gauges, no phone videos, no extra tiles.
+- **OPEN FAULT (26 Dec 2026, run 90, commit 6ac45c3, not released):** the car's TV list opened on the
+  radio list ("Türk radyoları"). `TvRootItem.loadAvailableSources` skips a source that fails to load, so
+  when the channel list cannot be downloaded only the radio list is left; `CinemaMenu.open(descend)`
+  then walks into the first folder it finds and `bind` remembers it for the next start. To fix: never
+  walk into or remember the radio list from the TV key, show the retry note instead, and ship a copy of
+  `tv/turkiye.m3u` in the APK for when the download fails; add a test for it. Last released build: 88
+  (commit 23af2e3, old phone home, same fault possible).
 - Channels: `tv/turkiye.m3u` on branch `boreal` (read by the app once a day, so fix dead addresses
   there, no new APK needed): only the broadcasters' own free streams. Seeded as the first TV list.
 - Netflix and Prime Video always open in their computer version (`StreamingServices.usesComputerVersion`,
