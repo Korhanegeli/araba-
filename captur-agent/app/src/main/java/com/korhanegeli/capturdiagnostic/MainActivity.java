@@ -976,14 +976,20 @@ public class MainActivity extends Activity {
         }
 
         Uri treeUri = data.getData();
-        int grantFlags = data.getFlags()
-                & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        if (grantFlags != 0) {
+        if ((data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
             try {
-                getContentResolver().takePersistableUriPermission(treeUri, grantFlags);
+                getContentResolver().takePersistableUriPermission(
+                        treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             } catch (SecurityException ignored) {
                 // Some head-unit document providers grant temporary access only.
-                // The immediate write below is still attempted and verified.
+            }
+        }
+        if ((data.getFlags() & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0) {
+            try {
+                getContentResolver().takePersistableUriPermission(
+                        treeUri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (SecurityException ignored) {
+                // The immediate write is still attempted and verified below.
             }
         }
 
