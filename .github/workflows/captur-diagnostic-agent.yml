@@ -193,7 +193,20 @@ jobs:
                 ["adb", "exec-out", "screencap", "-p"],
                 check=True, stdout=open("captur-report-page-2.png", "wb")
             )
-            print("PASS: full scan completed; report page 1 and page 2 displayed.")
+            tap_exact("RAPORU USB / DOSYAYA KAYDET")
+            picker_open = False
+            for _ in range(25):
+                activities = subprocess.check_output(
+                    ["adb", "shell", "dumpsys", "activity", "activities"], text=True
+                )
+                if "documentsui" in activities.lower():
+                    picker_open = True
+                    break
+                time.sleep(1)
+            if not picker_open:
+                raise RuntimeError("Android OpenDocumentTree klasör seçicisi emülatörde açılmadı.")
+            subprocess.run(["adb", "shell", "input", "keyevent", "BACK"], check=True)
+            print("PASS: full scan, report pager and Android SAF folder picker opened.")
             PY
 
       - name: Upload emulator screenshot
