@@ -57,9 +57,15 @@ Standart EOBD/OBD-II ağırlıklı olarak motor ve emisyonla ilgili standart ver
 
 Bu bir teşhis/keşif aracıdır; henüz aracın tüm ECU'larını veya tüm CAN sinyallerini okuyabildiği iddia edilmez. Daha geniş Renault ECU teşhisi ancak uygun adaptör ve üretici protokolü doğrulandıktan sonra, yalnızca okuma komutlarıyla geliştirilir.
 
-
 ## Ekrandan rapor inceleme (1.1.0)
 - Tam tarama bittikten sonra `RAPORU EKRANDA İNCELE` düğmesine basılır.
 - Rapor, okunabilir uzunlukta sayfalara bölünür. `ÖNCEKİ` ve `SONRAKİ` düğmeleriyle ilerlenir; her sayfada sayfa numarası gösterilir.
 - Fotoğraf çekmek için rapor ekranı açık bırakılır; sayfa sayfa fotoğraflar bu sohbete gönderilebilir.
 - Rapor görünümünde diğer düğmeler gizlenerek okuma alanı büyütülür. `ÖZETE DÖN` ile normal ekrana geçilir.
+
+## APK'yı USB belleğe aktarma
+1. GitHub Actions'ta `captur-screen-report-1.1.0` adlı başarılı derleme çıktısının (artifact) indirilmesi gerekir.
+2. İndirilen ZIP arşivi bilgisayarda açılır; içindeki APK dosyası USB belleğe kopyalanır.
+3. USB bellek multimedya ünitesine takılır ve APK dosyası dosya yöneticisinden açılarak kurulur.
+4. Android güvenlik uyarısı verirse yalnızca bu dosya yöneticisi için bilinmeyen uygulama yükleme izni açılır; kurulumdan sonra izin kapatılabilir.
+5. Uygulama adı `Captur Derin Teşhis 1.1.0`, paket kimliği `com.korhanegeli.capturdiagnostic.screenreport` olmalıdır. Doğrulama yapılmadan farklı sürüm kurulmaz.
