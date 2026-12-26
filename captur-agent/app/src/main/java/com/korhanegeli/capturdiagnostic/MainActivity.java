@@ -248,7 +248,7 @@ public class MainActivity extends Activity {
         String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(new Date());
         r.append("CAPTUR DERİN TEŞHİS RAPORU\n");
         r.append("Rapor zamanı: ").append(stamp).append("\n");
-        r.append("Uygulama: Captur Derin Teşhis 1.0.2\n");
+        r.append("Uygulama: Captur Derin Teşhis 1.1.0\n");
         r.append("Güvenlik modeli: salt-okunur; ECU/CAN komutu gönderilmez.\n");
         r.append("Kişisel tanımlayıcılar: seri numarası/IMEI/MAC gibi alanlar rapordan ayıklanır.\n\n");
 
