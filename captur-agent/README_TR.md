@@ -56,3 +56,10 @@ Standart EOBD/OBD-II ağırlıklı olarak motor ve emisyonla ilgili standart ver
 4. TAM TARAMA tamamlandıktan sonra RAPORU USB / DOSYAYA KAYDET seçilir. Uygulama dosya seçici açmaz. USB Android tarafından erişilebilir çıkarılabilir birim olarak görülüyorsa rapor USB'de `Android/data/com.korhanegeli.capturdiagnostic.reportfix/files/Documents/CapturTeshis/` altına yazılır. USB görünmüyorsa Android 10+ cihazlarda `İndirilenler/CapturTeshis/` kullanılır; uygulama ekranda kesin kayıt konumunu gösterir. Rapor kaydedildikten sonra dosya bu sohbete yüklenebilir.
 
 Bu bir teşhis/keşif aracıdır; henüz aracın tüm ECU'larını veya tüm CAN sinyallerini okuyabildiği iddia edilmez. Daha geniş Renault ECU teşhisi ancak uygun adaptör ve üretici protokolü doğrulandıktan sonra, yalnızca okuma komutlarıyla geliştirilir.
+
+
+## Ekrandan rapor inceleme (1.0.2)
+- Tam tarama bittikten sonra `RAPORU EKRANDA AÇ` düğmesine basılır.
+- Rapor, okunabilir uzunlukta sayfalara bölünür. `ÖNCEKİ` ve `SONRAKİ` düğmeleriyle ilerlenir; her sayfada sayfa numarası gösterilir.
+- Fotoğraf çekmek için rapor ekranı açık bırakılır; sayfa sayfa fotoğraflar bu sohbete gönderilebilir.
+- Rapor görünümünde diğer düğmeler gizlenerek okuma alanı büyütülür. `ÖZETE DÖN` ile normal ekrana geçilir.
