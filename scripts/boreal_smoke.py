@@ -273,6 +273,8 @@ def main():
     # A cold CI emulator shows "not responding" dialogs for its own launcher; hide them.
     # Crashes and ANRs of Boreal are still read from the log.
     adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+    # Android's own hint for full screen apps would cover the car preview.
+    adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed')
     time.sleep(30)
     adb('install', '-r', apk)
     adb('logcat', '-b', 'all', '-c', check=False)
