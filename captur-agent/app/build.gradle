@@ -1,0 +1,23 @@
+plugins {
+    id "com.android.application"
+}
+android {
+    namespace "com.korhanegeli.capturdiagnostic"
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.korhanegeli.capturdiagnostic"
+        minSdk 26
+        targetSdk 35
+        versionCode 4
+        versionName "1.1.0"
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix ".screenreport"
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
