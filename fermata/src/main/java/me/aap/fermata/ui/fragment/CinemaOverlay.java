@@ -64,7 +64,6 @@ public final class CinemaOverlay extends FrameLayout
 	private final SeekBar seek;
 	private final ImageView play;
 	private final ImageView back;
-	private final LinearLayout desktop;
 	private final CinemaMenu menu;
 	private final Map<Source, LinearLayout> keys = new EnumMap<>(Source.class);
 	private final Runnable hide = this::hideControls;
@@ -77,7 +76,6 @@ public final class CinemaOverlay extends FrameLayout
 	private boolean seeking;
 	private boolean pageFilm;
 	private boolean menuWanted = true;
-	private Source library = Source.TV;
 	@Nullable private Source web;
 
 	/** Adds the car interface to the activity's root view. */
@@ -172,15 +170,6 @@ public final class CinemaOverlay extends FrameLayout
 				service(Source.NETFLIX).packageName);
 		key(row, Source.PRIME, service(Source.PRIME).name, R.drawable.boreal_ic_film,
 				service(Source.PRIME).packageName);
-		key(row, Source.VIDEOS, activity.getContext().getString(R.string.cinema_my_videos),
-				R.drawable.boreal_ic_folder, null);
-		desktop = button(row, activity.getContext().getString(R.string.cinema_desktop),
-				R.drawable.boreal_ic_desktop, () -> {
-					if (activity.getActiveFragment() instanceof DesktopSite page) {
-						page.setDesktopSite(!page.isDesktopSite());
-						update();
-					}
-				});
 		play = new ImageView(ctx);
 		play.setImageTintList(ColorStateList.valueOf(0xFF07130E));
 		play.setBackground(CinemaMenu.keyBackground(ctx, 0xFFF4F8F6, 26));
@@ -247,9 +236,8 @@ public final class CinemaOverlay extends FrameLayout
 	/** A key was pressed: lists open over the picture, pages take the screen. */
 	private void select(Source s) {
 		int fragment = activity.getActiveFragmentId();
-		if (s.isLibrary()) {
+		if (s == Source.TV) {
 			boolean same = menu.isShown() && (menu.source() == s);
-			library = s;
 			if (covered) {
 				// Away from the covered picture; what plays goes on as sound.
 				activity.showDashboard();
@@ -262,7 +250,7 @@ public final class CinemaOverlay extends FrameLayout
 					activity.showDashboard();
 				}
 			}
-			if (menuWanted && !covered) menu.showLibrary(s);
+			if (menuWanted && !covered) menu.showChannels();
 		} else if (s == Source.YOUTUBE) {
 			if (fragment != R.id.youtube_fragment) {
 				open(() -> activity.showFragmentWhenReady(R.id.youtube_fragment));
@@ -411,17 +399,13 @@ public final class CinemaOverlay extends FrameLayout
 		}
 		if (stage == Stage.HOME) shown = menuWanted = true;
 		boolean keysShown = (shown || !CinemaPolicy.mayHide(stage, covered)) && !inputActive;
-		Source open = (stage == Stage.HOME) || !menuWanted ? library :
-				(menu.source() != null) ? menu.source() : library;
+		Source open = (stage == Stage.HOME) || (menu.source() == null) ? Source.TV : menu.source();
 		boolean menuShown = keysShown && menuWanted &&
 				CinemaPolicy.mayShowMenu(stage, covered, open);
-		if (menuShown && (menu.source() == null)) menu.showLibrary(library);
-		else if (menuShown && (stage == Stage.HOME) && (menu.source() != library)) {
-			menu.showLibrary(library);
-		}
+		if (menuShown && (menu.source() != open)) menu.showChannels();
 		fade(menu, menuShown);
 		fade(bar, keysShown);
-		mark(menuShown ? menu.source() : (stage == Stage.HOME) ? library :
+		mark(menuShown ? menu.source() : (stage == Stage.HOME) ? Source.TV :
 				CinemaPolicy.sourceOf(fragment, web));
 		setVisible(back, stage == Stage.BROWSE);
 		place();
@@ -447,15 +431,9 @@ public final class CinemaOverlay extends FrameLayout
 	private void mark(@Nullable Source selected) {
 		int width = Math.round(getWidth() / getResources().getDisplayMetrics().density);
 		if (width == 0) width = getResources().getConfiguration().screenWidthDp;
-		// Sites such as Netflix show films only in their computer version; the choice is the user's.
-		DesktopSite site = (stage == Stage.BROWSE) &&
-				(activity.getActiveFragment() instanceof DesktopSite page) && page.hasDesktopSite() ?
-				page : null;
-		setVisible(desktop, site != null);
-		if (site != null) paint(desktop, site.isDesktopSite(), true);
 		for (Map.Entry<Source, LinearLayout> e : keys.entrySet()) {
 			boolean on = e.getKey() == selected;
-			paint(e.getValue(), on, CinemaPolicy.showsLabel(width, on, site != null));
+			paint(e.getValue(), on, CinemaPolicy.showsLabel(width, on));
 		}
 	}
 

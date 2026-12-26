@@ -89,7 +89,7 @@ public class MainActivity extends SplitCompatActivityBase
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		currentInstance = this;
-		if (BuildConfig.DEBUG && getIntent().getBooleanExtra(CAR_PREVIEW, false)) {
+		if ("debug".equals(BuildConfig.BUILD_TYPE) && getIntent().getBooleanExtra(CAR_PREVIEW, false)) {
 			carPreview = true;
 			FermataApplication.get().setMirroringMode(1);
 		}

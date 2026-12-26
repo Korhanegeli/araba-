@@ -358,6 +358,14 @@ public class WebBrowserAddon implements FermataFragmentAddon, SharedPreferenceSt
 		return BOOKMARKS;
 	}
 
+	/** The setup guide opens a film service here, so that the car shares the sign in. */
+	@Override
+	public boolean handleIntent(me.aap.fermata.ui.activity.MainActivityDelegate a,
+			android.content.Intent intent) {
+		return (getClass() == WebBrowserAddon.class) &&
+				me.aap.fermata.ui.fragment.StreamingServices.handleSignIn(a, intent);
+	}
+
 	public boolean isDesktopVersion() {
 		return getPreferenceStore().getBooleanPref(getDesktopVersionPref());
 	}

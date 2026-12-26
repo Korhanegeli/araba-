@@ -66,7 +66,7 @@ public class AutoManifestPolicyTest {
 	}
 
 	@Test
-	public void automotiveDescriptorAdvertisesMediaAndFullScreenTemplate() throws Exception {
+	public void automotiveDescriptorAdvertisesMediaAndProjectionOnly() throws Exception {
 		Document descriptor = parse("src/auto/res/xml/automotive_app_desc.xml");
 		NodeList uses = descriptor.getElementsByTagName("uses");
 		Set<String> capabilities = new HashSet<>();
@@ -75,52 +75,32 @@ public class AutoManifestPolicyTest {
 		}
 
 		assertTrue(capabilities.contains("media"));
-		// "template" exists only for the full screen entry (FullScreenAppService).
-		assertTrue(capabilities.contains("template"));
+		assertFalse(capabilities.contains("template"));
 		assertTrue(capabilities.contains("service"));
 		assertTrue(capabilities.contains("projection"));
 	}
 
+	/** A navigation app of ours would take the map from Google Maps on the second car screen. */
 	@Test
-	public void navigationPermissionsServeOnlyTheFullScreenEntry() throws Exception {
+	public void borealNeverRegistersAsANavigationApp() throws Exception {
 		Document manifest = parse("src/auto/AndroidManifest.xml");
-
-		assertTrue(hasNamed(manifest, "uses-permission",
-				"androidx.car.app.ACCESS_SURFACE"));
-		assertTrue(hasNamed(manifest, "uses-permission",
-				"androidx.car.app.NAVIGATION_TEMPLATES"));
-
-		NodeList categories = manifest.getElementsByTagName("category");
-		int navigationEntries = 0;
-		for (int i = 0; i < categories.getLength(); i++) {
-			if ("androidx.car.app.category.NAVIGATION".equals(
-					((Element) categories.item(i)).getAttributeNS(ANDROID_NS, "name"))) {
-				navigationEntries++;
-			}
-		}
-		assertEquals(1, navigationEntries);
-		Element fullScreen = findNamed(manifest, "service",
-				"me.app.fermatax.auto.FullScreenAppService");
-		assertNotNull(fullScreen);
-		assertTrue(hasNamed(fullScreen, "category", "androidx.car.app.category.NAVIGATION"));
+		assertFalse(hasNamed(manifest, "uses-permission", "androidx.car.app.ACCESS_SURFACE"));
+		assertFalse(hasNamed(manifest, "uses-permission", "androidx.car.app.NAVIGATION_TEMPLATES"));
+		assertFalse(hasNamed(manifest, "category", "androidx.car.app.category.NAVIGATION"));
+		assertFalse(hasNamed(manifest, "action", "androidx.car.app.CarAppService"));
 	}
 
 	@Test
-	public void carLauncherEntriesHaveTheirOwnNameAndIcon() throws Exception {
-		Document manifest = parse("src/auto/AndroidManifest.xml");
-		for (String name : new String[]{"CarService", "FullScreenAppService"}) {
-			Element entry = findNamed(manifest, "service", "me.app.fermatax.auto." + name);
-			assertNotNull(entry);
-			assertEquals("true", entry.getAttributeNS(ANDROID_NS, "exported"));
-			assertFalse(entry.getAttributeNS(ANDROID_NS, "label").isEmpty());
-			assertFalse(entry.getAttributeNS(ANDROID_NS, "icon").isEmpty());
-		}
-		Element entry = findNamed(manifest, "service", "me.app.fermatax.auto.CarService");
+	public void carLauncherEntryHasItsOwnNameAndIcon() throws Exception {
+		Element entry = findNamed(parse("src/auto/AndroidManifest.xml"), "service",
+				"me.app.fermatax.auto.CarService");
+		assertNotNull(entry);
+		assertEquals("true", entry.getAttributeNS(ANDROID_NS, "exported"));
+		assertFalse(entry.getAttributeNS(ANDROID_NS, "label").isEmpty());
+		assertFalse(entry.getAttributeNS(ANDROID_NS, "icon").isEmpty());
 		assertTrue(hasNamed(entry, "action", "android.intent.action.MAIN"));
 		assertTrue(hasNamed(entry, "category",
 				"com.google.android.gms.car.category.CATEGORY_PROJECTION"));
-		// Opening "Boreal" must not take the route from Google Maps.
-		assertFalse(hasNamed(entry, "category", "androidx.car.app.category.NAVIGATION"));
 	}
 
     @Test

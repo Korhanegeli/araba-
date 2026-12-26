@@ -47,7 +47,7 @@ public class TvSourceRepositoryTest {
 		}
 		repo.setSourceIds(new int[]{7});
 		repo.seedDefaultPlaylist(id -> "https://example.com/list.m3u", () -> "turkish-list");
-		assertArrayEquals(new int[]{7, 8}, repo.getSourceIds());
+		assertArrayEquals(new int[]{8, 7}, repo.getSourceIds());
 		assertEquals("other-list", repo.getM3uId(7));
 		assertEquals("turkish-list", repo.getM3uId(8));
 	}

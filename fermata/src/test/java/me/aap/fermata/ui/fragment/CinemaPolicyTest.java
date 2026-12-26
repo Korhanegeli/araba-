@@ -64,11 +64,9 @@ public class CinemaPolicyTest {
 	public void sizesFitSmallAndWideCarScreens() {
 		assertEquals(368, CinemaPolicy.menuWidthDp(800));
 		assertEquals(400, CinemaPolicy.menuWidthDp(1920));
-		assertTrue(CinemaPolicy.showsLabel(800, false, false));
-		assertFalse(CinemaPolicy.showsLabel(533, false, false));
-		assertTrue(CinemaPolicy.showsLabel(533, true, false));
-		assertFalse(CinemaPolicy.showsLabel(800, false, true));
-		assertTrue(CinemaPolicy.showsLabel(960, false, true));
+		assertTrue(CinemaPolicy.showsLabel(800, false));
+		assertFalse(CinemaPolicy.showsLabel(533, false));
+		assertTrue(CinemaPolicy.showsLabel(533, true));
 	}
 
 	@Test

@@ -37,7 +37,6 @@ import me.aap.fermata.addon.web.yt.YoutubeFragment;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityListener;
 import me.aap.fermata.ui.activity.VoiceCommand;
-import me.aap.fermata.ui.fragment.DesktopSite;
 import me.aap.fermata.ui.fragment.MainActivityFragment;
 import me.aap.utils.function.BooleanConsumer;
 import me.aap.utils.function.Supplier;
@@ -56,7 +55,7 @@ import me.aap.utils.ui.view.ToolBarView;
 @Keep
 @SuppressWarnings("unused")
 public class WebBrowserFragment extends MainActivityFragment
-		implements OverlayMenu.SelectionHandler, MainActivityListener, OpenOnCarRequestHandler, DesktopSite {
+		implements OverlayMenu.SelectionHandler, MainActivityListener, OpenOnCarRequestHandler {
 	private static final long FULLSCREEN_BACK_DUPLICATE_WINDOW_MS = 250L;
 
 	private boolean fullScreenOnResume;
@@ -472,23 +471,6 @@ public class WebBrowserFragment extends MainActivityFragment
 		b.addItem(me.aap.fermata.R.id.bookmarks,
 				ResourcesCompat.getDrawable(res, me.aap.fermata.R.drawable.bookmark_filled, theme),
 				res.getText(me.aap.fermata.R.string.bookmarks)).setSubmenu(this::bookmarksMenu);
-	}
-
-	@Override
-	public boolean hasDesktopSite() {
-		return isDesktopVersionSupported() && (getAddon() != null);
-	}
-
-	@Override
-	public boolean isDesktopSite() {
-		WebBrowserAddon addon = getAddon();
-		return (addon != null) && addon.isDesktopVersion();
-	}
-
-	@Override
-	public void setDesktopSite(boolean desktop) {
-		WebBrowserAddon addon = getAddon();
-		if (addon != null) addon.setDesktopVersion(desktop);
 	}
 
 	protected boolean isDesktopVersionSupported() {

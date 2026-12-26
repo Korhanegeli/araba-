@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.text.TextUtils;
+import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -41,11 +42,11 @@ import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Source;
+import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 
 /**
- * The list that floats over the picture: channels, the phone's videos, or the videos of the open
- * YouTube page. It only chooses; playing and hiding belong to {@link CinemaOverlay}.
+ * The list that floats over the picture: the channels, or the videos of the open YouTube page. It only chooses; playing and hiding belong to {@link CinemaOverlay}.
  */
 final class CinemaMenu extends LinearLayout {
 	interface Host {
@@ -68,6 +69,7 @@ final class CinemaMenu extends LinearLayout {
 	private final ProgressBar progress;
 	private final List<Row> rows = new ArrayList<>();
 	private final Rows adapter = new Rows();
+	private final LruCache<String, Bitmap> logos = new LruCache<>(80);
 	@Nullable private Source source;
 	@Nullable private BrowsableItem root;
 	@Nullable private BrowsableItem folder;
@@ -130,14 +132,14 @@ final class CinemaMenu extends LinearLayout {
 		return source;
 	}
 
-	/** Channels or the phone's videos, starting in the folder used last. */
-	void showLibrary(Source s) {
-		if ((source == s) && (folder != null) && (note.getVisibility() != VISIBLE)) {
+	/** The channels, starting in the group used last. */
+	void showChannels() {
+		if ((source == Source.TV) && (folder != null) && (note.getVisibility() != VISIBLE)) {
 			refreshPlaying();
 			scrollToPlaying();
 			return;
 		}
-		source = s;
+		source = Source.TV;
 		page = null;
 		root = folder = null;
 		rows.clear();
@@ -145,8 +147,7 @@ final class CinemaMenu extends LinearLayout {
 		header(false);
 		int id = ++request;
 		show(null, true);
-		if (s == Source.TV) loadTv(id);
-		else loadVideos(id);
+		loadTv(id);
 	}
 
 	/** The other videos of the YouTube page, over the one that plays. */
@@ -188,11 +189,10 @@ final class CinemaMenu extends LinearLayout {
 	}
 
 	private void reload() {
-		Source s = source;
 		CinemaPage p = page;
 		clear();
 		if (p != null) showPage(p);
-		else if (s != null) showLibrary(s);
+		else showChannels();
 	}
 
 	private void loadTv(int id) {
@@ -212,17 +212,6 @@ final class CinemaMenu extends LinearLayout {
 		});
 	}
 
-	private void loadVideos(int id) {
-		if (!MediaLibraryAccess.isGranted(activity.getContext()) && activity.isCarActivityNotMirror()) {
-			// Folders the user picked by hand are readable without the media permission.
-			openLast(id, activity.getLib().getFolders());
-			return;
-		}
-		MediaLibraryAccess.prepareFolders(activity, () -> {
-			if (id == request) openLast(id, activity.getLib().getFolders());
-		});
-	}
-
 	private void openLast(int id, BrowsableItem top) {
 		root = top;
 		String last = prefs().getString(source.name(), null);
@@ -238,7 +227,7 @@ final class CinemaMenu extends LinearLayout {
 		});
 	}
 
-	/** @param descend walk down while there is only one way to go, or into the first channel list */
+	/** @param descend walk down to the first channels, so that nothing has to be opened by hand */
 	private void open(int id, BrowsableItem f, boolean descend) {
 		show(null, true);
 		FutureSupplier<List<Item>> children = f.getChildren();
@@ -252,9 +241,7 @@ final class CinemaMenu extends LinearLayout {
 			for (Item i : items) {
 				if (isUsable(i)) usable.add(i);
 			}
-			boolean first = (source == Source.TV) && (f == root);
-			if (descend && !usable.isEmpty() && ((usable.size() == 1) || first) &&
-					isFolder(usable.get(0))) {
+			if (descend && !usable.isEmpty() && isFolder(usable.get(0))) {
 				open(id, (BrowsableItem) usable.get(0), true);
 				return;
 			}
@@ -269,15 +256,13 @@ final class CinemaMenu extends LinearLayout {
 		adapter.notifyDataSetChanged();
 		header(f != root);
 		if (items.isEmpty()) {
-			boolean denied = (source == Source.VIDEOS) &&
-					!MediaLibraryAccess.isGranted(activity.getContext());
-			show((source == Source.TV) ? R.string.cinema_empty_tv : denied ?
-					R.string.dashboard_media_grant_on_phone : R.string.cinema_empty_videos, false);
+			// The lists come from the internet, so nothing at all means that they did not load.
+			show((f == root) ? R.string.cinema_failed : R.string.cinema_empty_tv, false);
 		} else {
 			show(null, false);
 			if (!(f instanceof Favorites)) prefs().edit().putString(source.name(), f.getId()).apply();
 		}
-		if ((source == Source.TV) && !(f instanceof Favorites)) addFavorites(id);
+		if (!(f instanceof Favorites)) addFavorites(id);
 		else scrollToPlaying();
 	}
 
@@ -308,9 +293,8 @@ final class CinemaMenu extends LinearLayout {
 		open(++request, (parent == null) ? root : parent, false);
 	}
 
-	private boolean isUsable(Item i) {
-		if (i instanceof PlayableItem p) return (source == Source.TV) || p.isVideo();
-		return i instanceof BrowsableItem;
+	private static boolean isUsable(Item i) {
+		return (i instanceof PlayableItem) || (i instanceof BrowsableItem);
 	}
 
 	private static boolean isFolder(Item i) {
@@ -341,13 +325,14 @@ final class CinemaMenu extends LinearLayout {
 			title.setText((folder instanceof Favorites) ?
 					activity.getContext().getString(R.string.favorites) : folder.getName());
 		} else {
-			title.setText((source == Source.VIDEOS) ? R.string.cinema_videos :
-					(source == Source.YOUTUBE) ? R.string.cinema_page_videos : R.string.cinema_channels);
+			title.setText((source == Source.YOUTUBE) ? R.string.cinema_page_videos :
+					R.string.cinema_channels);
 		}
 	}
 
 	private void show(@Nullable Integer message, boolean loading) {
 		note.setVisibility(message == null ? GONE : VISIBLE);
+		list.setVisibility(message == null ? VISIBLE : GONE);
 		if (message != null) note.setText(message);
 		progress.setVisibility(loading ? VISIBLE : GONE);
 	}
@@ -499,6 +484,8 @@ final class CinemaMenu extends LinearLayout {
 			detail(playing ? activity.getContext().getString(R.string.cinema_playing) : null);
 			art.setImageTintList(ColorStateList.valueOf(color));
 			art.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+			art.setPadding(0, 0, 0, 0);
+			art.setBackgroundColor(0);
 			if (r.item == null) {
 				Bitmap b = ((page == null) || (r.video == null)) ? null : page.cinemaPicture(r.video);
 				if (b != null) picture(b, true);
@@ -506,21 +493,30 @@ final class CinemaMenu extends LinearLayout {
 				return;
 			}
 			art.setImageResource((r.item instanceof Favorites) ? R.drawable.boreal_ic_star :
-					isFolder(r.item) ? R.drawable.boreal_ic_folder :
-							(source == Source.TV) ? R.drawable.boreal_ic_tv : R.drawable.boreal_ic_film);
+					isFolder(r.item) ? R.drawable.boreal_ic_folder : R.drawable.boreal_ic_tv);
 			if (r.item instanceof Favorites) return;
 			r.item.getMediaDescription().main().onSuccess(d -> {
 				if (row != r) return;
 				if (!TextUtils.isEmpty(d.getTitle())) name.setText(d.getTitle());
 				if (!playing && !isFolder(r.item)) detail(d.getSubtitle());
-				if (d.getIconBitmap() != null) picture(d.getIconBitmap(), source == Source.VIDEOS);
-				else if (d.getIconUri() != null) {
-					r.item.getLib().getBitmap(d.getIconUri().toString(), true, true).main()
-							.onSuccess(b -> {
-								if ((row == r) && (b != null)) picture(b, source == Source.VIDEOS);
-							});
-				}
+				if (d.getIconBitmap() != null) picture(d.getIconBitmap(), false);
+				else if (d.getIconUri() != null) logo(r, r.item, d.getIconUri().toString());
 			});
+		}
+
+		private void logo(Row r, Item item, String uri) {
+			Bitmap known = logos.get(uri);
+			if (known != null) {
+				picture(known, false);
+				return;
+			}
+			// Reads and decodes a file, so not on the main thread.
+			App.get().execute(() -> item.getLib().getBitmap(uri, true, true)).then(f -> f).main()
+					.onSuccess(b -> {
+						if (b == null) return;
+						logos.put(uri, b);
+						if (row == r) picture(b, false);
+					});
 		}
 
 		private void detail(@Nullable CharSequence value) {
@@ -531,6 +527,10 @@ final class CinemaMenu extends LinearLayout {
 		private void picture(Bitmap b, boolean fill) {
 			art.setImageTintList(null);
 			art.setScaleType(fill ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
+			// The station logos are drawn for dark backgrounds.
+			int pad = fill ? 0 : dp(5);
+			art.setPadding(pad, pad, pad, pad);
+			art.setBackgroundColor(fill ? 0 : 0xFF263830);
 			art.setImageBitmap(b);
 		}
 	}

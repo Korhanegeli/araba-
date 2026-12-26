@@ -30,6 +30,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.webkit.UserAgentMetadata;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 
@@ -189,6 +190,7 @@ public class FermataWebView extends WebView
 	public void loadUrl(@NonNull String url) {
 		if (!isScriptUrl(url) && (externalPlayback == null) && !clearingExternalPlayback)
 			lastUrl = url;
+		if (!isScriptUrl(url)) selectSiteVersion(url);
 		if (!isScriptUrl(url) && (webClient != null)) {
 			if (explicitUserLoad) webClient.markAppNavigation(url);
 			else webClient.markRecoveryNavigation(url);
@@ -372,17 +374,32 @@ public class FermataWebView extends WebView
 		if ((c != null) && c.isFullScreen()) getActivity().onSuccess(a -> c.setFullScreen(a, true));
 	}
 
+	private boolean computerVersion;
+
+	/** Netflix and Prime Video open in their computer version, other pages follow the setting. */
+	private void selectSiteVersion(String url) {
+		boolean wanted = me.aap.fermata.ui.fragment.StreamingServices.usesComputerVersion(url);
+		if ((wanted == computerVersion) || (addon == null)) return;
+		computerVersion = wanted;
+		setDesktopMode(addon, false);
+	}
+
 	private void setDesktopMode(WebBrowserAddon a, boolean reload) {
 		if (getClass() != FermataWebView.class) return;
 
 		WebSettings s = getSettings();
-		boolean v = a.getPreferenceStore().getBooleanPref(a.getDesktopVersionPref());
+		boolean v = computerVersion || a.getPreferenceStore().getBooleanPref(a.getDesktopVersionPref());
 		String ua = v ? UserAgent.getUaDesktop(s, a) : UserAgent.getUa(s, a);
 		s.setUseWideViewPort(v);
 
 		try {
 			Log.d("Setting User-Agent to " + ua);
 			s.setUserAgentString(ua);
+			if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+				WebSettingsCompat.setUserAgentMetadata(s, new UserAgentMetadata.Builder(
+						WebSettingsCompat.getUserAgentMetadata(s)).setMobile(!v)
+						.setPlatform(v ? "Linux" : "Android").build());
+			}
 		} catch (Exception ex) {
 			Log.e(ex, "Invalid User-Agent: ", ua);
 			String msg = ex.getLocalizedMessage();

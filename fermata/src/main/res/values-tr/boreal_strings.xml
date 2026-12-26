@@ -49,6 +49,10 @@
     <string name="boreal_setup_button">Android Auto kurulumu</string>
     <string name="boreal_setup_missing">Arabada görünmüyor mu?</string>
     <string name="setup_auto_info_button">Android Auto bilgisini aç</string>
+    <string name="setup_accounts_title">Netflix ve Prime’a giriş yapın</string>
+    <string name="setup_accounts_body">Aşağıdaki düğmeler siteleri Boreal’in içinde açar. Kendi hesabınızla bir kez giriş yapın; araba ekranı aynı girişi kullanır.\n\nİzlerken internet harcanır. Telefondaki uygulamaya indirdiğiniz filmler burada görünmez.\n\nBoreal arabada açıldıysa kurulum burada biter. Açılmadıysa ileri gidip elle kurun.</string>
+    <string name="setup_accounts_netflix">Netflix’e gir</string>
+    <string name="setup_accounts_prime">Prime Video’ya gir</string>
     <string name="setup_title">Kolay kurulum</string>
     <string name="setup_close">Kapat</string>
     <string name="setup_progress">Adım %1$d / %2$d</string>
@@ -69,7 +73,7 @@
     <string name="setup_developer_body">Aşağıdaki düğme Android Auto ayarlarını açar.\n\nEn alttaki “Sürüm” yazısına yaklaşık 10 kez dokunup onaylayın.\n\nSağ üstteki ⋮ menüsünden Geliştirici ayarları’na girin ve “Bilinmeyen kaynaklar”ı açın.</string>
     <string name="setup_auto_button">Android Auto ayarlarını aç</string>
     <string name="setup_launcher_title">Boreal’i araç menüsünde seçin</string>
-    <string name="setup_launcher_body">Android Auto ayarlarında “Başlatıcıyı özelleştir”e girin ve “Boreal”in kutusunu işaretleyin.\n\n“Boreal Tam Ekran”: görüntü ekranın yalnız bir bölümüne sığarsa bunu açın. Haritanın yerini alır; harita kalsın istiyorsanız “Boreal”i kullanın.\n\n“Boreal Medya” yalnız ses içindir.</string>
+    <string name="setup_launcher_body">Android Auto ayarlarında “Başlatıcıyı özelleştir”e girin.\n\nListede “Boreal”in kutusunu işaretleyin. Görüntü bu simgede açılır.\n\n“Boreal Medya” yalnız ses içindir.</string>
     <string name="setup_car_title">Arabaya bağlanın</string>
     <string name="setup_car_body">Araç park halindeyken telefonu arabadan ayırıp yeniden bağlayın ve araç ekranında Boreal’i açın. Açıldıysa kurulum bitti.\n\nGörünmüyorsa aşağıdaki düğmeyle Android Auto’nun bilgi ekranını açın. “Durmaya zorla”ya, sonra Depolama içinde “Verileri temizle”ye dokunun. Android Auto arabayı baştan tanıtmanızı ister; 2. ve 3. adımı yineleyip yeniden bağlanın.\n\nYine yoksa ileri gidip elle kurun.</string>
     <string name="setup_shizuku_button">Shizuku videosunu izle</string>

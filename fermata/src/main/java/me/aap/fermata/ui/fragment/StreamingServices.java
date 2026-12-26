@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 
 import me.aap.fermata.R;
+import me.aap.fermata.ui.activity.MainActivity;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.log.Log;
 import me.aap.utils.ui.UiUtils;
@@ -61,6 +62,24 @@ public final class StreamingServices {
 				.getString(service.packageName, service.url));
 	}
 
+	/** Extra of the phone activity: index of the service whose site opens inside Boreal. */
+	private static final String EXTRA_SIGN_IN = "boreal_sign_in";
+
+	/** Phone: opens the site in Boreal itself, so that the car screen shares the sign in. */
+	public static void signIn(Context ctx, int service) {
+		ctx.startActivity(new Intent(ctx, MainActivity.class).putExtra(EXTRA_SIGN_IN, service)
+				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP |
+						Intent.FLAG_ACTIVITY_CLEAR_TOP));
+	}
+
+	/** @return true if the intent came from {@link #signIn} and its page was opened */
+	public static boolean handleSignIn(MainActivityDelegate activity, Intent intent) {
+		int service = intent.getIntExtra(EXTRA_SIGN_IN, -1);
+		if ((service < 0) || (service >= ALL.size())) return false;
+		DemTvActions.openWeb(activity, ALL.get(service).url);
+		return true;
+	}
+
 	private static String lastRemembered;
 
 	/** Keeps the last page of a service, so its tile continues there. */
@@ -72,6 +91,21 @@ public final class StreamingServices {
 		lastRemembered = url;
 		ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
 				.putString(service.packageName, url).apply();
+	}
+
+	/**
+	 * Netflix and Prime Video show films in a browser only in their computer version; the phone
+	 * version just offers the app. It is the "desktop site" switch of every phone browser.
+	 */
+	public static boolean usesComputerVersion(@Nullable String url) {
+		if (url == null) return false;
+		try {
+			String host = URI.create(url).getHost();
+			Service s = (host == null) ? null : serviceOfHost(host.toLowerCase(Locale.ROOT));
+			return (s != null) && ALL.subList(0, 2).contains(s);
+		} catch (IllegalArgumentException ex) {
+			return false;
+		}
 	}
 
 	public static boolean isServiceHost(String host) {

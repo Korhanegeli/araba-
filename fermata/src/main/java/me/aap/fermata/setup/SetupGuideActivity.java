@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.fragment.StreamingServices;
 import me.aap.fermata.ui.view.MediaHubStyle;
 
 /**
@@ -50,6 +51,8 @@ public class SetupGuideActivity extends AppCompatActivity {
 		LAUNCHER(R.string.setup_launcher_title, R.string.setup_launcher_body,
 				R.string.setup_auto_button, 0),
 		CAR(R.string.setup_car_title, R.string.setup_car_body, R.string.setup_auto_info_button, 0),
+		ACCOUNTS(R.string.setup_accounts_title, R.string.setup_accounts_body,
+				R.string.setup_accounts_netflix, R.string.setup_accounts_prime),
 		DOWNLOAD(R.string.setup_download_title, R.string.setup_download_body,
 				R.string.setup_download_kinginstaller, R.string.setup_download_boreal),
 		PERMISSION(R.string.setup_permission_title, R.string.setup_permission_body,
@@ -194,6 +197,7 @@ public class SetupGuideActivity extends AppCompatActivity {
 			case DEVELOPER, LAUNCHER -> open(new Intent().setClassName(ANDROID_AUTO, AUTO_SETTINGS),
 					autoInfo(), new Intent(Settings.ACTION_SETTINGS));
 			case CAR -> open(autoInfo(), new Intent(Settings.ACTION_SETTINGS));
+			case ACCOUNTS -> StreamingServices.signIn(this, second ? 1 : 0);
 			case INSTALL -> open(view(SHIZUKU_URL));
 		}
 	}

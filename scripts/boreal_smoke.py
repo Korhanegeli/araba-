@@ -103,19 +103,7 @@ def wait_shown(step, ident, wanted, seconds=30):
 
 
 def car_screen():
-    """The car interface, previewed in a car sized phone window with a real video file."""
-    def text(key):
-        return labels('cinema_strings.xml', key)
-
-    adb('shell', 'mkdir', '-p', '/sdcard/Movies')
-    # A moving screen, recorded by the phone itself, is the film.
-    recorder = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '60', '--size', '1280x720',
-                                 '/sdcard/Movies/deneme.mp4'])
-    while recorder.poll() is None:
-        adb('shell', 'input', 'swipe', '500', '1900', '500', '1000', '900', check=False)
-        adb('shell', 'input', 'swipe', '500', '1000', '500', '1900', '900', check=False)
-    adb('shell', 'pm', 'grant', PKG, 'android.permission.READ_MEDIA_VIDEO', check=False)
-    adb('shell', 'pm', 'grant', PKG, 'android.permission.READ_MEDIA_AUDIO', check=False)
+    """The car interface, previewed in a car sized phone window."""
     adb('shell', 'wm', 'size', '720x1280')
     adb('shell', 'wm', 'density', '160')
 
@@ -136,11 +124,9 @@ def car_screen():
     for ident in ('persistent_home_button', 'control_panel', 'tool_bar', 'dashboard_list'):
         assert find(tree, ident) is None, f'{ident} is on the car screen'
 
-    tap(wait_for('car-videos', text=text('cinema_my_videos')))
-    tap(wait_for('car-folder', text={'Movies'}))
-    film = wait_for('car-film', text={'deneme', 'deneme.mp4'})
-    show('11-car-videos')
-    tap(film)
+    # The ready made channel list; whether the station itself answers from here is not checked.
+    channel = wait_for('car-channel', text={'2. ATV', 'ATV'})
+    tap(channel)
     # No location permission yet: the picture must be covered, the keys stay usable.
     wait_shown('car-cover', 'drive_cover', True)
     wait_shown('car-cover-keys', 'cinema_bar', True)
@@ -172,14 +158,7 @@ def car_screen():
     tap(wait_for('car-tv', text=labels('strings.xml', 'addon_name_tv')))
     wait_shown('car-tv-list', 'cinema_menu', True)
     time.sleep(5)
-    # The first rows of the seeded channel list; whether a station answers here is not checked.
-    rows = [n for n in nodes() if (n.get('clickable') == 'true') and
-            (n.get('resource-id') or '') == '' and n.get('class', '').endswith('LinearLayout')]
-    dump_nodes('car-tv')
-    if rows:
-        tap(rows[0])
-        time.sleep(3)
-        show('17-car-tv-group')
+    show('17-car-tv-list')
     adb('shell', 'cmd', 'uimode', 'night', 'no')
     start()
     show('18-car-home-day')
@@ -308,7 +287,7 @@ def main():
     alive('launch')
 
     tap(setup)
-    for step in range(1, 8):
+    for step in range(1, 9):
         wait_for(f'setup-{step}', ident='setup_step_title')
         shot(f'03-setup-{step}')
         alive(f'setup step {step}')
@@ -319,7 +298,7 @@ def main():
             shot('03-repair')
             alive('repair screen')
             tap(wait_for('repair-close', ident='repair_close'))
-        if step < 7:
+        if step < 8:
             tap(wait_for(f'setup-next-{step}', ident='setup_next'))
     tap(wait_for('setup-close', ident='setup_close'))
 

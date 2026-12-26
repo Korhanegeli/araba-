@@ -64,14 +64,9 @@ final class MediaLibraryAccess {
 	}
 
 	private static void addStandardFoldersOnce(MainActivityDelegate a) {
-		prepareFolders(a, () -> show(a));
-	}
-
-	/** Adds the usual media folders the first time (needs the access), then goes on. */
-	static void prepareFolders(MainActivityDelegate a, Runnable then) {
 		PreferenceStore store = a.getPrefs();
-		if (store.getBooleanPref(FOLDERS_ADDED) || !isGranted(a.getContext())) {
-			then.run();
+		if (store.getBooleanPref(FOLDERS_ADDED)) {
+			show(a);
 			return;
 		}
 		store.applyBooleanPref(FOLDERS_ADDED, true);
@@ -84,7 +79,7 @@ final class MediaLibraryAccess {
 			Uri uri = Uri.fromFile(dir);
 			chain = chain.then(v -> folders.addItem(uri));
 		}
-		chain.main().onCompletion((v, err) -> then.run());
+		chain.main().onCompletion((v, err) -> show(a));
 	}
 
 	private static void show(MainActivityDelegate a) {

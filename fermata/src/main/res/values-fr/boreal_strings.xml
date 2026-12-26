@@ -49,6 +49,10 @@
     <string name="boreal_setup_button">Android Auto setup</string>
     <string name="boreal_setup_missing">Not shown in the car?</string>
     <string name="setup_auto_info_button">Open Android Auto info</string>
+    <string name="setup_accounts_title">Sign in to Netflix and Prime</string>
+    <string name="setup_accounts_body">The buttons below open the sites inside Boreal. Sign in once with your own account; the car screen uses the same sign in.\n\nWatching uses mobile data. Films downloaded in the phone apps do not appear here.\n\nIf Boreal opened in the car, you are done. If not, go on and install by hand.</string>
+    <string name="setup_accounts_netflix">Sign in to Netflix</string>
+    <string name="setup_accounts_prime">Sign in to Prime Video</string>
     <string name="setup_title">Easy setup</string>
     <string name="setup_close">Close</string>
     <string name="setup_progress">Step %1$d of %2$d</string>
@@ -69,7 +73,7 @@
     <string name="setup_developer_body">The button below opens the Android Auto settings.\n\nTap “Version” at the bottom about 10 times and confirm.\n\nOpen Developer settings from the ⋮ menu at the top and turn on “Unknown sources”.</string>
     <string name="setup_auto_button">Open Android Auto settings</string>
     <string name="setup_launcher_title">Choose Boreal for the car menu</string>
-    <string name="setup_launcher_body">Open “Customize launcher” in the Android Auto settings and tick “Boreal”.\n\n“Boreal Full Screen”: use it if the picture gets only a part of the screen. It takes the place of the map; to keep the map, use “Boreal”.\n\n“Boreal Medya” is for sound only.</string>
+    <string name="setup_launcher_body">Open “Customize launcher” in the Android Auto settings.\n\nTick “Boreal” in the list. That is the entry with the picture.\n\n“Boreal Medya” is for sound only.</string>
     <string name="setup_car_title">Connect to the car</string>
     <string name="setup_car_body">With the car parked, disconnect the phone, connect it again and open Boreal on the car screen. If it opens, you are done.\n\nIf it is missing, open the Android Auto app info with the button below. Tap “Force stop”, then “Clear data” under Storage. Android Auto will ask you to set up the car again; repeat steps 2 and 3 and reconnect.\n\nIf it is still missing, go on and install by hand.</string>
     <string name="setup_shizuku_button">Watch the Shizuku video</string>

@@ -23,7 +23,29 @@
   `values*/boreal_strings.xml` (every locale needs each key; only en and tr are translated). Left as
   "Mola" on purpose: attribution lines and the dashboard tile for the original Mola website
   (`mola_mark`). Icons: `dem_mark*`, `dem_icon_bg`, `notification` draw the Boreal "B".
-- Look: dark green themes in `values/theme_{dark,light}.xml`, default follows the system day/night
+- **Car screen (`ui/fragment/Cinema*`, approved 26 Dec 2026; replaces the dashboard in the car, the
+  phone keeps the dashboard):** full screen video, and only small keys along the bottom: TV, YouTube,
+  Netflix, Prime Video, play/pause (back key on web pages). `CinemaPolicy` holds the rules (HOME idle
+  picture + channel list, BROWSE page with docked keys, WATCH keys and list hide by themselves and
+  return on touch). `CinemaOverlay` is attached in `MainActivityDelegate.init` whenever
+  `usesAutomotivePresentation()`; tool bar, player panel, floating and home buttons never show there.
+  `CinemaMenu` lists channels (starts in the first group, remembers the last one) or, over a playing
+  YouTube video, the page's videos (`CinemaPage`). Under the speed cover the keys stay, the list goes.
+  The owner wants nothing else there: no map, no gauges, no phone videos, no extra tiles.
+- Channels: `tv/turkiye.m3u` on branch `boreal` (read by the app once a day, so fix dead addresses
+  there, no new APK needed): only the broadcasters' own free streams. Seeded as the first TV list.
+- Netflix and Prime Video always open in their computer version (`StreamingServices.usesComputerVersion`,
+  owner's decision: the phone version only offers the app); no DRM tricks. The setup guide has a step
+  that opens both sites on the phone so that the car shares the sign in. A page film hides the keys
+  (`WebCinemaWatch`). Mirroring the real apps gives a black picture; do not try it again.
+- Android Auto entries: `CarService` ("Boreal", the picture) and the media service ("Boreal Medya",
+  sound only). NO navigation entry: the owner's car shows Google Maps on its second screen and Boreal
+  must not take it. The `FullScreenApp*` classes stay unregistered in the source.
+- Car preview on a phone or emulator: `am start -n <package>/me.aap.fermata.ui.activity.MainActivity
+  --ez boreal_car_preview true` (used by `scripts/boreal_smoke.py`). GitHub Actions were switched off
+  in the repository on 26 Dec 2026, so that build was made and looked at in the agent sandbox:
+  Gradle works there with a Maven mirror, the emulator only with `ANDROID_I_WANT_MY_TCG=yes` (slow).
+- Look (phone): dark green themes in `values/theme_{dark,light}.xml`, default follows the system day/night
   setting. Emblem: dark green "B" with a cut-out cedar on a pale mist plate (`boreal_emblem`,
   `dem_mark*`, `dem_icon_bg`, `notification`). Home (`DashboardModelBuilder` order): large tiles
   TV, YouTube, Netflix, Prime Video (`dashboard_featured_item`, gradients in `TilePalette`, 4.5:1
@@ -53,7 +75,8 @@
   picture is off until the phone consent, and `drive/PhoneInputPolicy` blocks it unless a car
   screen is watched, uncovered and parked; never loosen this. This deliberately replaces the
   "no installer spoofing / no touch injection" rule in `MASTER_CONTEXT.md` for Boreal.
-- Android Auto listing: `AutoFermataMediaService` carries the MediaBrowserService filter like the published
+- Android Auto listing (Android 14+ lists only apps installed by "com.android.vending", so the setup
+  guide starts with the repair): `AutoFermataMediaService` carries the MediaBrowserService filter like the published
   Mola (3.0 had removed it; on the owner's phone Android Auto knew Boreal but did not list it).
   Unverified on the car whether this is enough.
 - Games (`games/`, `values*/games_strings.xml`): native offline games. In a car they and video are
@@ -79,7 +102,8 @@
   (quality picking, thumbnails, self check, keys in the car).
 - Movies and series (`ui/fragment/StreamingServices`): official services
   only, by name, no logos; phone opens the installed official app, car screen and fallback use the
-  browser (speed lock covers the whole browser). No DRM or user agent tricks, no unlicensed sites.
+  browser (speed lock covers the whole browser). No DRM tricks, no unlicensed sites; Netflix and
+  Prime Video use the ordinary desktop site switch.
   Browser: `WebSchemePolicy` ignores "open in app" links. Playback in WebView/car is unverified.
 - Music group (`ui/fragment/HomeGroups`, `StreamingServices.MUSIC`): YouTube Music always opens
   music.youtube.com in the Boreal browser (user signs in on the site; no resume of single songs,

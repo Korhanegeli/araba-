@@ -8,16 +8,9 @@ import me.aap.fermata.R;
 final class CinemaPolicy {
 	/** Below this width the keys show their icons only, except the selected one. */
 	static final int LABELS_MIN_WIDTH_DP = 740;
-	/** The computer version key needs room too. */
-	static final int LABELS_MIN_WIDTH_WEB_DP = 900;
 	static final int MENU_MAX_WIDTH_DP = 400;
 
-	enum Source {TV, YOUTUBE, NETFLIX, PRIME, VIDEOS;
-
-		/** The sources whose list is ours; the others are pages with their own. */
-		boolean isLibrary() {
-			return (this == TV) || (this == VIDEOS);
-		}
+	enum Source {TV, YOUTUBE, NETFLIX, PRIME;
 
 		boolean isWeb() {
 			return (this == NETFLIX) || (this == PRIME);
@@ -68,7 +61,6 @@ final class CinemaPolicy {
 	static Source sourceOf(int fragmentId, @Nullable Source web) {
 		if (fragmentId == R.id.tv_fragment) return Source.TV;
 		if (fragmentId == R.id.youtube_fragment) return Source.YOUTUBE;
-		if (fragmentId == R.id.folders_fragment) return Source.VIDEOS;
 		if (fragmentId == R.id.web_browser_fragment) return web;
 		return null;
 	}
@@ -77,9 +69,8 @@ final class CinemaPolicy {
 		return Math.min(MENU_MAX_WIDTH_DP, Math.round(screenWidthDp * 0.46F));
 	}
 
-	static boolean showsLabel(int screenWidthDp, boolean selected, boolean webPage) {
-		return selected ||
-				(screenWidthDp >= (webPage ? LABELS_MIN_WIDTH_WEB_DP : LABELS_MIN_WIDTH_DP));
+	static boolean showsLabel(int screenWidthDp, boolean selected) {
+		return selected || (screenWidthDp >= LABELS_MIN_WIDTH_DP);
 	}
 
 	/** The theme's colour, or the Boreal mint where that is too dark for the dark panels. */

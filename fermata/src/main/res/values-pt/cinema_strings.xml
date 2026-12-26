@@ -2,18 +2,11 @@
 <!-- Car screen: full screen video. Only English and Turkish are translated. -->
 <resources>
     <string name="cinema_channels">Channels</string>
-    <string name="cinema_videos">Videos on the phone</string>
     <string name="cinema_page_videos">Videos</string>
-    <string name="cinema_my_videos">My videos</string>
     <string name="cinema_browse_youtube">Search and browse YouTube</string>
     <string name="cinema_back">Back</string>
-    <string name="cinema_empty_tv">No channels here. Add a list on the phone.</string>
-    <string name="cinema_empty_videos">No videos found on the phone.</string>
-    <string name="cinema_empty_page">No videos on this page.</string>
-    <string name="cinema_failed">This list could not be opened. Tap to try again.</string>
+    <string name="cinema_empty_tv">No channels here.</string>
+    <string name="cinema_failed">The list could not be opened. Check the internet connection and tap here.</string>
     <string name="cinema_playing">Playing</string>
-    <string name="cinema_folder">Folder</string>
-    <string name="cinema_apps">Apps</string>
     <string name="cinema_seek">Position</string>
-    <string name="cinema_desktop">Desktop site</string>
 </resources>
