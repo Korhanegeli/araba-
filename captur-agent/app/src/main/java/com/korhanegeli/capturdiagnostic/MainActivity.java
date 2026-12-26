@@ -6,6 +6,9 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.database.Cursor;
+import android.net.Uri;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -25,6 +28,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.StatFs;
 import android.provider.Settings;
+import android.provider.DocumentsContract;
 import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.Gravity;
@@ -40,7 +44,11 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,6 +64,7 @@ import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_BT = 7101;
+    private static final int REQUEST_USB_TREE = 7102;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private TextView statusView;
     private TextView resultView;
@@ -924,18 +933,196 @@ public class MainActivity extends Activity {
 
 
     /**
-     * Export the report to a mounted USB volume.
-     * The head unit exposes its USB stick as /storage/USB1 in its file manager,
-     * while getExternalFilesDirs() may omit USB mass-storage volumes entirely.
-     * Probe actual mounted storage roots by performing a real write; never claim
-     * success based only on canWrite(), and never silently save to internal storage.
+     * Ask Android's Storage Access Framework for a user-selected destination.
+     * This avoids assuming that a removable volume is directly writable at /storage/USB2.
+     * If the head unit has no tree picker activity, fall back to the verified direct-path probe.
      */
     private void exportReportToRemovableStorage() {
         if (latestReport == null || latestReport.isEmpty()) {
             Toast.makeText(this, "Önce tam taramayı tamamla.", Toast.LENGTH_LONG).show();
             return;
         }
+
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        statusView.setText("Android klasör seçicisi açılıyor. USB belleği (USB2) ve hedef klasörü seç.");
         exportReportButton.setEnabled(false);
+        try {
+            startActivityForResult(picker, REQUEST_USB_TREE);
+        } catch (ActivityNotFoundException e) {
+            exportReportButton.setEnabled(true);
+            statusView.setText("Android klasör seçicisi bulunamadı. Doğrudan USB yolu kontrol ediliyor…");
+            exportReportDirectPathFallback();
+        } catch (Exception e) {
+            exportReportButton.setEnabled(true);
+            statusView.setText("Klasör seçicisi açılamadı: " + safe(e.getMessage())
+                    + ". Doğrudan USB yolu kontrol ediliyor…");
+            exportReportDirectPathFallback();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_USB_TREE) return;
+
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            exportReportButton.setEnabled(true);
+            statusView.setText("USB klasör seçimi iptal edildi; rapor hiçbir yere kaydedilmedi.");
+            return;
+        }
+
+        Uri treeUri = data.getData();
+        int grantFlags = data.getFlags()
+                & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if (grantFlags != 0) {
+            try {
+                getContentResolver().takePersistableUriPermission(treeUri, grantFlags);
+            } catch (SecurityException ignored) {
+                // Some head-unit document providers grant temporary access only.
+                // The immediate write below is still attempted and verified.
+            }
+        }
+
+        final String reportToSave = latestReport;
+        exportReportButton.setEnabled(false);
+        statusView.setText("Seçilen USB klasörüne rapor yazılıyor ve geri okunarak doğrulanıyor…");
+        executor.execute(() -> {
+            String savedLocation = null;
+            String failure = null;
+            try {
+                savedLocation = writeReportWithSaf(treeUri, reportToSave);
+            } catch (Exception e) {
+                failure = e.getClass().getSimpleName() + ": " + safe(e.getMessage());
+            }
+
+            final String resultLocation = savedLocation;
+            final String error = failure;
+            runOnUiThread(() -> {
+                exportReportButton.setEnabled(true);
+                if (error != null) {
+                    statusView.setText("SEÇİLEN KLASÖRE KAYIT BAŞARISIZ: " + error);
+                    Toast.makeText(this, "USB'ye kaydedilemedi. " + error, Toast.LENGTH_LONG).show();
+                } else {
+                    statusView.setText("SEÇİLEN KLASÖRE KAYDEDİLDİ VE GERİ OKUNARAK DOĞRULANDI: "
+                            + resultLocation);
+                    Toast.makeText(this, "Rapor seçilen USB klasörüne kaydedildi ve doğrulandı.",
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        });
+    }
+
+    private String writeReportWithSaf(Uri treeUri, String report) throws Exception {
+        String treeDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
+        Uri rootDocumentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocumentId);
+        Uri reportDirectory = findOrCreateReportDirectory(treeUri, treeDocumentId, rootDocumentUri);
+
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+        String fileName = "Captur-Derin-Teshis-" + stamp + ".txt";
+        Uri fileUri = DocumentsContract.createDocument(
+                getContentResolver(), reportDirectory, "text/plain", fileName);
+        if (fileUri == null) throw new IOException("Belge sağlayıcısı rapor dosyasını oluşturmadı.");
+
+        byte[] expectedBytes = report.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try (OutputStream out = getContentResolver().openOutputStream(fileUri, "wt")) {
+            if (out == null) throw new IOException("USB dosya akışı açılamadı.");
+            out.write(expectedBytes);
+            out.flush();
+        }
+
+        MessageDigest actualDigest = MessageDigest.getInstance("SHA-256");
+        long actualLength = 0;
+        try (InputStream in = getContentResolver().openInputStream(fileUri)) {
+            if (in == null) throw new IOException("Kaydedilen dosya tekrar açılamadı.");
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                actualDigest.update(buffer, 0, read);
+                actualLength += read;
+            }
+        }
+
+        byte[] expectedDigest = MessageDigest.getInstance("SHA-256").digest(expectedBytes);
+        if (actualLength != expectedBytes.length
+                || !MessageDigest.isEqual(expectedDigest, actualDigest.digest())) {
+            try { DocumentsContract.deleteDocument(getContentResolver(), fileUri); }
+            catch (Exception ignored) { }
+            throw new IOException("Dosya yazıldı ancak geri okuma doğrulaması başarısız oldu.");
+        }
+
+        String selectedFolder = readDocumentDisplayName(rootDocumentUri);
+        String relativeFolder = reportDirectory.equals(rootDocumentUri)
+                ? selectedFolder
+                : selectedFolder + "/Captur-Raporlar";
+        return relativeFolder + "/" + fileName + " (" + actualLength + " bayt)";
+    }
+
+    private Uri findOrCreateReportDirectory(Uri treeUri, String rootDocumentId,
+                                            Uri rootDocumentUri) throws Exception {
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, rootDocumentId);
+        try (Cursor cursor = getContentResolver().query(
+                childrenUri,
+                new String[]{
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE
+                },
+                null, null, null)) {
+            if (cursor != null) {
+                int idColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+                int nameColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                int typeColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE);
+                while (cursor.moveToNext()) {
+                    String name = nameColumn >= 0 ? cursor.getString(nameColumn) : "";
+                    String mime = typeColumn >= 0 ? cursor.getString(typeColumn) : "";
+                    if ("Captur-Raporlar".equals(name)
+                            && DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)
+                            && idColumn >= 0) {
+                        String childId = cursor.getString(idColumn);
+                        return DocumentsContract.buildDocumentUriUsingTree(treeUri, childId);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Listing children is optional; try to create the folder, then use the selected folder.
+        }
+
+        try {
+            Uri created = DocumentsContract.createDocument(
+                    getContentResolver(), rootDocumentUri,
+                    DocumentsContract.Document.MIME_TYPE_DIR, "Captur-Raporlar");
+            return created != null ? created : rootDocumentUri;
+        } catch (Exception ignored) {
+            // Some OEM providers permit file creation but not subfolder creation.
+            return rootDocumentUri;
+        }
+    }
+
+    private String readDocumentDisplayName(Uri documentUri) {
+        try (Cursor cursor = getContentResolver().query(
+                documentUri,
+                new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+                null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int column = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                if (column >= 0) {
+                    String name = cursor.getString(column);
+                    if (name != null && !name.trim().isEmpty()) return name;
+                }
+            }
+        } catch (Exception ignored) { }
+        return "Seçilen klasör";
+    }
+
+    /**
+     * Last-resort compatibility path for head units that do not provide an
+     * ACTION_OPEN_DOCUMENT_TREE activity. This never writes to internal storage.
+     */
+    private void exportReportDirectPathFallback() {
         executor.execute(() -> {
             File savedFile = null;
             String failure = null;
@@ -947,9 +1134,7 @@ public class MainActivity extends Activity {
                     for (File child : storageChildren) {
                         String name = child.getName();
                         if (child.isDirectory() && !"emulated".equalsIgnoreCase(name)
-                                && !"self".equalsIgnoreCase(name)) {
-                            roots.add(child);
-                        }
+                                && !"self".equalsIgnoreCase(name)) roots.add(child);
                     }
                 }
 
@@ -960,9 +1145,8 @@ public class MainActivity extends Activity {
                         try {
                             if (Environment.isExternalStorageRemovable(appDir)) {
                                 File volumeRoot = appDir;
-                                String marker = "/Android/data/";
                                 String absolute = appDir.getAbsolutePath();
-                                int markerAt = absolute.indexOf(marker);
+                                int markerAt = absolute.indexOf("/Android/data/");
                                 if (markerAt > 0) volumeRoot = new File(absolute.substring(0, markerAt));
                                 if (!roots.contains(volumeRoot)) roots.add(volumeRoot);
                             }
@@ -1033,7 +1217,7 @@ public class MainActivity extends Activity {
                     statusView.setText("USB KAYDI BAŞARISIZ: " + error);
                     Toast.makeText(this, "USB'ye kaydedilemedi. " + error, Toast.LENGTH_LONG).show();
                 } else {
-                    statusView.setText("USB'YE KAYDEDİLDİ VE DOĞRULANDI: "
+                    statusView.setText("USB'YE KAYDEDİLDİ VE BOYUTU DOĞRULANDI: "
                             + resultFile.getAbsolutePath() + " (" + resultFile.length() + " bayt)");
                     Toast.makeText(this, "Rapor USB belleğe kaydedildi ve doğrulandı.",
                             Toast.LENGTH_LONG).show();
