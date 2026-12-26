@@ -1,6 +1,6 @@
-# Captur Derin Teşhis Ajanı 1.0.1
+# Captur Derin Teşhis Ajanı 1.0.2
 
-Rapor kaydetme kararlılığı için güncellenmiş test paketi. Android uygulama kimliği: `com.korhanegeli.capturdiagnostic.reportfix`.
+Dosya seçici gerektirmeyen rapor kaydı içeren sürüm. Önce Android'in uygulamaya açtığı çıkarılabilir USB/SD birimine yazmayı dener; bu birim görünmüyorsa Android 10+ üzerinde İndirilenler/CapturTeshis alanına kaydeder. Daha eski Android sürümlerinde uygulamanın belge klasörüne yazar. Android uygulama kimliği: `com.korhanegeli.capturdiagnostic.reportfix`.
 
 Bu araç yalnız MOLA veya Tarmac için değildir. Araç multimedya ünitesinin Android tarafından görünür kıldığı kaynakları proje adı ayırt etmeden toplar. Ayrıca uyumlu bir ELM327 Bluetooth Classic OBD-II adaptörü eşleştirildiğinde standart EOBD/OBD-II üzerinden erişilebilen araç verilerini salt-okunur olarak alır.
 
@@ -53,6 +53,6 @@ Standart EOBD/OBD-II ağırlıklı olarak motor ve emisyonla ilgili standart ver
 1. Multimedya raporu için TAM TARAMA BAŞLAT düğmesine basılır.
 2. Araç verileri için uyumlu OBD adaptörü araçtaki OBD soketine takılır, Bluetooth ayarlarından eşleştirilir.
 3. Ajan içinden ARAÇ OBD-II / MOTOR TEŞHİSİ seçilir, eşleştirilmiş adaptör seçilir ve SADECE OKUMA TARAMASINI BAŞLAT düğmesine basılır.
-4. Rapor dosyaya kaydedilir veya paylaşılır ve bu sohbete gönderilir.
+4. TAM TARAMA tamamlandıktan sonra RAPORU USB / DOSYAYA KAYDET seçilir. Uygulama dosya seçici açmaz. USB Android tarafından erişilebilir çıkarılabilir birim olarak görülüyorsa rapor USB'de `Android/data/com.korhanegeli.capturdiagnostic.reportfix/files/Documents/CapturTeshis/` altına yazılır. USB görünmüyorsa Android 10+ cihazlarda `İndirilenler/CapturTeshis/` kullanılır; uygulama ekranda kesin kayıt konumunu gösterir. Rapor kaydedildikten sonra dosya bu sohbete yüklenebilir.
 
 Bu bir teşhis/keşif aracıdır; henüz aracın tüm ECU'larını veya tüm CAN sinyallerini okuyabildiği iddia edilmez. Daha geniş Renault ECU teşhisi ancak uygun adaptör ve üretici protokolü doğrulandıktan sonra, yalnızca okuma komutlarıyla geliştirilir.
