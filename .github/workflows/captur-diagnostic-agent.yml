@@ -114,7 +114,7 @@ jobs:
             adb install -r "$APK"
             adb shell am start -W -n com.korhanegeli.capturdiagnostic.screenreport/com.korhanegeli.capturdiagnostic.MainActivity
             sleep 4
-            adb shell pidof com.korhanegeli.capturdiagnostic.reportfix
+            adb shell pidof com.korhanegeli.capturdiagnostic.screenreport
             adb shell dumpsys activity activities | grep -F "com.korhanegeli.capturdiagnostic.screenreport"
             adb exec-out screencap -p > captur-agent-smoke.png
 
