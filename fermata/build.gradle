@@ -99,6 +99,9 @@ android {
     }
     // The dashboard uses InlineMirrorView + Android MediaProjection consent. Legacy
     // root/input injection and Xposed code are retained as history, never compiled into APKs.
+    // The ready made channel list (tv/turkiye.m3u) also travels inside the app, from the same file.
+    sourceSets.main.assets.srcDir "${rootDir}/tv"
+
     sourceSets.auto.java {
         exclude '**/AccessibilityEventDispatcherService.java', '**/XposedEventDispatcherService.java',
                 '**/Xposed.java', '**/Su.java', '**/EventDispatcher.java',

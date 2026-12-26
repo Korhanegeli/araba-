@@ -2,6 +2,7 @@ package me.aap.fermata.addon.tv;
 
 import static me.aap.utils.collection.CollectionUtils.contains;
 
+import me.aap.fermata.addon.tv.m3u.BundledChannels;
 import me.aap.fermata.addon.tv.xtream.XtreamAccount;
 import me.aap.fermata.addon.tv.stalker.StalkerAccount;
 import me.aap.utils.function.IntSupplier;
@@ -18,8 +19,7 @@ final class TvSourceRepository {
 	private static final String SOURCE_TYPE_PREFIX = "SOURCE_TYPE#";
 	private static final String M3U_ID_PREFIX = "M3UID#";
 	/** The broadcasters' own free streams, kept in this repository: {@code tv/turkiye.m3u}. */
-	static final String DEFAULT_PLAYLIST_URL = "https://raw.githubusercontent.com/" +
-			"yazilimvar-design/araba-/boreal/tv/turkiye.m3u";
+	static final String DEFAULT_PLAYLIST_URL = BundledChannels.URL;
 	private static final Pref<me.aap.utils.function.BooleanSupplier> DEFAULT_PLAYLIST_SEEDED =
 			Pref.b("BOREAL_CHANNELS_SEEDED_V1", false).withInheritance(false);
 	/** Turkish stations from the public Radio Browser directory, most voted first. */

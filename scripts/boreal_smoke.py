@@ -169,6 +169,29 @@ def car_screen():
     adb('shell', 'cmd', 'uimode', 'night', 'auto', check=False)
 
 
+def offline_channels():
+    """First start ever without a connection: the channel list inside the app must be there."""
+    adb('shell', 'svc', 'wifi', 'disable')
+    adb('shell', 'svc', 'data', 'disable')
+    time.sleep(5)
+    ping = subprocess.run(['adb', 'shell', 'ping', '-c', '1', '-W', '3', '8.8.8.8'], capture_output=True)
+    assert ping.returncode != 0, 'the emulator is still online'
+    adb('shell', 'pm', 'clear', PKG)
+    adb('logcat', '-b', 'all', '-c', check=False)
+    adb('shell', 'wm', 'size', '720x1280')
+    adb('shell', 'wm', 'density', '160')
+    adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
+        '--ez', 'boreal_car_preview', 'true')
+    time.sleep(8)
+    wait_for('offline-channel', text={'2. ATV', 'ATV'})
+    show('19-car-offline')
+    alive('offline channels')
+    adb('shell', 'wm', 'size', 'reset')
+    adb('shell', 'wm', 'density', 'reset')
+    adb('shell', 'svc', 'wifi', 'enable')
+    adb('shell', 'svc', 'data', 'enable')
+
+
 def alive(step):
     log = adb('logcat', '-d', '-b', 'crash', check=False)
     assert PKG not in log, f'crash after {step}:\n{log[-6000:]}'
@@ -388,6 +411,7 @@ def main():
     alive('sharing the error log')
     assert any(n.get('package') in ('android', 'com.android.intentresolver') for n in nodes()), \
         'share sheet not shown'
+    offline_channels()
     print('Smoke test passed')
 
 

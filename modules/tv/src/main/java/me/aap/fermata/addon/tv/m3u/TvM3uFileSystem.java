@@ -2,8 +2,11 @@ package me.aap.fermata.addon.tv.m3u;
 
 import androidx.annotation.NonNull;
 
+import me.aap.fermata.vfs.m3u.M3uFile;
 import me.aap.fermata.vfs.m3u.M3uFileSystem;
+import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
+import me.aap.utils.log.Log;
 import me.aap.utils.resource.Rid;
 
 /**
@@ -41,5 +44,15 @@ public class TvM3uFileSystem extends M3uFileSystem {
 
 	protected TvM3uFile createM3uFile(Rid rid) {
 		return new TvM3uFile(rid);
+	}
+
+	@Override
+	protected FutureSupplier<M3uFile> load(M3uFile file) {
+		BundledChannels.limitWaiting(file);
+		if (!BundledChannels.isNeeded(file)) return super.load(file);
+		return App.get().execute(() -> BundledChannels.install(file), file).ifFail(err -> {
+			Log.e(err, "Failed to unpack the channel list of the app");
+			return file;
+		}).then(super::load);
 	}
 }

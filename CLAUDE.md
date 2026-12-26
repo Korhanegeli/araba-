@@ -32,15 +32,12 @@
   `CinemaMenu` lists channels (starts in the first group, remembers the last one) or, over a playing
   YouTube video, the page's videos (`CinemaPage`). Under the speed cover the keys stay, the list goes.
   The owner wants nothing else there: no map, no gauges, no phone videos, no extra tiles.
-- **OPEN FAULT (26 Dec 2026, run 90, commit 6ac45c3, not released):** the car's TV list opened on the
-  radio list ("Türk radyoları"). `TvRootItem.loadAvailableSources` skips a source that fails to load, so
-  when the channel list cannot be downloaded only the radio list is left; `CinemaMenu.open(descend)`
-  then walks into the first folder it finds and `bind` remembers it for the next start. To fix: never
-  walk into or remember the radio list from the TV key, show the retry note instead, and ship a copy of
-  `tv/turkiye.m3u` in the APK for when the download fails; add a test for it. Last released build: 88
-  (commit 23af2e3, old phone home, same fault possible).
 - Channels: `tv/turkiye.m3u` on branch `boreal` (read by the app once a day, so fix dead addresses
   there, no new APK needed): only the broadcasters' own free streams. Seeded as the first TV list.
+  The same file is packed into the APK (`sourceSets.main.assets`, `BundledChannels`) and used at once
+  when nothing was downloaded yet; keep `tv/turkiye.m3u` equal on `boreal` and the release branch.
+  The TV key never opens or remembers the radio list (`CinemaPolicy.isDefaultRadioUrl`); an empty root
+  drops its cached children so that "try again" loads again.
 - Netflix and Prime Video always open in their computer version (`StreamingServices.usesComputerVersion`,
   owner's decision: the phone version only offers the app); no DRM tricks. The setup guide has a step
   that opens both sites on the phone so that the car shares the sign in. A page film hides the keys

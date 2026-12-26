@@ -36,13 +36,14 @@ import me.aap.fermata.addon.AddonState;
 import me.aap.fermata.addon.FermataAddon;
 import me.aap.fermata.addon.MediaLibAddon;
 import me.aap.fermata.media.lib.DefaultMediaLib;
+import me.aap.fermata.media.lib.BrowsableItemBase;
 import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Favorites;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
-import me.aap.fermata.vfs.m3u.M3uFile;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Source;
+import me.aap.fermata.vfs.m3u.M3uFile;
 import me.aap.utils.app.App;
 import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.vfs.VirtualResource;
@@ -258,7 +259,9 @@ final class CinemaMenu extends LinearLayout {
 		adapter.notifyDataSetChanged();
 		header(f != root);
 		if (items.isEmpty()) {
-			// The lists come from the internet, so nothing at all means that they did not load.
+			// The lists come from the internet, so nothing at all means that they did not load. The
+			// folder would keep that result: drop it, so that the next touch really tries again.
+			if ((f == root) && (f instanceof BrowsableItemBase b)) b.invalidateChildrenCache();
 			show((f == root) ? R.string.cinema_failed : R.string.cinema_empty_tv, false);
 		} else {
 			show(null, false);
