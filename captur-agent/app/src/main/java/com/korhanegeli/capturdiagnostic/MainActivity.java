@@ -31,6 +31,7 @@ import android.provider.MediaStore;
 import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -66,6 +67,15 @@ public class MainActivity extends Activity {
     private Button exportButton;
     private Button copyButton;
     private Button obdButton;
+    private Button screenReportButton;
+    private Button previousPageButton;
+    private Button nextPageButton;
+    private TextView pageCounter;
+    private LinearLayout pageNavigation;
+    private ScrollView reportScrollView;
+    private final List<String> reportPages = new ArrayList<>();
+    private int reportPageIndex = 0;
+    private boolean viewingReport = false;
     private String latestReport = "";
     private File cachedReportFile;
     private String latestSummary = "Henüz tarama yapılmadı.";
@@ -150,12 +160,42 @@ public class MainActivity extends Activity {
             }
         });
 
+        screenReportButton = makeButton("RAPORU EKRANDA AÇ", 0xFF245B73);
+        screenReportButton.setEnabled(!latestReport.isEmpty());
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(42));
+        rp.topMargin = dp(5);
+        root.addView(screenReportButton, rp);
+        screenReportButton.setOnClickListener(v -> toggleReportView());
+
         statusView = new TextView(this);
         statusView.setText("Hazır. USB belleği takılı bırakıp tam taramayı başlat.");
         statusView.setTextColor(0xFF62D6A5);
         statusView.setTextSize(14);
         statusView.setPadding(0, dp(12), 0, dp(8));
         root.addView(statusView, new LinearLayout.LayoutParams(-1, -2));
+
+        pageNavigation = new LinearLayout(this);
+        pageNavigation.setOrientation(LinearLayout.HORIZONTAL);
+        pageNavigation.setGravity(Gravity.CENTER_VERTICAL);
+        pageNavigation.setVisibility(View.GONE);
+
+        previousPageButton = makeButton("ÖNCEKİ", 0xFF394653);
+        pageNavigation.addView(previousPageButton, new LinearLayout.LayoutParams(0, dp(38), 1f));
+        previousPageButton.setOnClickListener(v -> showReportPage(reportPageIndex - 1));
+
+        pageCounter = new TextView(this);
+        pageCounter.setText("SAYFA 0 / 0");
+        pageCounter.setTextColor(0xFFFFFFFF);
+        pageCounter.setGravity(Gravity.CENTER);
+        pageCounter.setTextSize(13);
+        pageNavigation.addView(pageCounter, new LinearLayout.LayoutParams(0, dp(38), 1f));
+
+        nextPageButton = makeButton("SONRAKİ", 0xFF394653);
+        pageNavigation.addView(nextPageButton, new LinearLayout.LayoutParams(0, dp(38), 1f));
+        nextPageButton.setOnClickListener(v -> showReportPage(reportPageIndex + 1));
+        LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(-1, dp(40));
+        navParams.topMargin = dp(3);
+        root.addView(pageNavigation, navParams);
 
         ScrollView scroll = new ScrollView(this);
         resultView = new TextView(this);
@@ -166,6 +206,7 @@ public class MainActivity extends Activity {
         resultView.setPadding(dp(10), dp(10), dp(10), dp(20));
         resultView.setBackgroundColor(0xFF191E25);
         scroll.addView(resultView);
+        reportScrollView = scroll;
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1f);
         sp.topMargin = dp(5);
         root.addView(scroll, sp);
@@ -195,6 +236,10 @@ public class MainActivity extends Activity {
 
     private void startScan() {
         if (latestReport.isEmpty()) exportButton.setEnabled(false);
+        screenReportButton.setEnabled(false);
+        viewingReport = false;
+        pageNavigation.setVisibility(View.GONE);
+        screenReportButton.setText("RAPORU EKRANDA AÇ");
         scanButton.setEnabled(false);
         exportButton.setEnabled(false);
         copyButton.setEnabled(false);
@@ -212,8 +257,15 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 latestReport = completed;
                 latestSummary = makeSummary(completed);
+                reportPages.clear();
+                reportPages.addAll(buildReportPages(completed));
+                reportPageIndex = 0;
+                viewingReport = false;
+                pageNavigation.setVisibility(View.GONE);
+                screenReportButton.setText("RAPORU EKRANDA AÇ");
+                screenReportButton.setEnabled(true);
                 resultView.setText(latestSummary);
-                statusView.setText("Tarama tamamlandı. Raporu kaydedip bu sohbetten paylaş.");
+                statusView.setText("Tarama tamamlandı. Raporu ekranda sayfa sayfa açabilir veya dosyaya kaydedebilirsin.");
                 scanButton.setEnabled(true);
                 exportButton.setEnabled(true);
                 copyButton.setEnabled(true);
@@ -962,6 +1014,78 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Rapor kaydedilemedi: " + safe(e.getMessage()) +
                     (usbError == null ? "" : " / " + usbError), Toast.LENGTH_LONG).show();
         }
+    }
+
+    private List<String> buildReportPages(String report) {
+        List<String> pages = new ArrayList<>();
+        if (report == null || report.isEmpty()) return pages;
+
+        StringBuilder page = new StringBuilder();
+        int lineCount = 0;
+        String[] lines = report.replace("\r", "").split("\n", -1);
+        for (String line : lines) {
+            // Very long system lines are split so each page remains photographable.
+            if (line.length() > 1200) {
+                if (page.length() > 0) {
+                    pages.add(page.toString());
+                    page.setLength(0);
+                    lineCount = 0;
+                }
+                for (int offset = 0; offset < line.length(); offset += 1100) {
+                    pages.add(line.substring(offset, Math.min(line.length(), offset + 1100)));
+                }
+                continue;
+            }
+            if (page.length() > 0 &&
+                    (lineCount >= 24 || page.length() + line.length() + 1 > 1650)) {
+                pages.add(page.toString());
+                page.setLength(0);
+                lineCount = 0;
+            }
+            if (page.length() > 0) page.append('\n');
+            page.append(line);
+            lineCount++;
+        }
+        if (page.length() > 0) pages.add(page.toString());
+        return pages;
+    }
+
+    private void toggleReportView() {
+        if (latestReport == null || latestReport.isEmpty()) return;
+        if (viewingReport) {
+            viewingReport = false;
+            pageNavigation.setVisibility(View.GONE);
+            screenReportButton.setText("RAPORU EKRANDA AÇ");
+            resultView.setText(latestSummary);
+            statusView.setText("Özet görünümü. Tam rapor için ekrandaki rapor düğmesine bas.");
+            reportScrollView.post(() -> reportScrollView.scrollTo(0, 0));
+            return;
+        }
+        if (reportPages.isEmpty()) reportPages.addAll(buildReportPages(latestReport));
+        if (reportPages.isEmpty()) {
+            Toast.makeText(this, "Gösterilecek rapor sayfası bulunamadı.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        viewingReport = true;
+        reportPageIndex = 0;
+        pageNavigation.setVisibility(View.VISIBLE);
+        screenReportButton.setText("ÖZETE DÖN");
+        showReportPage(0);
+    }
+
+    private void showReportPage(int pageIndex) {
+        if (reportPages.isEmpty()) return;
+        reportPageIndex = Math.max(0, Math.min(pageIndex, reportPages.size() - 1));
+        pageCounter.setText("SAYFA " + (reportPageIndex + 1) + " / " + reportPages.size());
+        previousPageButton.setEnabled(reportPageIndex > 0);
+        nextPageButton.setEnabled(reportPageIndex < reportPages.size() - 1);
+        resultView.setText("CAPTUR TEŞHİS RAPORU  •  SAYFA " +
+                (reportPageIndex + 1) + " / " + reportPages.size() + "\n\n" +
+                reportPages.get(reportPageIndex) +
+                "\n\n--- Fotoğrafını çektiysen SONRAKİ düğmesine bas. ---");
+        statusView.setText("Tam rapor ekranda. Sayfa " + (reportPageIndex + 1) + " / " +
+                reportPages.size() + ". Her sayfanın fotoğrafını çekip gönderebilirsin.");
+        reportScrollView.post(() -> reportScrollView.scrollTo(0, 0));
     }
 
     private String makeSummary(String report) {
