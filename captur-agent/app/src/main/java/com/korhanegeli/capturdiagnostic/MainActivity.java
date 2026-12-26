@@ -924,11 +924,11 @@ public class MainActivity extends Activity {
 
 
     /**
-     * Export without ACTION_CREATE_DOCUMENT because this head unit has no activity
-     * capable of handling the Android Storage Access Framework picker.
-     * App-specific directories on removable volumes are writable without broad
-     * storage permissions. If no removable volume is exposed, save a clearly
-     * labelled fallback copy in the app-specific primary external directory.
+     * Export the report to a mounted USB volume.
+     * The head unit exposes its USB stick as /storage/USB1 in its file manager,
+     * while getExternalFilesDirs() may omit USB mass-storage volumes entirely.
+     * Probe actual mounted storage roots by performing a real write; never claim
+     * success based only on canWrite(), and never silently save to internal storage.
      */
     private void exportReportToRemovableStorage() {
         if (latestReport == null || latestReport.isEmpty()) {
@@ -938,66 +938,105 @@ public class MainActivity extends Activity {
         exportReportButton.setEnabled(false);
         executor.execute(() -> {
             File savedFile = null;
-            boolean savedToUsb = false;
             String failure = null;
             try {
-                File[] dirs = getExternalFilesDirs(Environment.DIRECTORY_DOCUMENTS);
-                if (dirs != null) {
-                    for (File dir : dirs) {
-                        if (dir == null) continue;
-                        boolean removable;
-                        try { removable = Environment.isExternalStorageRemovable(dir); }
-                        catch (Exception ignored) { removable = false; }
-                        if (removable && Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(dir))) {
-                            if (!dir.exists() && !dir.mkdirs()) continue;
-                            if (dir.isDirectory() && dir.canWrite()) {
-                                savedFile = new File(dir, "Captur-Derin-Teshis-" +
-                                        new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt");
-                                savedToUsb = true;
-                                break;
-                            }
+                List<File> roots = new ArrayList<>();
+                File storageRoot = new File("/storage");
+                File[] storageChildren = storageRoot.listFiles();
+                if (storageChildren != null) {
+                    for (File child : storageChildren) {
+                        String name = child.getName();
+                        if (child.isDirectory() && !"emulated".equalsIgnoreCase(name)
+                                && !"self".equalsIgnoreCase(name)) {
+                            roots.add(child);
                         }
                     }
+                }
+
+                File[] appExternalDirs = getExternalFilesDirs(Environment.DIRECTORY_DOCUMENTS);
+                if (appExternalDirs != null) {
+                    for (File appDir : appExternalDirs) {
+                        if (appDir == null) continue;
+                        try {
+                            if (Environment.isExternalStorageRemovable(appDir)) {
+                                File volumeRoot = appDir;
+                                String marker = "/Android/data/";
+                                String absolute = appDir.getAbsolutePath();
+                                int markerAt = absolute.indexOf(marker);
+                                if (markerAt > 0) volumeRoot = new File(absolute.substring(0, markerAt));
+                                if (!roots.contains(volumeRoot)) roots.add(volumeRoot);
+                            }
+                        } catch (Exception ignored) { }
+                    }
+                }
+
+                byte[] bytes = latestReport.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                List<String> attempted = new ArrayList<>();
+                for (File root : roots) {
+                    if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(root))) {
+                        attempted.add(root.getAbsolutePath() + " (mounted değil)");
+                        continue;
+                    }
+                    File reportDir = new File(root, "Captur-Raporlar");
+                    if (!reportDir.exists() && !reportDir.mkdirs()) {
+                        attempted.add(root.getAbsolutePath() + " (klasör oluşturulamadı)");
+                        continue;
+                    }
+                    File probe = new File(reportDir, ".captur_write_test.tmp");
+                    try (FileOutputStream test = new FileOutputStream(probe, false)) {
+                        test.write(0x43);
+                        test.flush();
+                        test.getFD().sync();
+                    } catch (Exception denied) {
+                        attempted.add(root.getAbsolutePath() + " (" + denied.getClass().getSimpleName()
+                                + ": " + safe(denied.getMessage()) + ")");
+                        if (probe.exists()) probe.delete();
+                        continue;
+                    }
+                    if (!probe.delete()) probe.deleteOnExit();
+
+                    String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+                    File target = new File(reportDir, "Captur-Derin-Teshis-" + stamp + ".txt");
+                    File temp = new File(reportDir, target.getName() + ".tmp");
+                    try (FileOutputStream out = new FileOutputStream(temp, false)) {
+                        out.write(bytes);
+                        out.flush();
+                        out.getFD().sync();
+                    }
+                    if (!temp.renameTo(target)) {
+                        temp.delete();
+                        attempted.add(root.getAbsolutePath() + " (geçici dosya yeniden adlandırılamadı)");
+                        continue;
+                    }
+                    if (!target.isFile() || target.length() != bytes.length) {
+                        target.delete();
+                        attempted.add(root.getAbsolutePath() + " (dosya boyutu doğrulanamadı)");
+                        continue;
+                    }
+                    savedFile = target;
+                    break;
                 }
                 if (savedFile == null) {
-                    File fallback = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
-                    if (fallback != null) {
-                        if (!fallback.exists() && !fallback.mkdirs()) throw new java.io.IOException("Belge klasörü oluşturulamadı.");
-                        if (fallback.isDirectory() && fallback.canWrite()) {
-                            savedFile = new File(fallback, "Captur-Derin-Teshis-" +
-                                    new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt");
-                        }
-                    }
-                }
-                if (savedFile == null) throw new java.io.IOException("Yazılabilir depolama alanı bulunamadı.");
-                byte[] bytes = latestReport.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                File temp = new File(savedFile.getParentFile(), savedFile.getName() + ".tmp");
-                try (FileOutputStream out = new FileOutputStream(temp, false)) {
-                    out.write(bytes);
-                    out.flush();
-                    out.getFD().sync();
-                }
-                if (!temp.renameTo(savedFile)) throw new java.io.IOException("Geçici dosya nihai dosyaya çevrilemedi.");
-                if (!savedFile.isFile() || savedFile.length() != bytes.length) {
-                    throw new java.io.IOException("Kaydedilen dosyanın boyutu doğrulanamadı.");
+                    failure = roots.isEmpty()
+                            ? "USB depolama yolu bulunamadı. /storage altında takılı USB görünmüyor."
+                            : "USB bulundu ancak yazma doğrulanamadı. Denenen yollar: " + join(attempted);
                 }
             } catch (Exception e) {
                 failure = e.getClass().getSimpleName() + ": " + safe(e.getMessage());
             }
+
             final File resultFile = savedFile;
-            final boolean usbResult = savedToUsb;
             final String error = failure;
             runOnUiThread(() -> {
                 exportReportButton.setEnabled(true);
                 if (error != null) {
-                    statusView.setText("KAYIT BAŞARISIZ: " + error);
-                    Toast.makeText(this, "Rapor kaydedilemedi: " + error, Toast.LENGTH_LONG).show();
+                    statusView.setText("USB KAYDI BAŞARISIZ: " + error);
+                    Toast.makeText(this, "USB'ye kaydedilemedi. " + error, Toast.LENGTH_LONG).show();
                 } else {
-                    statusView.setText((usbResult ? "USB BELLEĞE KAYDEDİLDİ: " :
-                            "USB UYGULAMAYA AÇIK DEĞİL — CİHAZ BELGELERİNE KAYDEDİLDİ: ") +
-                            resultFile.getAbsolutePath() + " (" + resultFile.length() + " bayt)");
-                    Toast.makeText(this, usbResult ? "Rapor USB belleğe kaydedildi." :
-                            "USB görünmedi; rapor cihazın uygulama klasörüne kaydedildi.", Toast.LENGTH_LONG).show();
+                    statusView.setText("USB'YE KAYDEDİLDİ VE DOĞRULANDI: "
+                            + resultFile.getAbsolutePath() + " (" + resultFile.length() + " bayt)");
+                    Toast.makeText(this, "Rapor USB belleğe kaydedildi ve doğrulandı.",
+                            Toast.LENGTH_LONG).show();
                 }
             });
         });
