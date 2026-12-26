@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
-import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
@@ -20,14 +19,12 @@ import android.hardware.usb.UsbManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.StatFs;
 import android.provider.Settings;
-import android.provider.MediaStore;
 import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.Gravity;
@@ -44,7 +41,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -64,8 +60,6 @@ public class MainActivity extends Activity {
     private TextView statusView;
     private TextView resultView;
     private Button scanButton;
-    private Button exportButton;
-    private Button copyButton;
     private Button obdButton;
     private Button screenReportButton;
     private Button previousPageButton;
@@ -138,38 +132,15 @@ public class MainActivity extends Activity {
         root.addView(obdButton, op);
         obdButton.setOnClickListener(v -> startActivity(new Intent(this, ObdDiagnosticsActivity.class)));
 
-        exportButton = makeButton("RAPORU USB / DOSYAYA KAYDET", 0xFF303843);
-        exportButton.setEnabled(false);
-        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, dp(48));
-        ep.topMargin = dp(8);
-        root.addView(exportButton, ep);
-        exportButton.setOnClickListener(v -> saveReport());
-
-        copyButton = makeButton("RAPORU KOPYALA", 0xFF303843);
-        copyButton.setEnabled(false);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(44));
-        cp.topMargin = dp(6);
-        root.addView(copyButton, cp);
-        copyButton.setOnClickListener(v -> {
-            try {
-                android.content.ClipboardManager cm =
-                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("Captur teşhis raporu", latestReport));
-                Toast.makeText(this, "Rapor panoya kopyalandı.", Toast.LENGTH_LONG).show();
-            } catch (Exception e) {
-                Toast.makeText(this, "Kopyalama başarısız: " + safe(e.getMessage()), Toast.LENGTH_LONG).show();
-            }
-        });
-
-        screenReportButton = makeButton("RAPORU EKRANDA AÇ", 0xFF245B73);
+        screenReportButton = makeButton("RAPORU EKRANDA İNCELE", 0xFF245B73);
         screenReportButton.setEnabled(!latestReport.isEmpty());
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(42));
-        rp.topMargin = dp(5);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(50));
+        rp.topMargin = dp(8);
         root.addView(screenReportButton, rp);
         screenReportButton.setOnClickListener(v -> toggleReportView());
 
         statusView = new TextView(this);
-        statusView.setText("Hazır. USB belleği takılı bırakıp tam taramayı başlat.");
+        statusView.setText("Hazır. Tam taramayı başlat; sonuçlar ekranda bölüm bölüm görüntülenecek.");
         statusView.setTextColor(0xFF62D6A5);
         statusView.setTextSize(14);
         statusView.setPadding(0, dp(12), 0, dp(8));
@@ -236,14 +207,11 @@ public class MainActivity extends Activity {
     }
 
     private void startScan() {
-        if (latestReport.isEmpty()) exportButton.setEnabled(false);
         screenReportButton.setEnabled(false);
         viewingReport = false;
         pageNavigation.setVisibility(View.GONE);
-        screenReportButton.setText("RAPORU EKRANDA AÇ");
+        screenReportButton.setText("RAPORU EKRANDA İNCELE");
         scanButton.setEnabled(false);
-        exportButton.setEnabled(false);
-        copyButton.setEnabled(false);
         statusView.setText("Tarama sürüyor… Donanım, Android, uygulamalar, servisler ve CAN izleri inceleniyor.");
         resultView.setText("Tarama devam ediyor. Bu sırada multimedya ekranını kapatma.");
         executor.execute(() -> {
@@ -265,13 +233,12 @@ public class MainActivity extends Activity {
                 setReportModeVisibility(false);
                 pageNavigation.setVisibility(View.GONE);
                 screenReportButton.setVisibility(View.VISIBLE);
-                screenReportButton.setText("RAPORU EKRANDA AÇ");
+                screenReportButton.setText("RAPORU EKRANDA İNCELE");
                 screenReportButton.setEnabled(true);
                 resultView.setText(latestSummary);
-                statusView.setText("Tarama tamamlandı. Raporu ekranda sayfa sayfa açabilir veya dosyaya kaydedebilirsin.");
+                persistReportToCache();
+                statusView.setText("Tarama tamamlandı. Raporu ekranda bölüm bölüm inceleyebilir, her sayfanın fotoğrafını çekebilirsin.");
                 scanButton.setEnabled(true);
-                exportButton.setEnabled(true);
-                copyButton.setEnabled(true);
             });
         });
     }
@@ -880,145 +847,6 @@ public class MainActivity extends Activity {
      * Araç teyplerinde DocumentsUI / dosya seçici çoğu zaman yüklü değildir.
      * Bu nedenle dosya seçici açılmaz: önce çıkarılabilir USB/SD, sonra İndirilenler kullanılır.
      */
-    private File findRemovableReportDirectory() {
-        File[] appDirs = getExternalFilesDirs(Environment.DIRECTORY_DOCUMENTS);
-        if (appDirs == null) return null;
-        for (File appDir : appDirs) {
-            if (appDir == null) continue;
-            try {
-                if (!Environment.isExternalStorageRemovable(appDir)) continue;
-                if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(appDir))) continue;
-                File reportDir = new File(appDir, "CapturTeshis");
-                if (!reportDir.isDirectory() && !reportDir.mkdirs()) continue;
-                if (!reportDir.isDirectory() || !reportDir.canWrite()) continue;
-                File probe = File.createTempFile(".captur_probe_", ".tmp", reportDir);
-                probe.delete();
-                return reportDir;
-            } catch (Exception ignored) {
-                // Sonraki çıkarılabilir birimi dene.
-            }
-        }
-        return null;
-    }
-
-    private void copyReportToOutput(File source, OutputStream output) throws Exception {
-        try (FileInputStream input = new FileInputStream(source)) {
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-            output.flush();
-        }
-    }
-
-    private void copyReportToFile(File source, File destination) throws Exception {
-        File parent = destination.getParentFile();
-        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
-            throw new IllegalStateException("Hedef klasör oluşturulamadı: " + parent.getAbsolutePath());
-        }
-        try (FileInputStream input = new FileInputStream(source);
-             FileOutputStream output = new FileOutputStream(destination, false)) {
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-            output.flush();
-            output.getFD().sync();
-        }
-        if (!destination.isFile() || destination.length() != source.length()) {
-            destination.delete();
-            throw new IllegalStateException("Kaydedilen dosyanın boyutu kaynak raporla eşleşmiyor.");
-        }
-    }
-
-    private Uri saveReportToDownloads(File source, String fileName) throws Exception {
-        ContentValues values = new ContentValues();
-        values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-        values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/CapturTeshis");
-        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-
-        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-        if (uri == null) throw new IllegalStateException("Android İndirilenler alanında dosya kaydı oluşturamadı.");
-        try {
-            try (OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
-                if (output == null) throw new IllegalStateException("İndirilenler dosya akışı açılamadı.");
-                copyReportToOutput(source, output);
-            }
-            ContentValues ready = new ContentValues();
-            ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            getContentResolver().update(uri, ready, null, null);
-            return uri;
-        } catch (Exception e) {
-            try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) { }
-            throw e;
-        }
-    }
-
-    private void showReportSaved(String location, String detail) {
-        String message = "Rapor kaydedildi. " + detail + "\n" + location;
-        statusView.setText(message);
-        resultView.setText(latestSummary + "\n\n" + message);
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-    }
-
-    private void saveReport() {
-        if (latestReport == null || latestReport.isEmpty()) {
-            Toast.makeText(this, "Önce tam tarama yapmalısın.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        if (!persistReportToCache()) return;
-        File source = cachedReportFile != null && cachedReportFile.isFile()
-                ? cachedReportFile : new File(getCacheDir(), "captur_latest_report.txt");
-        if (!source.isFile() || source.length() == 0) {
-            Toast.makeText(this, "Kaynak rapor önbellekte bulunamadı.", Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        String name = "Captur_Teshis_" +
-                new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".txt";
-        String usbError = null;
-
-        // 1) Android'in uygulamaya açtığı çıkarılabilir USB/SD alanına doğrudan yaz.
-        File removableDir = findRemovableReportDirectory();
-        if (removableDir != null) {
-            File destination = new File(removableDir, name);
-            try {
-                copyReportToFile(source, destination);
-                showReportSaved(destination.getAbsolutePath(), "Çıkarılabilir USB/SD belleğe yazıldı.");
-                return;
-            } catch (Exception e) {
-                usbError = safe(e.getMessage());
-            }
-        }
-
-        // 2) USB uygulamaya görünmüyorsa genel İndirilenler koleksiyonuna kaydet.
-        if (Build.VERSION.SDK_INT >= 29) {
-            try {
-                saveReportToDownloads(source, name);
-                String note = "USB Android tarafından erişilebilir çıkarılabilir birim olarak sunulmadı; rapor İndirilenler'e kaydedildi.";
-                if (usbError != null) note += " USB yazma hatası: " + usbError;
-                showReportSaved("Dahili depolama / İndirilenler/CapturTeshis/" + name, note);
-                return;
-            } catch (Exception e) {
-                usbError = (usbError == null ? "" : " USB hatası: " + usbError) +
-                        " İndirilenler hatası: " + safe(e.getMessage());
-            }
-        }
-
-        // 3) Eski Android veya kısıtlı MediaStore için uygulama belgelerine kaydet.
-        File base = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
-        if (base == null) base = getFilesDir();
-        File destination = new File(new File(base, "CapturTeshis"), name);
-        try {
-            copyReportToFile(source, destination);
-            String note = "USB doğrudan erişilemedi; rapor cihazdaki uygulama belgelerine kaydedildi.";
-            if (usbError != null) note += " Önceki kayıt denemesi: " + usbError;
-            showReportSaved(destination.getAbsolutePath(), note);
-        } catch (Exception e) {
-            Toast.makeText(this, "Rapor kaydedilemedi: " + safe(e.getMessage()) +
-                    (usbError == null ? "" : " / " + usbError), Toast.LENGTH_LONG).show();
-        }
-    }
-
     private List<String> buildReportPages(String report) {
         List<String> pages = new ArrayList<>();
         if (report == null || report.isEmpty()) return pages;
@@ -1059,7 +887,7 @@ public class MainActivity extends Activity {
             viewingReport = false;
             setReportModeVisibility(false);
             pageNavigation.setVisibility(View.GONE);
-            screenReportButton.setText("RAPORU EKRANDA AÇ");
+            screenReportButton.setText("RAPORU EKRANDA İNCELE");
             resultView.setText(latestSummary);
             statusView.setText("Özet görünümü. Tam rapor için ekrandaki rapor düğmesine bas.");
             reportScrollView.post(() -> reportScrollView.scrollTo(0, 0));
@@ -1082,8 +910,6 @@ public class MainActivity extends Activity {
         int normal = reportMode ? View.GONE : View.VISIBLE;
         scanButton.setVisibility(normal);
         obdButton.setVisibility(normal);
-        exportButton.setVisibility(normal);
-        copyButton.setVisibility(normal);
         footView.setVisibility(normal);
         screenReportButton.setVisibility(View.VISIBLE);
     }
@@ -1114,7 +940,7 @@ public class MainActivity extends Activity {
         s.append("Rapor bölümleri: Android, CPU/RAM, depolama, ekran, güç, ağ, Bluetooth, USB, sensörler, uygulamalar, servisler, sistem özellikleri ve CAN izleri.\n\n");
         s.append("CANBUS: Servis/port/paket izleri araştırılır; gerçek CAN çerçevesi için üretici arayüzü veya CAN adaptörü gerekir.\n\n");
         s.append("Rapor uzunluğu: ").append(report.length()).append(" karakter.\n");
-        s.append("RAPORU USB / DOSYAYA KAYDET düğmesi, dosya seçicisine ihtiyaç duymadan USB belleğe kaydetmeyi dener; USB erişilemiyorsa İndirilenler klasörünü kullanır.");
+        s.append("Raporu ekranda bölüm bölüm inceleyebilirsin. Sayfa düğmeleriyle ilerle; istenen sayfaların fotoğrafını çekip sohbete gönder.");
         return s.toString();
     }
 
