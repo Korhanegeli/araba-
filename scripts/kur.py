@@ -4,9 +4,12 @@ def adb(*a):
     p=subprocess.run(['adb',*a],capture_output=True,timeout=600); return (p.stdout+p.stderr).decode(errors='replace')
 def sh(c): return adb('shell',c)
 def nodes():
-    for _ in range(5):
+    for _ in range(8):
         sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml'); t=sh('cat /sdcard/ui.xml')
-        if t.startswith('<?xml'): return list(ET.fromstring(t.encode()).iter('node'))
+        if t.startswith('<?xml'):
+            L=list(ET.fromstring(t.encode()).iter('node')); w=next((n for n in L if n.get('resource-id','').endswith('aerr_wait')),None)
+            if w is None: return L
+            x1,y1,x2,y2=map(int,re.findall(r'\d+',w.get('bounds'))); sh(f'input tap {(x1+x2)//2} {(y1+y2)//2}'); time.sleep(3)
         time.sleep(1)
     return []
 def tap(n):
@@ -19,8 +22,14 @@ def gui(apk,tag):
     for p in ('com.google.android.documentsui','com.android.documentsui','com.android.shell'): sh(f'appops set {p} REQUEST_INSTALL_PACKAGES allow')
     sh('am force-stop com.google.android.documentsui; am start -a android.intent.action.VIEW_DOWNLOADS'); time.sleep(6)
     f=next((n for n in nodes() if name in (n.get('text') or '')),None)
-    if f is None: print('file not found',texts()[:30]); return
-    tap(f); done=False
+    if f is None: 
+        for q in ('MATCH','x'):
+            print('files view',texts()[:30])
+            row=sh("content query --uri content://media/external/downloads --projection _id:_display_name"); m=re.search(r'_id=(\d+), _display_name='+re.escape(name),row); print(row.strip()[-200:])
+            if m: print(sh(f"am start -a android.intent.action.VIEW -t application/vnd.android.package-archive -d content://media/external/downloads/{m.group(1)} --grant-read-uri-permission")[-300:]); time.sleep(6)
+            break
+    else: tap(f)
+    done=False
     for i in range(50):
         time.sleep(3); t=nodes(); s=[n.get('text') for n in t if n.get('text')]
         b=next((n for n in t if (n.get('text') or '').strip().lower() in ('update','install','install anyway','update anyway','continue','settings')),None)
@@ -31,8 +40,7 @@ def gui(apk,tag):
     out=adb('logcat','-d'); print('\n'.join(l[6:330] for l in out.splitlines() if re.search(r'PackageInstall|PackageManager|INSTALL_|InstallFail|installd|Finsky|Verif',l) and ('boreal' in l or 'INSTALL_' in l or 'ail' in l))[-5000:])
     print('after',ver(),flush=True); sh('input keyevent HOME')
 print(sh('getprop ro.build.fingerprint'))
-sh('settings put global verifier_verify_adb_installs 0')
-print('adb 88',adb('install','-r','b88.apk')[-200:],ver()); print('adb 94 over 88',adb('install','-r','b94.apk')[-200:],ver()); print('adb 100 over 94',adb('install','-r','b100.apk')[-200:],ver())
+sh('settings put global verifier_verify_adb_installs 0'); sh('settings put global hide_error_dialogs 1'); time.sleep(60)
 sh(f'pm uninstall {PKG}'); print('adb 94',adb('install','b94.apk')[-200:]); gui('b100.apk','b100-over-adb94')
 sh(f'pm uninstall {PKG}'); print('adb 94 as play',adb('install','-i','com.android.vending','b94.apk')[-200:]); gui('b100.apk','b100-over-play94')
 gui('b94.apk','b94-older-over-new')
