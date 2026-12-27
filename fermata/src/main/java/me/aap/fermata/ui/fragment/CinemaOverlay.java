@@ -134,12 +134,14 @@ public final class CinemaOverlay extends FrameLayout
 		root.addView(overlay, p);
 		if (activity.isCarActivityNotMirror()) {
 			SetupGuideActivity.rememberCarOpened(activity.getContext());
-		} else {
-			// The test device has no microphone: the car preview takes a written sentence.
-			Intent i = activity.getAppActivity().getIntent();
-			String said = (i == null) ? null : i.getStringExtra("boreal_say");
-			if (said != null) overlay.postDelayed(() -> overlay.onHeard(List.of(said), effect -> {
-			}), 4000L);
+		}
+		// The test device has no microphone: the car preview on a phone takes a written sentence.
+		Intent i = activity.getAppActivity().getIntent();
+		String said = ((i != null) && i.getBooleanExtra("boreal_car_preview", false)) ?
+				i.getStringExtra("boreal_say") : null;
+		if (said != null) {
+			new Handler(Looper.getMainLooper()).postDelayed(() -> overlay.onHeard(List.of(said), effect -> {
+			}), 12_000L);
 		}
 		return overlay;
 	}
@@ -744,7 +746,9 @@ public final class CinemaOverlay extends FrameLayout
 		View frame = activity.getAppActivity().findViewById(R.id.frame_layout);
 		int inset = (CinemaPolicy.isPage(stage) && !inputActive) ? height : 0;
 		// Dark behind the docked keys, also by day.
-		if ((frame != null) && !(frame.getBackground() instanceof ColorDrawable)) frame.setBackgroundColor(DARK);
+		if ((frame != null) && !((frame.getBackground() instanceof ColorDrawable c) && (c.getColor() == DARK))) {
+			frame.setBackgroundColor(DARK);
+		}
 		if ((frame != null) && (frame.getPaddingBottom() != inset)) {
 			frame.setPadding(frame.getPaddingLeft(), frame.getPaddingTop(), frame.getPaddingRight(), inset);
 		}

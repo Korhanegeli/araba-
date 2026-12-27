@@ -439,8 +439,9 @@ final class VoiceInteractionCoordinator {
 					if (speechListener != null) speechListener.destroy();
 					assistant.onRecognitionStarting();
 					Promise<List<String>> promise = new Promise<>();
-					String language = (locale == null) ?
-							activity.getPrefs().getVoiceControlLang(activity) : locale;
+					// The commands of the car screen are Turkish, whatever language the phone has.
+					String language = (locale != null) ? locale : (activity.getCinema() != null) ? "tr-TR" :
+							activity.getPrefs().getVoiceControlLang(activity);
 					Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
 					intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
 					intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);

@@ -445,6 +445,79 @@ def spoken():
     phone_window()
 
 
+def music():
+    """YouTube Music: a spoken song plays, the road dances to it, the steering keys reach the page."""
+    from boreal_music_page import MusicPage
+
+    def session():
+        text = adb('shell', 'dumpsys', 'media_session', check=False)
+        part = text[text.find(PKG):][:4000]
+        return ' '.join(re.findall(r'state=PlaybackState \{state=[^,]*|description=[^\n]*', part)[:2])
+
+    def wait_session(step, *wanted):
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            if all(w in session() for w in wanted):
+                return
+            time.sleep(1)
+        show('failure-' + step)
+        dump_log()
+        raise SystemExit(f'{step}: {wanted} expected, the session says {session()}')
+
+    adb('shell', 'svc', 'wifi', 'enable')
+    adb('shell', 'svc', 'data', 'enable')
+    for name in ('ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'RECORD_AUDIO'):
+        adb('shell', 'pm', 'grant', PKG, f'android.permission.{name}')
+    start('--es', 'boreal_road', 'slow', '--es', 'boreal_say', "'Tarkan çal'")
+    page = MusicPage(PKG)
+    if not page.attach(90):
+        show('failure-music-page')
+        raise SystemExit('the music page did not open')
+    try:
+        # The first answer of the artist himself, not the video about him.
+        wait_session('music-plays', 'Kuzu Kuzu', 'PLAYING')
+        wait_shown('music-road', 'cinema_road_layer', True, 60)
+        time.sleep(12)
+        show('40-music-road')
+        road = page.ask('appassets', "JSON.stringify([!!S.heard, document.getElementById('now').innerText, "
+                                     "S.own, !!document.querySelector('#now.pic')])")
+        print('the road shows', road)
+        assert road and 'Kuzu Kuzu' in road and 'Tarkan' in road, 'the song is not named on the road'
+        assert road.startswith('[true'), 'the lights do not hear the page'
+        adb('shell', 'input', 'keyevent', '87')
+        wait_session('music-next', 'Dudu', 'PLAYING')
+        adb('shell', 'input', 'keyevent', '127')
+        wait_session('music-pause', 'PAUSED')
+        adb('shell', 'input', 'keyevent', '126')
+        wait_session('music-play', 'PLAYING')
+        # Back shows the page; while the car drives the road takes its place at once.
+        wait_shown('music-road-again', 'cinema_road_layer', True, 60)
+        adb('shell', 'input', 'keyevent', 'BACK')
+        wait_shown('music-back', 'cinema_road_layer', False, 10)
+        show('41-music-page')
+        car = Drive(74)
+        car.start()
+        wait_shown('music-drive', 'cinema_road_layer', True, 40)
+        assert not is_shown('drive_cover'), 'the road is there, no cover is needed'
+        assert is_playing(), 'the music must go on'
+        time.sleep(6)
+        adb('shell', 'input', 'keyevent', 'BACK')
+        time.sleep(2)
+        assert is_shown('cinema_road_layer'), 'the page must stay hidden while driving'
+        show('42-music-drive')
+        car.on = False
+        alive('music')
+        # A station takes over from the page.
+        car_tap('music-radio-key', lambda: find(nodes(), text={'Kral FM'}) is not None, 1,
+                text=labels('strings.xml', 'addon_name_radio'))
+        tap(car_wait('music-station', text={'Kral FM'}))
+        wait_session('music-to-radio', 'Kral FM')
+        alive('music to radio')
+    finally:
+        page.close()
+    phone_window()
+
+
 def netflix():
     """The official site (no app here: browser), on the phone and in the car."""
     adb('shell', 'svc', 'wifi', 'enable')
@@ -802,7 +875,7 @@ def main():
     offline_channels()
     # Last, because the emulator's software graphics sometimes end the emulator itself here
     # (seen on 27 Dec 2026 with the Netflix site and with the avenue).
-    for check in (moving_road, netflix):
+    for check in (music, moving_road, netflix):
         try:
             check()
         except (SystemExit, AssertionError, subprocess.TimeoutExpired):
