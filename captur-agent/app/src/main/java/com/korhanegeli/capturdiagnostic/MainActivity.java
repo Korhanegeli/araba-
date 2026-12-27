@@ -65,6 +65,8 @@ import java.util.concurrent.TimeUnit;
 public class MainActivity extends Activity {
     private static final int REQUEST_BT = 7101;
     private static final int REQUEST_USB_TREE = 7102;
+    private static final int REQUEST_STORAGE = 7103;
+    private String pickerLaunchFailure = "";
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private TextView statusView;
     private TextView resultView;
@@ -266,7 +268,7 @@ public class MainActivity extends Activity {
         String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(new Date());
         r.append("CAPTUR DERİN TEŞHİS RAPORU\n");
         r.append("Rapor zamanı: ").append(stamp).append("\n");
-        r.append("Uygulama: Captur Derin Teşhis 1.2.0\n");
+        r.append("Uygulama: Captur Derin Teşhis 1.2.1\n");
         r.append("Güvenlik modeli: salt-okunur; ECU/CAN komutu gönderilmez.\n");
         r.append("Kişisel tanımlayıcılar: seri numarası/IMEI/MAC gibi alanlar rapordan ayıklanır.\n\n");
 
@@ -933,9 +935,8 @@ public class MainActivity extends Activity {
 
 
     /**
-     * Ask Android's Storage Access Framework for a user-selected destination.
-     * This avoids assuming that a removable volume is directly writable at /storage/USB2.
-     * If the head unit has no tree picker activity, fall back to the verified direct-path probe.
+     * Prefer SAF. Older head units may omit DocumentsUI; on API 26-28 request
+     * legacy removable-storage permission before attempting direct USB paths.
      */
     private void exportReportToRemovableStorage() {
         if (latestReport == null || latestReport.isEmpty()) {
@@ -953,15 +954,38 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(picker, REQUEST_USB_TREE);
         } catch (ActivityNotFoundException e) {
-            exportReportButton.setEnabled(true);
-            statusView.setText("Android klasör seçicisi bulunamadı. Doğrudan USB yolu kontrol ediliyor…");
-            exportReportDirectPathFallback();
+            handlePickerUnavailable(e);
         } catch (Exception e) {
-            exportReportButton.setEnabled(true);
-            statusView.setText("Klasör seçicisi açılamadı: " + safe(e.getMessage())
-                    + ". Doğrudan USB yolu kontrol ediliyor…");
-            exportReportDirectPathFallback();
+            handlePickerUnavailable(e);
         }
+    }
+
+    private void handlePickerUnavailable(Exception error) {
+        pickerLaunchFailure = error.getClass().getSimpleName() + ": " + safe(error.getMessage());
+        if (Build.VERSION.SDK_INT >= 29) {
+            exportReportButton.setEnabled(true);
+            statusView.setText("Android klasör seçicisi açılamadı (" + pickerLaunchFailure
+                    + "). Bu Android sürümünde eski doğrudan USB yazma izni desteklenmiyor; rapor kaydedilmedi.");
+            Toast.makeText(this, "USB klasör seçicisi bulunamadı. Rapor kaydedilmedi.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            statusView.setText("Klasör seçicisi açılamadı (" + pickerLaunchFailure
+                    + "). USB'ye yazmak için depolama izni isteniyor.");
+            requestPermissions(new String[]{
+                    Manifest.permission.READ_EXTERNAL_STORAGE,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+            }, REQUEST_STORAGE);
+            return;
+        }
+
+        exportReportButton.setEnabled(false);
+        statusView.setText("Klasör seçicisi açılamadı. Depolama izni mevcut; USB yazma testi yapılıyor…");
+        exportReportDirectPathFallback();
     }
 
     @Override
@@ -1210,6 +1234,9 @@ public class MainActivity extends Activity {
                     failure = roots.isEmpty()
                             ? "USB depolama yolu bulunamadı. /storage altında takılı USB görünmüyor."
                             : "USB bulundu ancak yazma doğrulanamadı. Denenen yollar: " + join(attempted);
+                    if (!pickerLaunchFailure.isEmpty()) {
+                        failure = "Klasör seçicisi açılamadı (" + pickerLaunchFailure + "). " + failure;
+                    }
                 }
             } catch (Exception e) {
                 failure = e.getClass().getSimpleName() + ": " + safe(e.getMessage());
@@ -1390,6 +1417,22 @@ public class MainActivity extends Activity {
             statusView.setText(grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED
                     ? "Bluetooth izni verildi. Tam taramayı başlatabilirsin."
                     : "Bluetooth izni verilmedi. Diğer teşhis bölümleri yine taranabilir.");
+            return;
+        }
+
+        if (requestCode == REQUEST_STORAGE) {
+            boolean granted = Build.VERSION.SDK_INT < 23
+                    || checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                exportReportButton.setEnabled(false);
+                statusView.setText("Depolama izni verildi. USB yazma testi yapılıyor…");
+                exportReportDirectPathFallback();
+            } else {
+                exportReportButton.setEnabled(true);
+                statusView.setText("Depolama izni verilmedi. USB'ye hiçbir dosya yazılmadı.");
+                Toast.makeText(this, "USB kaydı için depolama izni gerekli.", Toast.LENGTH_LONG).show();
+            }
         }
     }
 
