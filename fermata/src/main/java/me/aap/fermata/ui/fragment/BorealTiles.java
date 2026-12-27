@@ -2,8 +2,13 @@ package me.aap.fermata.ui.fragment;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.ColorFilter;
@@ -16,11 +21,16 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import me.aap.fermata.R;
 import me.aap.fermata.ui.view.MediaHubStyle;
+import me.aap.utils.app.App;
 
 /**
  * The Boreal home screen look: cedar green hero tiles with an original spruce ridge, quiet
@@ -80,20 +90,32 @@ final class BorealTiles {
 		return TilePalette.CEDAR;
 	}
 
-	/** A vivid gradient tile with a faint circle, a gold ring for focus and a ripple. */
+	/** A photo (or a vivid gradient) with a gold ring for focus and a ripple. */
 	static Drawable accentTile(Context context, String key) {
 		int[] colors = TilePalette.of(key);
 		float radius = dp(context, 24);
 		StateListDrawable states = new StateListDrawable();
 		states.addState(new int[]{android.R.attr.state_focused},
-				new TileArt(colors, radius, dp(context, 4)));
+				new TileArt(context, key, colors, radius, dp(context, 4)));
 		states.addState(new int[]{android.R.attr.state_selected},
-				new TileArt(colors, radius, dp(context, 4)));
-		states.addState(new int[0], new TileArt(colors, radius, 0));
+				new TileArt(context, key, colors, radius, dp(context, 4)));
+		states.addState(new int[0], new TileArt(context, key, colors, radius, 0));
 		GradientDrawable mask = new GradientDrawable();
 		mask.setColor(0xFFFFFFFF);
 		mask.setCornerRadius(radius);
 		return new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), states, mask);
+	}
+
+	/** The photo of a large tile, 0 for tiles that have an icon instead. */
+	@DrawableRes
+	static int photo(String key) {
+		return switch (key) {
+			case TilePalette.TV -> R.drawable.tile_tv;
+			case TilePalette.YOUTUBE -> R.drawable.tile_youtube;
+			case TilePalette.NETFLIX -> R.drawable.tile_netflix;
+			case TilePalette.PRIME -> R.drawable.tile_prime;
+			default -> 0;
+		};
 	}
 
 	/** The translucent square behind a tile icon. */
@@ -116,16 +138,21 @@ final class BorealTiles {
 	}
 
 	private static final class TileArt extends Drawable {
+		/** Decoded once, for as long as the home needs them. */
+		private static final Map<String, Bitmap> photos = new HashMap<>();
+		@Nullable private Bitmap photo;
 		private final int[] colors;
 		private final float radius;
 		private final float ring;
 		private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint bubble = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint picture = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 		private final Path clip = new Path();
 		private final RectF rect = new RectF();
 
-		TileArt(int[] colors, float radius, float ring) {
+		TileArt(Context context, String key, int[] colors, float radius, float ring) {
 			this.colors = colors;
 			this.radius = radius;
 			this.ring = ring;
@@ -133,6 +160,35 @@ final class BorealTiles {
 			stroke.setStyle(Paint.Style.STROKE);
 			stroke.setColor(GOLD);
 			stroke.setStrokeWidth(ring);
+			photo = photos.get(key);
+			int id = photo(key);
+			if ((photo != null) || (id == 0)) return;
+			Resources res = context.getApplicationContext().getResources();
+			// Reads and decodes a file, so not on the main thread; the gradient is there until then.
+			App.get().execute(() -> BitmapFactory.decodeResource(res, id)).main().onSuccess(b -> {
+				if (b == null) return;
+				photos.put(key, b);
+				photo = b;
+				if (!getBounds().isEmpty()) onBoundsChange(getBounds());
+				invalidateSelf();
+			});
+		}
+
+		/** Fills the tile; a wide tile shows the upper part, where the things are. */
+		private void fit(Bitmap b, Rect to) {
+			float scale = Math.max((float) to.width() / b.getWidth(), (float) to.height() / b.getHeight());
+			Matrix m = new Matrix();
+			m.setScale(scale, scale);
+			m.postTranslate(to.left + (to.width() - b.getWidth() * scale) / 2,
+					to.top + (to.height() - b.getHeight() * scale) * .3F);
+			BitmapShader shader = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+			shader.setLocalMatrix(m);
+			picture.setShader(shader);
+			int dark = colors[1] & 0xFFFFFF;
+			// Dark behind the name, whatever part of the photo is there.
+			shade.setShader(new LinearGradient(0, to.top + to.height() * .3F, 0, to.bottom,
+					new int[]{dark, 0xB3000000 | dark, 0xE6000000 | dark}, new float[]{0, .6F, 1},
+					Shader.TileMode.CLAMP));
 		}
 
 		@Override
@@ -142,16 +198,22 @@ final class BorealTiles {
 			rect.set(b);
 			clip.rewind();
 			clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
+			if (photo != null) fit(photo, b);
 		}
 
 		@Override
 		public void draw(@NonNull Canvas canvas) {
 			Rect b = getBounds();
-			canvas.drawRoundRect(rect, radius, radius, fill);
-			int save = canvas.save();
-			canvas.clipPath(clip);
-			canvas.drawCircle(b.left + b.width() * .85F, b.bottom, b.width() * .36F, bubble);
-			canvas.restoreToCount(save);
+			if (photo != null) {
+				canvas.drawRoundRect(rect, radius, radius, picture);
+				canvas.drawRoundRect(rect, radius, radius, shade);
+			} else {
+				canvas.drawRoundRect(rect, radius, radius, fill);
+				int save = canvas.save();
+				canvas.clipPath(clip);
+				canvas.drawCircle(b.left + b.width() * .85F, b.bottom, b.width() * .36F, bubble);
+				canvas.restoreToCount(save);
+			}
 			if (ring > 0) {
 				float half = ring / 2;
 				canvas.drawRoundRect(rect.left + half, rect.top + half, rect.right - half,

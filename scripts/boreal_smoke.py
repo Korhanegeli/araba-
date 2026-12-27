@@ -9,6 +9,7 @@ import base64
 import re
 import subprocess
 import sys
+import threading
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -142,6 +143,118 @@ def wait_shown(step, ident, wanted, seconds=30):
     raise SystemExit(f'{step}: {ident} should {"" if wanted else "not "}be shown')
 
 
+def car_wait(step, ident=None, text=None, tries=14):
+    """Keys and lists of the car screen step aside by themselves: a touch calls them again."""
+    for _ in range(tries):
+        if not is_shown('cinema_bar'):
+            adb('shell', 'input', 'tap', '900', '200')
+            time.sleep(1)
+        node = find(nodes(), ident, text)
+        if node is not None:
+            return node
+        time.sleep(1)
+    show('failure-' + step)
+    dump_nodes('failure-' + step)
+    dump_log()
+    raise SystemExit(f'{step}: {ident or text} not found')
+
+
+def picture():
+    from io import BytesIO
+    from PIL import Image
+    return Image.open(BytesIO(adb('exec-out', 'screencap', '-p', binary=True))).convert('L').resize((320, 180))
+
+
+def changed(seconds):
+    """How much of the screen looks different after a while, in percent."""
+    a = picture()
+    time.sleep(seconds)
+    b = picture()
+    pixels = list(zip(a.getdata(), b.getdata()))
+    return round(100 * sum(abs(x - y) > 12 for x, y in pixels) / len(pixels), 1)
+
+
+def colours():
+    """A drawn road has many tones; a failed page is one flat colour."""
+    return len(set(picture().getdata()))
+
+
+def is_playing():
+    state = adb('shell', 'dumpsys', 'media_session', check=False)
+    part = state[state.find(PKG):]
+    return re.search(r'state=PlaybackState \{state=(3|PLAYING)', part) is not None
+
+
+def is_loud():
+    """Whether the phone's sound output is really fed by the app."""
+    return 'state:started' in ''.join(line for line in adb('shell', 'dumpsys', 'audio', check=False).splitlines()
+                                      if 'AudioPlaybackConfiguration' in line and 'USAGE_MEDIA' in line)
+
+
+class Drive(threading.Thread):
+    """GPS of a car that drives straight on through Ankara."""
+
+    def __init__(self, kmh):
+        super().__init__(daemon=True)
+        self.kmh, self.on, self.lat = kmh, True, 39.92
+
+    def run(self):
+        while self.on:
+            self.lat += self.kmh / 3.6 / 111320
+            subprocess.run(['adb', 'emu', 'geo', 'fix', '32.85', f'{self.lat:.7f}', '900', '9',
+                            f'{self.kmh / 1.852:.2f}'], capture_output=True, timeout=30)
+            time.sleep(1)
+
+
+def road():
+    """The moving road without a video, then with the radio on."""
+    wait_shown('car-road', 'cinema_road', True)
+    # The list steps aside and the road has the whole screen.
+    wait_shown('car-road-alone', 'cinema_bar', False, 60)
+    wait_shown('car-road-list', 'cinema_menu', False)
+    time.sleep(5)
+    show('10-car-road')
+    print('tones of the road picture:', colours())
+    assert colours() > 60, 'the road is not drawn'
+    alive('road')
+    tap(car_wait('car-radio-key', text=labels('strings.xml', 'addon_name_radio')))
+    wait_shown('car-stations', 'cinema_menu', True)
+    playing = False
+    for name in ('Kral FM', 'Power Türk', 'Süper FM', 'Best FM'):
+        tap(car_wait('car-station', text={name}))
+        deadline = time.time() + 30
+        while time.time() < deadline and not playing:
+            playing = is_playing() and is_loud()
+            time.sleep(1)
+        if playing:
+            break
+        print('no sound, next station', name)
+        if find(nodes(), text={name}) is None:
+            tap(car_wait('car-radio-key', text=labels('strings.xml', 'addon_name_radio')))
+    show('11-car-stations')
+    if not playing:
+        dump_log()
+        raise SystemExit('no station plays')
+    assert is_shown('cinema_road'), 'the radio must play over the road'
+    wait_shown('car-radio-alone', 'cinema_bar', False, 40)
+    time.sleep(4)
+    show('11-car-radio')
+    print('standing with the radio on, changed %:', changed(0.7))
+    alive('radio')
+
+
+def drive():
+    """The car of the picture follows the GPS; a video is covered by the road."""
+    car = Drive(74)
+    car.start()
+    time.sleep(12)
+    moving = changed(0.7)
+    print('driving, changed %:', moving)
+    show('11-car-drive')
+    alive('drive')
+    return car
+
+
 def car_screen():
     """The car interface, previewed in a car sized phone window."""
     adb('shell', 'wm', 'size', '720x1280')
@@ -155,18 +268,17 @@ def car_screen():
         wait_for('car-bar', ident='cinema_bar')
 
     start()
-    wait_for('car-menu', ident='cinema_menu_title')
-    time.sleep(15)
+    car_wait('car-menu', ident='cinema_menu_title')
     show('10-car-home')
-    dump_nodes('car-home')
-    alive('car home')
     tree = nodes()
     for ident in ('persistent_home_button', 'control_panel', 'tool_bar', 'dashboard_list'):
         assert find(tree, ident) is None, f'{ident} is on the car screen'
 
+    road()
+
     # The ready made channel list.
-    channel = wait_for('car-channel', text={'2. ATV', 'ATV'})
-    tap(channel)
+    tap(car_wait('car-tv-key', text=labels('strings.xml', 'addon_name_tv')))
+    tap(car_wait('car-channel', text={'2. ATV', 'ATV'}))
     # No location permission yet: the picture must be covered, the keys stay usable.
     wait_shown('car-cover', 'drive_cover', True)
     wait_shown('car-cover-keys', 'cinema_bar', True)
@@ -184,7 +296,7 @@ def car_screen():
         if not is_shown('cinema_menu'):
             adb('shell', 'input', 'keyevent', 'BACK')
             wait_shown('car-next-channel', 'cinema_menu', True)
-        tap(wait_for('car-channel', text={name}))
+        tap(car_wait('car-channel', text={name}))
         playing = moves(40)
     if not playing:
         show('failure-car-channels')
@@ -221,19 +333,39 @@ def car_screen():
     must_move('car-after-tunnel', 90)
     show('14-car-after-tunnel')
     alive('car return and tunnel')
-    adb('shell', 'input', 'keyevent', 'BACK')
+    # The car drives off: the picture is covered by the road, the sound and the keys stay.
+    car = drive()
+    wait_shown('car-speed-cover', 'drive_cover', True, 40)
+    wait_shown('car-speed-road', 'cinema_road', True)
+    wait_shown('car-speed-keys', 'cinema_bar', True)
+    time.sleep(5)
+    show('14-car-speed-cover')
+    print('covered while driving, changed %:', changed(0.7))
+    # The radio is one touch away while the car drives.
+    tap(car_wait('car-speed-radio', text=labels('strings.xml', 'addon_name_radio')))
+    wait_shown('car-speed-uncover', 'drive_cover', False)
+    tap(car_wait('car-speed-station', text={'Power Türk', 'Kral FM', 'Süper FM'}))
+    wait_shown('car-speed-radio-alone', 'cinema_bar', False, 60)
+    time.sleep(3)
+    show('14-car-speed-radio')
+    car.kmh = 0
+    time.sleep(25)
+    car.on = False
+    show('14-car-standing')
+    alive('driving')
+    tap(car_wait('car-tv-again', text=labels('strings.xml', 'addon_name_tv')))
     wait_shown('car-back', 'cinema_menu', True)
 
-    tap(wait_for('car-youtube', text={'YouTube'}))
+    tap(car_wait('car-youtube', text={'YouTube'}))
     time.sleep(20)
     show('15-car-youtube')
     alive('car youtube')
     start()
-    tap(wait_for('car-netflix', text={'Netflix'}))
+    tap(car_wait('car-netflix', text={'Netflix'}))
     time.sleep(20)
     show('16-car-netflix')
     alive('car netflix')
-    tap(wait_for('car-tv', text=labels('strings.xml', 'addon_name_tv')))
+    tap(car_wait('car-tv', text=labels('strings.xml', 'addon_name_tv')))
     wait_shown('car-tv-list', 'cinema_menu', True)
     time.sleep(5)
     show('17-car-tv-list')
@@ -261,8 +393,10 @@ def offline_channels():
     adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
         '--ez', 'boreal_car_preview', 'true')
     time.sleep(8)
-    wait_for('offline-channel', text={'2. ATV', 'ATV'})
+    car_wait('offline-channel', text={'2. ATV', 'ATV'})
     show('19-car-offline')
+    tap(car_wait('offline-radio', text=labels('strings.xml', 'addon_name_radio')))
+    car_wait('offline-station', text={'Kral FM'})
     alive('offline channels')
     adb('shell', 'wm', 'size', 'reset')
     adb('shell', 'wm', 'density', 'reset')

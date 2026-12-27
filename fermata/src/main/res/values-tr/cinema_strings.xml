@@ -9,4 +9,7 @@
     <string name="cinema_failed">Liste açılamadı. İnternet bağlantısını kontrol edip buraya dokunun.</string>
     <string name="cinema_playing">Oynuyor</string>
     <string name="cinema_seek">Konum</string>
+    <string name="cinema_stations">Radyolar</string>
+    <string name="cinema_empty_radio">Burada radyo yok.</string>
+    <string name="cinema_live_radio">Canlı radyo</string>
 </resources>

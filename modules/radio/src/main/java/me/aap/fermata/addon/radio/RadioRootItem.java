@@ -38,6 +38,10 @@ public class RadioRootItem extends ExtRoot implements RadioItem {
 			return completed((source == null) ? null : new RadioSourceItem(this, source));
 		}
 		if (RadioStationItem.isStationId(id)) return RadioStationItem.create(this, id);
+		if (id.startsWith(RadioReadyItem.ID_PREFIX)) return ReadyStations.get().map(all -> {
+			ReadyStations.Station s = ReadyStations.find(all, RadioReadyItem.name(id));
+			return (s == null) ? null : new RadioReadyItem(new RadioReadyFolder(this, s.group()), s);
+		});
 		return completed(createFolder(id));
 	}
 
@@ -73,15 +77,23 @@ public class RadioRootItem extends ExtRoot implements RadioItem {
 
 	@Override
 	protected FutureSupplier<List<Item>> listChildren() {
+		return ReadyStations.get().map(this::listChildren);
+	}
+
+	/** The ready made stations come first: their groups open without a search. */
+	private List<Item> listChildren(List<ReadyStations.Station> ready) {
 		List<RadioSource> sources = sourceStore.list();
-		List<Item> items = new ArrayList<>(sources.size() + 4);
+		List<Item> items = new ArrayList<>(sources.size() + 10);
+		for (String group : ReadyStations.groups(ready).keySet()) {
+			items.add(new RadioReadyFolder(this, group));
+		}
 		for (RadioSource source : sources) items.add(new RadioSourceItem(this, source));
 		items.add(turkey());
 		items.add(RadioStationFolder.popular(this));
 		items.add(RadioStationFolder.topVoted(this));
 		items.add(RadioDirectoryFolder.countries(this));
 		items.add(RadioDirectoryFolder.tags(this));
-		return completed(items);
+		return items;
 	}
 
 	void saveSource(RadioSource source) {
@@ -130,6 +142,9 @@ public class RadioRootItem extends ExtRoot implements RadioItem {
 
 	@Nullable
 	private MediaLib.Item createFolder(String id) {
+		if (id.startsWith(RadioReadyFolder.ID_PREFIX)) {
+			return new RadioReadyFolder(this, RadioReadyFolder.group(id));
+		}
 		if (RadioStationFolder.ID_POPULAR.equals(id)) return RadioStationFolder.popular(this);
 		if (RadioStationFolder.ID_TOP_VOTED.equals(id)) return RadioStationFolder.topVoted(this);
 		if (RadioDirectoryFolder.ID_COUNTRIES.equals(id)) return RadioDirectoryFolder.countries(this);

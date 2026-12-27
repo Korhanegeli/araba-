@@ -17,6 +17,15 @@ Fermata is licensed under GPL-3.0. See `LICENSE`.
 - Conscrypt 2.5.3, Apache-2.0: https://github.com/google/conscrypt
 - Shizuku API 13.1.5, MIT: https://github.com/RikkaApps/Shizuku-API
 
+## Weather of the road screen
+
+- Open-Meteo.com, data under CC BY 4.0 (https://open-meteo.com/en/licence), named on the "About" page.
+
+## Pictures of the road screen, the home tiles and the icon
+
+Made for Boreal by its owner with Google Gemini and taken apart for the moving scene
+(`fermata/src/main/assets/yol`, `drawable-nodpi`). No material of Mola+ or Renault is used.
+
 ## Xtream References
 
 ### zGrav/xtream-iptv-player

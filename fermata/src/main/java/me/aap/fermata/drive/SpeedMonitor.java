@@ -22,7 +22,10 @@ import me.aap.fermata.diagnostics.DiagnosticPriority;
 import me.aap.fermata.diagnostics.android.AndroidDiagnosticsRuntime;
 import me.aap.utils.log.Log;
 
-/** Motion of the car from GPS. Positions are used for nothing else and are never stored. */
+/**
+ * Motion of the car from GPS. Positions are never stored; rounded to about ten kilometres one is used
+ * for the weather of the road screen.
+ */
 final class SpeedMonitor implements LocationListener {
 	/** Outlives stop and start, so leaving the screen in a tunnel does not unlock. */
 	private final MotionTracker motion = new MotionTracker();
@@ -68,6 +71,19 @@ final class SpeedMonitor implements LocationListener {
 	/** Not parked, as far as the last confident fixes tell. */
 	boolean isMoving() {
 		return motion.games.isMoving();
+	}
+
+	/** NaN while it is not known. */
+	float kmh() {
+		return motion.kmh(SystemClock.elapsedRealtime());
+	}
+
+	/** Latitude and longitude rounded to a tenth of a degree, or null. */
+	@Nullable
+	double[] roughPosition() {
+		Location l = last;
+		return (l == null) ? null : new double[]{Math.round(l.getLatitude() * 10) / 10.0,
+				Math.round(l.getLongitude() * 10) / 10.0};
 	}
 
 	@Override

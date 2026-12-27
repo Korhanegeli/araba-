@@ -63,7 +63,7 @@ public final class PhoneControl {
 		public Session(@NonNull Context context, @NonNull Listener listener) {
 			app = context.getApplicationContext();
 			this.listener = listener;
-			DriveGuard.watchPhoneInput(this, app);
+			DriveGuard.watchSpeed(this, app);
 			// Connect early, so the first touch is not the one that waits.
 			worker.execute(() -> {
 				try {
@@ -107,7 +107,7 @@ public final class PhoneControl {
 		public void close() {
 			if (closed) return;
 			closed = true;
-			DriveGuard.unwatchPhoneInput(this, app);
+			DriveGuard.unwatchSpeed(this, app);
 			worker.execute(this::drop);
 			worker.shutdown();
 		}

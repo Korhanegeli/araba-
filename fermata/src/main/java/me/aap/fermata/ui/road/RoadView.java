@@ -1,0 +1,338 @@
+package me.aap.fermata.ui.road;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.Locale;
+import java.util.Objects;
+
+import me.aap.fermata.R;
+import me.aap.fermata.drive.DriveGuard;
+import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.media.sound.SoundBands;
+import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.utils.log.Log;
+
+/**
+ * The moving road: the picture of the car screen while no video is shown. The car goes as fast as
+ * the real one, sky and hour are those outside, and with the radio on the lights follow the sound.
+ * It is drawn by a page inside the app ({@code assets/yol}) that never loads anything from the
+ * internet. Transparent until its first picture, so the host keeps a still picture under it.
+ */
+@SuppressLint("ViewConstructor")
+public final class RoadView extends FrameLayout {
+	private static final String HOST = "appassets.androidplatform.net";
+	private static final String ROOT = "/assets/yol/";
+	private static final long TICK = 500L;
+	private static final long SOUND_TICK = 40L;
+	/** A hidden road is given up after this time; a page and its pictures need memory. */
+	private static final long RELEASE_AFTER = 3 * 60_000L;
+	private static final int MAX_FAILURES = 3;
+	private static final String HEX = "0123456789abcdef";
+
+	private final MainActivityDelegate activity;
+	private final Handler handler = new Handler(Looper.getMainLooper());
+	private final RoadPolicy.Speed speed = new RoadPolicy.Speed();
+	private final RoadWeather weather;
+	private final float[] bands = new float[SoundBands.COUNT];
+	private final StringBuilder script = new StringBuilder(96);
+	private final Runnable tick = this::tick;
+	private final Runnable soundTick = this::soundTick;
+	private final Runnable release = this::release;
+	@Nullable private WebView web;
+	@Nullable private Runnable onDrawn;
+	@Nullable private String sent;
+	private boolean loaded;
+	private boolean drawn;
+	private boolean visible;
+	private boolean radio;
+	private int failures;
+	private int land;
+	private long moved;
+	private long lastTick;
+	private int raised;
+
+	public RoadView(MainActivityDelegate activity, Context ctx) {
+		super(ctx);
+		this.activity = activity;
+		weather = new RoadWeather(activity.getContext().getApplicationContext());
+		SharedPreferences prefs = weather.prefs();
+		// Every start shows another landscape first.
+		land = prefs.getInt("land", -1) + 1;
+		prefs.edit().putInt("land", land % RoadPolicy.LANDS.length).apply();
+		setId(R.id.cinema_road);
+		setFocusable(false);
+		setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+		setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+	}
+
+	/** There is one road; it moves to the place that shows it. */
+	public void moveTo(ViewGroup host, int index, @Nullable Runnable onDrawn) {
+		this.onDrawn = onDrawn;
+		if (getParent() != host) {
+			if (getParent() instanceof ViewGroup old) old.removeView(this);
+			host.addView(this, index, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+					ViewGroup.LayoutParams.MATCH_PARENT));
+		}
+		if (drawn && (onDrawn != null)) onDrawn.run();
+	}
+
+	/** The keys along the bottom are shown: the speed steps above them. */
+	public void setRaised(int pixels) {
+		if (raised == pixels) return;
+		raised = pixels;
+		if (visible) send();
+	}
+
+	@Override
+	public void onVisibilityAggregated(boolean isVisible) {
+		super.onVisibilityAggregated(isVisible);
+		if (visible == isVisible) return;
+		visible = isVisible;
+		Context app = activity.getContext().getApplicationContext();
+		handler.removeCallbacks(release);
+		if (isVisible) {
+			DriveGuard.watchSpeed(this, app);
+			lastTick = 0;
+			if (web == null) create();
+			else web.onResume();
+			tick();
+			run();
+		} else {
+			DriveGuard.unwatchSpeed(this, app);
+			handler.removeCallbacks(tick);
+			setRadio(false);
+			run();
+			if (web != null) web.onPause();
+			handler.postDelayed(release, RELEASE_AFTER);
+		}
+	}
+
+	/** The car screen is closed. */
+	public void destroy() {
+		if (visible) DriveGuard.unwatchSpeed(this, activity.getContext().getApplicationContext());
+		visible = false;
+		setRadio(false);
+		handler.removeCallbacksAndMessages(null);
+		release();
+	}
+
+	private void release() {
+		WebView old = web;
+		web = null;
+		loaded = drawn = false;
+		sent = null;
+		if (old == null) return;
+		removeView(old);
+		old.destroy();
+	}
+
+	@SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+	private void create() {
+		if (failures >= MAX_FAILURES) return;
+		try {
+			WebView w = new WebView(getContext());
+			WebSettings s = w.getSettings();
+			s.setJavaScriptEnabled(true);
+			s.setAllowFileAccess(false);
+			s.setAllowContentAccess(false);
+			s.setTextZoom(100);
+			w.setBackgroundColor(Color.TRANSPARENT);
+			w.setVerticalScrollBarEnabled(false);
+			w.setHorizontalScrollBarEnabled(false);
+			w.setWebViewClient(new Client());
+			w.addJavascriptInterface(new Page(w), "BorealHost");
+			web = w;
+			addView(w, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+			w.loadUrl("https://" + HOST + ROOT + "index.html");
+		} catch (RuntimeException ex) {
+			// No usable WebView on this phone: the still picture stays.
+			failures = MAX_FAILURES;
+			Log.e(ex, "The road can not be shown");
+			release();
+		}
+	}
+
+	private void failed(@Nullable String why) {
+		Log.e("The road stopped: ", why);
+		failures++;
+		release();
+		if (visible) handler.postDelayed(() -> {
+			if (visible && (web == null)) create();
+		}, 2000L * failures);
+	}
+
+	private void run() {
+		if (loaded && (web != null)) web.evaluateJavascript("borealRoad.run(" + visible + ")", null);
+	}
+
+	private void tick() {
+		handler.removeCallbacks(tick);
+		if (!visible) return;
+		handler.postDelayed(tick, TICK);
+		send();
+	}
+
+	/** Speed, sky, hour and station; the page is only told what changed. */
+	private void send() {
+		long now = SystemClock.elapsedRealtime();
+		long time = System.currentTimeMillis();
+		float kmh = speed.update(DriveGuard.speedKmh(), DriveGuard.isDriving(), now);
+		if ((lastTick != 0) && (kmh > 0) && ((moved += now - lastTick) > RoadPolicy.LAND_MILLIS)) {
+			moved = 0;
+			land++;
+		}
+		lastTick = now;
+
+		double[] place = DriveGuard.roughPosition();
+		if ((place != null) && weather.isOld(time)) weather.ask(place[0], place[1], time);
+		double latitude = (place == null) ? RoadPolicy.HOME_LATITUDE : place[0];
+		double longitude = (place == null) ? RoadPolicy.HOME_LONGITUDE : place[1];
+		PlayableItem item = activity.getCurrentPlayable();
+		boolean on = (item != null) && !item.isVideo() && activity.getMediaServiceBinder().isPlaying();
+		setRadio(on);
+		if (!loaded || (web == null)) return;
+
+		String air = weather.air(time);
+		JSONObject o = new JSONObject();
+		try {
+			o.put("land", RoadPolicy.land(land, air));
+			o.put("hour", RoadPolicy.hour(latitude, longitude, time));
+			o.put("air", air);
+			o.put("speed", Math.round(kmh * 10) / 10.0);
+			o.put("known", speed.isKnown());
+			o.put("radio", on ? item.getName() : "");
+			o.put("live", (on && item.isStream()) ? activity.getContext().getString(R.string.cinema_live_radio) : "");
+			o.put("up", Math.round(raised / getResources().getDisplayMetrics().density));
+		} catch (JSONException ex) {
+			return;
+		}
+		String text = o.toString();
+		if (Objects.equals(sent, text)) return;
+		sent = text;
+		web.evaluateJavascript("borealRoad.set(" + text + ")", null);
+	}
+
+	private void setRadio(boolean on) {
+		if (radio == on) return;
+		radio = on;
+		SoundBands.get().setWatched(on);
+		handler.removeCallbacks(soundTick);
+		if (on) soundTick();
+	}
+
+	private void soundTick() {
+		handler.postDelayed(soundTick, SOUND_TICK);
+		if (!loaded || (web == null) || !SoundBands.get().read(System.nanoTime(), bands)) return;
+		script.setLength(0);
+		script.append("borealRoad.bands('");
+		for (float v : bands) {
+			int b = Math.max(0, Math.min(255, Math.round(v * 255)));
+			script.append(HEX.charAt(b >> 4)).append(HEX.charAt(b & 15));
+		}
+		web.evaluateJavascript(script.append("')").toString(), null);
+	}
+
+	/** Called by the page, on a thread of its own. */
+	private final class Page {
+		private final WebView owner;
+
+		Page(WebView owner) {
+			this.owner = owner;
+		}
+
+		@JavascriptInterface
+		public void loaded() {
+			post(() -> {
+				loaded = true;
+				sent = null;
+				send();
+				RoadView.this.run();
+			});
+		}
+
+		@JavascriptInterface
+		public void ready() {
+			post(() -> {
+				drawn = true;
+				failures = 0;
+				if (onDrawn != null) onDrawn.run();
+			});
+		}
+
+		@JavascriptInterface
+		public void failed(String why) {
+			post(() -> RoadView.this.failed(why));
+		}
+
+		private void post(Runnable r) {
+			handler.post(() -> {
+				if (web == owner) r.run();
+			});
+		}
+	}
+
+	/** Serves the page's own files and nothing else. */
+	private final class Client extends WebViewClient {
+		@Override
+		public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+			String path = request.getUrl().getPath();
+			if (HOST.equals(request.getUrl().getHost()) && (path != null) && path.startsWith(ROOT) &&
+					!path.contains("..")) {
+				try {
+					return new WebResourceResponse(type(path), "UTF-8",
+							view.getContext().getApplicationContext().getAssets().open(path.substring("/assets/".length())));
+				} catch (IOException ex) {
+					Log.d("No such picture: ", path);
+				}
+			}
+			return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null,
+					new ByteArrayInputStream(new byte[0]));
+		}
+
+		@Override
+		public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+			return true;
+		}
+
+		@Override
+		public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+			if (view == web) RoadView.this.failed("renderer");
+			return true;
+		}
+	}
+
+	static String type(@NonNull String path) {
+		String end = path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+		return switch (end) {
+			case "html" -> "text/html";
+			case "js" -> "text/javascript";
+			case "webp" -> "image/webp";
+			case "png" -> "image/png";
+			default -> "application/octet-stream";
+		};
+	}
+}

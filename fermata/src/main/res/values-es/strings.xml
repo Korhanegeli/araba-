@@ -402,6 +402,7 @@ Por favor, reinicie la aplicación.</string>
         <p><b>Proyecto original:</b> Fermata by Andrey Pavlenko</p>
         <p><b>Versión:</b> %1$s (%2$d)</p>
         <p><b>Página web:</b> <a href="%3$s">%3$s</a></p>
+        <p><b>Weather:</b> <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0)</p>
         ]]></string>
 
     <string name="err_failed_to_play">No se pudo jugar %s</string>

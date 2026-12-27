@@ -1,5 +1,6 @@
 package me.aap.fermata.drive;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -115,5 +116,20 @@ public class MotionTrackerTest {
 		motion.stopped(time);
 		motion.started(time + MotionTracker.FORGET_MILLIS + 1);
 		assertFalse(motion.video.isMoving());
+	}
+
+	@Test
+	public void theShownSpeedIsFreshAndConfident() {
+		MotionTracker m = new MotionTracker();
+		assertTrue(Float.isNaN(m.kmh(0)));
+		m.fix(1000, 5, 10, 0.5f, Float.NaN);
+		assertEquals(36, m.kmh(1500), 0.1);
+		// A weak signal is not shown, and an old speed neither.
+		m.fix(2000, 80, 20, 0.5f, 20);
+		assertEquals(36, m.kmh(2500), 0.1);
+		assertTrue(Float.isNaN(m.kmh(7000)));
+		m.fix(8000, 5, 10, 0.5f, Float.NaN);
+		m.signalLost();
+		assertTrue(Float.isNaN(m.kmh(8000)));
 	}
 }

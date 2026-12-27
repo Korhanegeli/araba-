@@ -5,15 +5,15 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:attr/colorBackground"
-    android:orientation="vertical"
-    android:paddingStart="20dp"
-    android:paddingEnd="20dp">
+    android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="64dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp">
 
         <TextView
             android:layout_width="0dp"
@@ -40,6 +40,8 @@
         android:id="@+id/setup_segments"
         android:layout_width="match_parent"
         android:layout_height="8dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
         android:importantForAccessibility="no"
         android:orientation="horizontal" />
 
@@ -52,9 +54,27 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingTop="16dp"
-            android:paddingBottom="16dp">
+            android:orientation="vertical">
+
+            <!-- The phone on its cable in the car, first step only; fades into the page. -->
+            <ImageView
+                android:id="@+id/setup_picture"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:layout_marginTop="12dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop"
+                android:src="@drawable/setup_car" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingTop="16dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="16dp">
 
             <TextView
                 android:id="@+id/setup_progress"
@@ -117,6 +137,7 @@
                 android:textAllCaps="false"
                 android:textColor="?android:attr/textColorPrimary"
                 android:textSize="18sp" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
@@ -124,6 +145,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
         android:paddingTop="8dp"
         android:paddingBottom="12dp">
 

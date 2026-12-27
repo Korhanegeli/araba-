@@ -876,9 +876,12 @@ public class DashboardFragment extends MainActivityFragment
 			holder.icon.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 			holder.icon.setBackground(BorealTiles.iconChip(ctx));
 			holder.icon.setPadding(pad, pad, pad, pad);
-			holder.icon.setVisibility(View.VISIBLE);
+			// The photos say it already; a small sign on them only disturbs.
+			boolean photo = BorealTiles.photo(palette) != 0;
+			holder.icon.setVisibility(photo ? View.GONE : View.VISIBLE);
 			holder.title.setTextColor(TilePalette.TITLE);
 			holder.subtitle.setTextColor(TilePalette.SUBTITLE);
+			if (photo) return;
 			AppIcons.show(holder.icon, brand, () -> {
 				holder.icon.setImageTintList(null);
 				holder.icon.setPadding(appPad, appPad, appPad, appPad);

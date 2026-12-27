@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!-- Boreal's road screen. The app opens this page from its own files; nothing here is loaded from the internet. -->
+<html lang="tr"><head><meta charset="utf-8"><title>Boreal</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:Roboto,sans-serif;color:#fff;user-select:none}
+#box{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .6s}
+#box.on{opacity:1}
+/* the picture is 16:9; a wider or narrower screen shows a part of it */
+#pic{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max(100vw,177.78vh);height:max(100vh,56.25vw)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#old{opacity:0}
+#name{position:absolute;left:0;top:0;padding:2.6vh 3vw 7vh;max-width:62vw;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse 75% 80% at 0 0,#03100d99,#03100d00);text-shadow:0 .1em .8em #00141099}
+#name.on{opacity:1}
+#name b{display:block;font-size:min(7.6vh,5vw);line-height:1.15;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#name span{font-size:min(3vh,2vw);color:#e4f4ec}
+</style></head><body>
+<div id="box"><div id="pic"><canvas id="sky"></canvas><canvas id="cv"></canvas><canvas id="old"></canvas></div><div id="name"><b></b><span></span></div></div>
+<script src="lands.js"></script><script src="core.js"></script><script src="photo.js"></script><script src="scene.js"></script><script src="gauges.js"></script><script src="app.js"></script>
+</body></html>

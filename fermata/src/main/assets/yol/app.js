@@ -1,0 +1,38 @@
+// The app says hour, weather, speed and sound; this page only draws. See RoadView.java.
+{
+	const $ = i => document.getElementById(i), cv = $('cv'), g = cv.getContext('2d'), sky = $('sky'), old = $('old'), og = old.getContext('2d'), host = window.BorealHost || { ready() {}, failed() {} };
+	const want = { land: 'coast', hour: 'day', air: 'clear', speed: 0, known: false, radio: '', live: '', up: 0 };
+	let wide = 0, high = 0, pw = 1, ph, V = null, scene = '', turn = 0, cross = 0, last = 0, heardAt = 0, running = false, slow = 0, quality = 1, asked = 0, shown = false;
+	S.app = true;
+	const fail = e => { running = false; host.failed(String(e && e.message || e).slice(0, 200)); };
+
+	const change = async () => {
+		const now = [want.land, want.hour, want.air], key = now.join(); if (key === scene) return; scene = key; const me = ++turn;
+		try { await load(...now); if (me !== turn) return; const next = build(...now), keep = needs(...now);
+			if (V) { old.width = cv.width; old.height = cv.height; og.drawImage(sky, 0, 0, old.width, old.height); og.drawImage(cv, 0, 0); old.style.opacity = 1; cross = 1; }
+			V = next; ph.keep(keep); for (const k in PICS) if (!keep.includes(k)) delete PICS[k]; S.puffs = []; S.sprays = []; S.next = 1.6; if (running) tick();
+		} catch (e) { if (V && me === turn) scene = ''; else if (!V) fail(e); }
+	};
+	const size = () => { const r = $('pic').getBoundingClientRect(); pw = r.width || 1; wide = Math.max(0, r.width - innerWidth) / 2; high = Math.max(0, r.height - innerHeight) / 2; const w = Math.round(clamp(r.width * Math.min(2, devicePixelRatio || 1), 640, 1280) * quality); if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * 9 / 16); const s = Math.round(clamp(w * .85, 480, 1152)); sky.width = s; sky.height = Math.round(s * 9 / 16); } };
+	const frame = now => {
+		if (!running) return; asked = requestAnimationFrame(frame); if (!V || now - last < 30) return; // thirty pictures a second are enough
+		const real = now - last, dt = clamp(real / 1000, 0, .1); last = now;
+		// A slow phone gets a slightly smaller picture instead of a stuttering one.
+		if (real < 400) slow += ((real > 48 ? 1 : 0) - slow) * .04; if (slow > .6 && quality > .5) { quality -= .16; slow = 0; size(); }
+		if (now - heardAt > 600) S.heard = null; S.known = want.known ? 1 : 0; S.left = wide / pw * W; S.up += ((want.up + high) / pw * W - S.up) * Math.min(1, dt * 7);
+		step(dt, want.speed, !!want.radio, V); for (const c of TRAFFIC) { c.s -= c.v * dt; if (c.s - S.pos < -8 || c.s - S.pos > 420) c.s = S.pos + 250 + rnd(S.t, c.c) * 150; }
+		g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); draw(g, V); ph.draw(V, S, ox, oy);
+		if (cross > 0) { cross = Math.max(0, cross - dt * 1.2); old.style.opacity = soft(0, 1, cross); if (!cross) old.width = old.height = 1; }
+		if (!shown) { shown = true; $('box').classList.add('on'); host.ready(); }
+	};
+	const tick = () => { cancelAnimationFrame(asked); last = performance.now() - 34; asked = requestAnimationFrame(frame); };
+
+	window.borealRoad = {
+		set(o) { Object.assign(want, o); const n = $('name'); if (want.radio) { n.firstChild.textContent = want.radio; n.lastChild.textContent = want.live; } n.classList.toggle('on', !!want.radio); change(); },
+		// 24 values as two hexadecimal digits each
+		bands(s) { const h = S.heard || new Float32Array(24); for (let i = 0; i < 24; i++) h[i] = parseInt(s.substr(i * 2, 2), 16) / 255; S.heard = h; heardAt = performance.now(); },
+		run(on) { if (running === on) return; running = on; if (on) tick(); else cancelAnimationFrame(asked); }
+	};
+	try { ph = new Photo(sky); if (!ph.gl) throw new Error('no WebGL 2'); sky.addEventListener('webglcontextlost', () => fail('context lost')); addEventListener('resize', size); size(); for (let i = 0; i < 40; i++) step(1 / 30, 0, false, { E: lookOf('coast', 'day', 'clear') }); } catch (e) { fail(e); }
+	host.loaded && host.loaded();
+}

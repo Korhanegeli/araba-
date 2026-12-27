@@ -21,6 +21,7 @@ import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 import androidx.media3.common.Timeline;
 import androidx.media3.common.VideoSize;
+import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
@@ -36,6 +37,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider;
+import androidx.media3.exoplayer.audio.TeeAudioProcessor;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
@@ -45,6 +47,7 @@ import org.chromium.net.CronetEngine;
 import java.net.CookieHandler;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +68,7 @@ import me.aap.fermata.media.net.PlaybackRequestProfile;
 import me.aap.fermata.media.net.ResolvedRemotePlaybackRequest;
 import me.aap.fermata.media.net.RemotePlaybackItem;
 import me.aap.fermata.media.net.RemotePlaybackRequest;
+import me.aap.fermata.media.sound.SoundBands;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.ui.view.VideoView;
 import me.aap.fermata.ui.policy.VideoFormatSnapshot;
@@ -158,6 +162,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			protected AudioSink buildAudioSink(@NonNull Context context,
 					boolean enableFloatOutput, boolean enableAudioTrackPlaybackParams) {
 				return new DefaultAudioSink.Builder(ctx)
+						.setAudioProcessors(new AudioProcessor[]{new TeeAudioProcessor(new SoundTap())})
 						.setAudioTrackBufferSizeProvider(
 								new DefaultAudioTrackBufferSizeProvider.Builder()
 										.setMaxPcmBufferDurationUs(5_000_000)
@@ -713,4 +718,24 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		return true;
 	}
 
+	@Override
+	public void onIsPlayingChanged(boolean isPlaying) {
+		SoundBands.get().setRunning(isPlaying, System.nanoTime());
+	}
+
+	/** Lets the lights of the car's road screen follow the sound; the sound itself is not changed. */
+	private static final class SoundTap implements TeeAudioProcessor.AudioBufferSink {
+		private boolean usable;
+
+		@Override
+		public void flush(int sampleRateHz, int channelCount, int encoding) {
+			usable = (encoding == C.ENCODING_PCM_16BIT) || (encoding == C.ENCODING_PCM_FLOAT);
+			if (usable) SoundBands.get().start(sampleRateHz, channelCount, encoding == C.ENCODING_PCM_FLOAT);
+		}
+
+		@Override
+		public void handleBuffer(ByteBuffer buffer) {
+			if (usable) SoundBands.get().write(buffer, System.nanoTime());
+		}
+	}
 }

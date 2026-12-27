@@ -15,12 +15,13 @@ import me.aap.fermata.ui.fragment.CinemaPolicy.Stage;
 
 public class CinemaPolicyTest {
 	@Test
-	public void onlyAFullScreenPictureLetsTheKeysHide() {
+	public void aFullScreenPictureLetsTheKeysHide() {
 		assertEquals(Stage.HOME, CinemaPolicy.stage(false, false, R.id.dashboard_fragment));
 		assertEquals(Stage.WATCH, CinemaPolicy.stage(true, false, R.id.tv_fragment));
 		assertEquals(Stage.BROWSE, CinemaPolicy.stage(false, false, R.id.youtube_fragment));
 		assertTrue(CinemaPolicy.mayHide(Stage.WATCH, false));
-		assertFalse(CinemaPolicy.mayHide(Stage.HOME, false));
+		assertTrue(CinemaPolicy.mayHide(Stage.HOME, false));
+		assertFalse(CinemaPolicy.mayHide(Stage.HOME, true));
 		assertFalse(CinemaPolicy.mayHide(Stage.BROWSE, false));
 	}
 
@@ -103,7 +104,7 @@ public class CinemaPolicyTest {
 	public void sizesFitSmallAndWideCarScreens() {
 		assertEquals(368, CinemaPolicy.menuWidthDp(800));
 		assertEquals(400, CinemaPolicy.menuWidthDp(1920));
-		assertTrue(CinemaPolicy.showsLabel(800, false));
+		assertTrue(CinemaPolicy.showsLabel(860, false));
 		assertFalse(CinemaPolicy.showsLabel(533, false));
 		assertTrue(CinemaPolicy.showsLabel(533, true));
 	}
@@ -121,5 +122,40 @@ public class CinemaPolicyTest {
 		assertEquals("0:00", CinemaPolicy.time(-5));
 		assertEquals("4:07", CinemaPolicy.time(247_000));
 		assertEquals("1:02:03", CinemaPolicy.time(3_723_000));
+	}
+
+	@Test
+	public void theIdleScreenListsWhatWasAskedForLast() {
+		assertEquals(Source.TV, CinemaPolicy.homeSource(null));
+		assertEquals(Source.TV, CinemaPolicy.homeSource(Source.YOUTUBE));
+		assertEquals(Source.RADIO, CinemaPolicy.homeSource(Source.RADIO));
+		assertTrue(CinemaPolicy.mayShowMenu(Stage.HOME, false, Source.RADIO));
+		assertTrue(CinemaPolicy.mayShowMenu(Stage.WATCH, false, Source.RADIO));
+		assertFalse(CinemaPolicy.mayShowMenu(Stage.HOME, true, Source.RADIO));
+		// The plain station page is never left on the screen.
+		assertTrue(CinemaPolicy.isDeadEnd(Stage.BROWSE, R.id.radio_fragment, PlaybackStateCompat.STATE_PLAYING));
+	}
+
+	@Test
+	public void everyStationHasReadableLetters() {
+		assertEquals("KF", CinemaPolicy.initials("Kral FM"));
+		assertEquals("F9", CinemaPolicy.initials("FG 93.8"));
+		assertEquals("DK", CinemaPolicy.initials("Diyanet Kur'an Radyo"));
+		assertEquals("S", CinemaPolicy.initials("SlowTürk"));
+		assertEquals("", CinemaPolicy.initials("  "));
+		for (int i = 0; i < 200; i++) {
+			int c = CinemaPolicy.stationColor("Radyo " + i);
+			assertTrue(contrastWithWhite(c) >= 4.5);
+		}
+	}
+
+	private static double contrastWithWhite(int color) {
+		double l = 0.2126 * linear(color >> 16) + 0.7152 * linear(color >> 8) + 0.0722 * linear(color);
+		return 1.05 / (l + 0.05);
+	}
+
+	private static double linear(int channel) {
+		double c = (channel & 0xFF) / 255.0;
+		return (c <= 0.03928) ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 	}
 }

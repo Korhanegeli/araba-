@@ -12,22 +12,27 @@ import me.aap.fermata.R;
 /** Rules of the car screen: what is on it, and when the keys and the list may step aside. */
 final class CinemaPolicy {
 	/** Below this width the keys show their icons only, except the selected one. */
-	static final int LABELS_MIN_WIDTH_DP = 740;
+	static final int LABELS_MIN_WIDTH_DP = 840;
 	static final int MENU_MAX_WIDTH_DP = 400;
 
-	enum Source {TV, YOUTUBE, NETFLIX, PRIME;
+	enum Source {TV, RADIO, YOUTUBE, NETFLIX, PRIME;
 
 		boolean isWeb() {
 			return (this == NETFLIX) || (this == PRIME);
 		}
+
+		/** Has a list of its own over the picture, also while nothing plays. */
+		boolean isLibrary() {
+			return (this == TV) || (this == RADIO);
+		}
 	}
 
 	enum Stage {
-		/** Nothing plays: the idle picture with the list. */
+		/** No video: the moving road. With the radio on as well. */
 		HOME,
 		/** A page or list fills the screen; the keys are docked under it. */
 		BROWSE,
-		/** Full screen video: keys and list appear on touch only. */
+		/** Full screen video. */
 		WATCH
 	}
 
@@ -43,7 +48,8 @@ final class CinemaPolicy {
 
 	/** The app's own list pages; in the car they are only a step on the way to a video. */
 	static boolean isLibraryPage(int fragmentId) {
-		return (fragmentId == R.id.tv_fragment) || (fragmentId == R.id.folders_fragment) ||
+		return (fragmentId == R.id.tv_fragment) || (fragmentId == R.id.radio_fragment) ||
+				(fragmentId == R.id.folders_fragment) ||
 				(fragmentId == R.id.favorites_fragment);
 	}
 
@@ -66,15 +72,43 @@ final class CinemaPolicy {
 						(playbackState == PlaybackStateCompat.STATE_BUFFERING));
 	}
 
-	/** While the driving cover is up the keys stay, so that the sound can be changed. */
+	/**
+	 * Keys and list step aside for the full picture, a video or the road, and return on touch. While
+	 * the driving cover is up the keys stay, so that the sound can be changed.
+	 */
 	static boolean mayHide(Stage stage, boolean covered) {
-		return (stage == Stage.WATCH) && !covered;
+		return (stage != Stage.BROWSE) && !covered;
 	}
 
 	/** No list over the driving cover. */
 	static boolean mayShowMenu(Stage stage, boolean covered, @Nullable Source source) {
 		return !covered && (source != null) && (stage != Stage.BROWSE) && !source.isWeb();
 	}
+
+	/** The idle screen lists channels or stations, whichever was asked for last. */
+	static Source homeSource(@Nullable Source wanted) {
+		return ((wanted != null) && wanted.isLibrary()) ? wanted : Source.TV;
+	}
+
+	/** One or two letters for a station without a picture. */
+	static String initials(CharSequence name) {
+		StringBuilder b = new StringBuilder(2);
+		for (String word : name.toString().trim().split("[\\s.]+")) {
+			if (word.isEmpty() || !Character.isLetterOrDigit(word.codePointAt(0))) continue;
+			b.appendCodePoint(word.codePointAt(0));
+			if (b.length() >= 2) break;
+		}
+		return b.toString();
+	}
+
+	/** A calm colour that a station always has; white letters stay readable on it. */
+	static int stationColor(CharSequence name) {
+		int hue = Math.floorMod(name.toString().hashCode() * 37, 12) * 30;
+		return HUES[hue / 30];
+	}
+
+	private static final int[] HUES = {0xFF9A3B3B, 0xFF9A5A2C, 0xFF7E661F, 0xFF56702B, 0xFF2F7440, 0xFF1F7560,
+			0xFF1F6F85, 0xFF2D5F9C, 0xFF4A4FA6, 0xFF6C47A3, 0xFF8A3F92, 0xFF99396C};
 
 	/** A site draws its own controls along the bottom edge: the picture is raised over the keys. */
 	static boolean liftsPicture(Stage stage, int fragmentId, boolean keysShown) {

@@ -392,6 +392,7 @@
         <p><b>Исходный проект:</b> Fermata by Andrey Pavlenko</p>
         <p><b>Версия:</b> %1$s (%2$d)</p>
         <p><b>Домашняя страница:</b> <a href="%3$s">%3$s</a></p>
+        <p><b>Weather:</b> <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0)</p>
         ]]></string>
 
     <string name="err_failed_to_play">Не удалось воспроизвести %s</string>

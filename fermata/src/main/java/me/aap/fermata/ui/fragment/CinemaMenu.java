@@ -4,7 +4,12 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
 import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -49,7 +54,8 @@ import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.vfs.VirtualResource;
 
 /**
- * The list that floats over the picture: the channels, or the videos of the open YouTube page. It only chooses; playing and hiding belong to {@link CinemaOverlay}.
+ * The list that floats over the picture: the channels, the radio stations or the videos of the open
+ * YouTube page. It only chooses; playing and hiding belong to {@link CinemaOverlay}.
  */
 final class CinemaMenu extends LinearLayout {
 	interface Host {
@@ -135,14 +141,14 @@ final class CinemaMenu extends LinearLayout {
 		return source;
 	}
 
-	/** The channels, starting in the group used last. */
-	void showChannels() {
-		if ((source == Source.TV) && (folder != null) && (note.getVisibility() != VISIBLE)) {
+	/** The channels or stations, starting in the group used last. */
+	void showLibrary(Source library) {
+		if ((source == library) && (folder != null) && (note.getVisibility() != VISIBLE)) {
 			refreshPlaying();
 			scrollToPlaying();
 			return;
 		}
-		source = Source.TV;
+		source = library;
 		page = null;
 		root = folder = null;
 		rows.clear();
@@ -150,7 +156,7 @@ final class CinemaMenu extends LinearLayout {
 		header(false);
 		int id = ++request;
 		show(null, true);
-		loadTv(id);
+		loadRoot(id);
 	}
 
 	/** The other videos of the YouTube page, over the one that plays. */
@@ -193,23 +199,25 @@ final class CinemaMenu extends LinearLayout {
 
 	private void reload() {
 		CinemaPage p = page;
+		Source library = CinemaPolicy.homeSource(source);
 		clear();
 		if (p != null) showPage(p);
-		else showChannels();
+		else showLibrary(library);
 	}
 
-	private void loadTv(int id) {
+	private void loadRoot(int id) {
 		AddonManager mgr = AddonManager.get();
-		AddonInfo info = mgr.getAddonInfo(R.id.tv_fragment);
+		AddonInfo info = mgr.getAddonInfo((source == Source.RADIO) ? R.id.radio_fragment :
+				R.id.tv_fragment);
 		if ((info == null) || (mgr.getAddonState(info) == AddonState.DISABLED)) {
-			show(R.string.cinema_empty_tv, false);
+			show(empty(), false);
 			return;
 		}
 		FutureSupplier<FermataAddon> addon = mgr.getOrInstallAddon(info.className);
 		addon.main().onCompletion((a, err) -> {
 			if (id != request) return;
-			Item item = (a instanceof MediaLibAddon tv) ?
-					tv.getRootItem((DefaultMediaLib) activity.getLib()) : null;
+			Item item = (a instanceof MediaLibAddon library) ?
+					library.getRootItem((DefaultMediaLib) activity.getLib()) : null;
 			if (item instanceof BrowsableItem b) openLast(id, b);
 			else show(R.string.cinema_failed, false);
 		});
@@ -242,7 +250,7 @@ final class CinemaMenu extends LinearLayout {
 			}
 			List<Item> usable = new ArrayList<>(items.size());
 			for (Item i : items) {
-				if (isUsable(i) && ((f != root) || !isDefaultRadioSource(i))) usable.add(i);
+				if (isUsable(i) && isWanted(f, i)) usable.add(i);
 			}
 			if (descend && !usable.isEmpty() && isFolder(usable.get(0))) {
 				open(id, (BrowsableItem) usable.get(0), true);
@@ -262,7 +270,7 @@ final class CinemaMenu extends LinearLayout {
 			// The lists come from the internet, so nothing at all means that they did not load. The
 			// folder would keep that result: drop it, so that the next touch really tries again.
 			if ((f == root) && (f instanceof BrowsableItemBase b)) b.invalidateChildrenCache();
-			show((f == root) ? R.string.cinema_failed : R.string.cinema_empty_tv, false);
+			show((f == root) ? R.string.cinema_failed : empty(), false);
 		} else {
 			show(null, false);
 			if (!(f instanceof Favorites) && !isDefaultRadioSource(f)) {
@@ -281,7 +289,7 @@ final class CinemaMenu extends LinearLayout {
 			if (id != request) return;
 			boolean any = false;
 			if (items != null) {
-				for (Item i : items) any |= (i instanceof PlayableItem p) && p.isVideo();
+				for (Item i : items) any |= (i instanceof PlayableItem p) && isOfThisList(p);
 			}
 			if (any && (rows.isEmpty() || (rows.get(0).item != favorites))) {
 				rows.add(0, new Row(activity.getContext().getString(R.string.favorites), favorites, null));
@@ -298,6 +306,20 @@ final class CinemaMenu extends LinearLayout {
 		if ((f == null) || (f == root) || (root == null)) return;
 		BrowsableItem parent = (f instanceof Favorites) ? root : f.getParent();
 		open(++request, (parent == null) ? root : parent, false);
+	}
+
+	private int empty() {
+		return (source == Source.RADIO) ? R.string.cinema_empty_radio : R.string.cinema_empty_tv;
+	}
+
+	/** Favourites hold both kinds; the television list leaves out the radio playlist. */
+	private boolean isWanted(BrowsableItem f, Item i) {
+		if (f instanceof Favorites) return !(i instanceof PlayableItem p) || isOfThisList(p);
+		return (source != Source.TV) || (f != root) || !isDefaultRadioSource(i);
+	}
+
+	private boolean isOfThisList(PlayableItem i) {
+		return i.isVideo() == (source != Source.RADIO);
 	}
 
 	private static boolean isUsable(Item i) {
@@ -341,7 +363,7 @@ final class CinemaMenu extends LinearLayout {
 					activity.getContext().getString(R.string.favorites) : folder.getName());
 		} else {
 			title.setText((source == Source.YOUTUBE) ? R.string.cinema_page_videos :
-					R.string.cinema_channels);
+					(source == Source.RADIO) ? R.string.cinema_stations : R.string.cinema_channels);
 		}
 	}
 
@@ -421,6 +443,43 @@ final class CinemaMenu extends LinearLayout {
 			this.title = title;
 			this.item = item;
 			this.video = video;
+		}
+	}
+
+	/** The first letters of a station on its own colour. */
+	private static final class StationSign extends Drawable {
+		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final String text;
+		private final int color;
+
+		StationSign(CharSequence name) {
+			text = CinemaPolicy.initials(name);
+			color = CinemaPolicy.stationColor(name);
+			paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+			paint.setTextAlign(Paint.Align.CENTER);
+		}
+
+		@Override
+		public void draw(@NonNull Canvas canvas) {
+			Rect b = getBounds();
+			canvas.drawColor(color);
+			paint.setColor(0xFFFFFFFF);
+			paint.setTextSize(b.height() * 0.46F);
+			canvas.drawText(text, b.exactCenterX(),
+					b.exactCenterY() - (paint.ascent() + paint.descent()) / 2, paint);
+		}
+
+		@Override
+		public void setAlpha(int alpha) {
+		}
+
+		@Override
+		public void setColorFilter(@Nullable ColorFilter filter) {
+		}
+
+		@Override
+		public int getOpacity() {
+			return PixelFormat.OPAQUE;
 		}
 	}
 
@@ -510,6 +569,12 @@ final class CinemaMenu extends LinearLayout {
 			art.setImageResource((r.item instanceof Favorites) ? R.drawable.boreal_ic_star :
 					isFolder(r.item) ? R.drawable.boreal_ic_folder : R.drawable.boreal_ic_tv);
 			if (r.item instanceof Favorites) return;
+			if ((source == Source.RADIO) && !isFolder(r.item)) {
+				// Every station gets the same kind of sign, no matter who offers a picture.
+				art.setImageTintList(null);
+				art.setImageDrawable(new StationSign(r.title));
+				return;
+			}
 			r.item.getMediaDescription().main().onSuccess(d -> {
 				if (row != r) return;
 				if (!TextUtils.isEmpty(d.getTitle())) name.setText(d.getTitle());

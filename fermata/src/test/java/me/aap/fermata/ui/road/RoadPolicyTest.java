@@ -1,0 +1,85 @@
+package me.aap.fermata.ui.road;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.io.File;
+import java.time.Instant;
+
+public class RoadPolicyTest {
+	private static final float NONE = Float.NaN;
+
+	@Test
+	public void theSkyFollowsTheWeather() {
+		assertEquals("clear", RoadPolicy.air(0));
+		assertEquals("clear", RoadPolicy.air(2));
+		assertEquals("cloudy", RoadPolicy.air(3));
+		assertEquals("fog", RoadPolicy.air(48));
+		assertEquals("rain", RoadPolicy.air(51));
+		assertEquals("rain", RoadPolicy.air(67));
+		assertEquals("snow", RoadPolicy.air(71));
+		assertEquals("rain", RoadPolicy.air(81));
+		assertEquals("snow", RoadPolicy.air(86));
+		assertEquals("storm", RoadPolicy.air(95));
+	}
+
+	@Test
+	public void theHourFollowsTheSunInAnkara() {
+		// 27 December 2026: sunrise 08:05, sunset 17:28 in Turkey (UTC+3).
+		assertEquals("night", hour("2026-12-27T04:20:00Z"));
+		assertEquals("dusk", hour("2026-12-27T05:05:00Z"));
+		assertEquals("day", hour("2026-12-27T09:00:00Z"));
+		assertEquals("dusk", hour("2026-12-27T14:28:00Z"));
+		assertEquals("night", hour("2026-12-27T15:15:00Z"));
+		// In June the sun is still up at eight in the evening.
+		assertEquals("day", hour("2026-06-21T16:30:00Z"));
+		assertEquals(0, RoadPolicy.sunHeight(39.9, 32.9, millis("2026-12-27T14:28:00Z")), 1.5);
+	}
+
+	@Test
+	public void snowHasOneRoad() {
+		assertEquals("coast", RoadPolicy.land(0, "clear"));
+		assertEquals("city", RoadPolicy.land(5, "rain"));
+		assertEquals("forest", RoadPolicy.land(0, "snow"));
+	}
+
+	@Test
+	public void theCarStandsWhenTheRealOneStands() {
+		RoadPolicy.Speed s = new RoadPolicy.Speed();
+		assertEquals(0, s.update(NONE, false, 0), 0);
+		assertFalse(s.isKnown());
+		assertEquals(0, s.update(1.8F, false, 1000), 0);
+		assertTrue(s.isKnown());
+		assertEquals(42, s.update(42, true, 2000), 0);
+	}
+
+	@Test
+	public void aTunnelDoesNotStopTheCarButHidesTheNumber() {
+		RoadPolicy.Speed s = new RoadPolicy.Speed();
+		s.update(80, true, 0);
+		assertEquals(80, s.update(NONE, true, 120_000), 0);
+		assertFalse(s.isKnown());
+		assertEquals(80, s.update(NONE, false, 10_000), 0);
+		assertEquals(0, s.update(NONE, false, 20_000), 0);
+	}
+
+	@Test
+	public void thePageIsInsideTheApp() {
+		File dir = new File("src/main/assets/yol");
+		for (String f : new String[]{"index.html", "app.js", "lands.js", "core.js", "photo.js", "scene.js",
+				"gauges.js"}) assertTrue(f, new File(dir, f).isFile());
+		String[] pictures = new File(dir, "img").list();
+		assertTrue((pictures != null) && (pictures.length == 80));
+	}
+
+	private static String hour(String time) {
+		return RoadPolicy.hour(39.9, 32.9, millis(time));
+	}
+
+	private static long millis(String time) {
+		return Instant.parse(time).toEpochMilli();
+	}
+}

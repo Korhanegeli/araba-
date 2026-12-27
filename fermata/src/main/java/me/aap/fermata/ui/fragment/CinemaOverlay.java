@@ -35,19 +35,24 @@ import me.aap.fermata.ui.activity.MainActivityListener;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Source;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Stage;
 import me.aap.fermata.ui.policy.PlaybackTimelinePolicy;
+import me.aap.fermata.ui.road.RoadView;
 import me.aap.fermata.ui.view.BodyLayout;
 import me.aap.fermata.ui.view.MediaHubStyle;
 
 /**
- * The whole car interface: full screen video with small keys along the bottom and a list on the
- * left. Both step aside while a video plays and come back on touch. It never shows a picture of
- * its own, so the driving cover in {@code drive/} keeps deciding what may be seen.
+ * The whole car interface: a full screen picture, a video or the moving road, with small keys along
+ * the bottom and a list on the left. Both step aside and come back on touch. The road is the only
+ * picture of its own; the driving cover in {@code drive/} keeps deciding whether a video may be seen.
  */
 @SuppressLint("ViewConstructor")
 public final class CinemaOverlay extends FrameLayout
 		implements MainActivityListener, FermataServiceUiBinder.Listener, CinemaMenu.Host {
 	private static final long HIDE_AFTER_START = 1500L;
 	private static final long HIDE_IDLE = 6000L;
+	/** Time to read the list before the road has the whole screen. */
+	private static final long HIDE_HOME = 15000L;
+	/** A list that was called needs a moment longer than the keys alone. */
+	private static final long HIDE_LIST = 10000L;
 	private static final long TICK = 1000L;
 	/** A list page without a player goes back to the picture, for example after a dead channel. */
 	private static final long EMPTY_PAGE = 2500L;
@@ -71,6 +76,7 @@ public final class CinemaOverlay extends FrameLayout
 	private final ImageView back;
 	private final CinemaMenu menu;
 	private final ProgressBar waiting;
+	private final RoadView road;
 	private final Map<Source, LinearLayout> keys = new EnumMap<>(Source.class);
 	private final Runnable hide = this::hideControls;
 	private final Runnable tick = this::tick;
@@ -87,6 +93,10 @@ public final class CinemaOverlay extends FrameLayout
 	private boolean fillPending;
 	private boolean waitPending;
 	@Nullable private Source web;
+	/** The list of the idle screen. */
+	private Source home = Source.TV;
+	private boolean listAsked;
+	private boolean soundChosen;
 
 	/** Adds the car interface to the activity's root view. */
 	@Nullable
@@ -113,6 +123,7 @@ public final class CinemaOverlay extends FrameLayout
 		setTranslationZ(dp(Z));
 		accent = CinemaPolicy.accent(MediaHubStyle.color(ctx, android.R.attr.colorAccent, 0));
 
+		road = new RoadView(activity, ctx);
 		// A channel that is still loading must not look like a dead, black screen.
 		waiting = new ProgressBar(ctx);
 		waiting.setId(R.id.cinema_waiting);
@@ -182,6 +193,8 @@ public final class CinemaOverlay extends FrameLayout
 		row.addView(back, new LinearLayout.LayoutParams(dp(52), dp(52)));
 		key(row, Source.TV, activity.getContext().getString(R.string.addon_name_tv),
 				R.drawable.boreal_ic_tv, null);
+		key(row, Source.RADIO, activity.getContext().getString(R.string.addon_name_radio),
+				R.drawable.boreal_ic_radio, null).setId(R.id.cinema_radio_key);
 		key(row, Source.YOUTUBE, "YouTube", R.drawable.boreal_ic_youtube,
 				HomeLaunchers.YOUTUBE_PACKAGE);
 		key(row, Source.NETFLIX, service(Source.NETFLIX).name, R.drawable.boreal_ic_film,
@@ -213,15 +226,22 @@ public final class CinemaOverlay extends FrameLayout
 				ACTIVITY_DESTROY | FRAGMENT_CHANGED | FRAGMENT_CONTENT_CHANGED | MODE_CHANGED);
 		activity.getMediaServiceBinder().addBroadcastListener(this);
 		post(this::update);
+		hideLater(HIDE_HOME);
 	}
 
-	private void key(LinearLayout row, Source s, CharSequence label, int icon,
+	/** The moving road, for whoever shows it. */
+	public RoadView road() {
+		return road;
+	}
+
+	private LinearLayout key(LinearLayout row, Source s, CharSequence label, int icon,
 			@Nullable String brand) {
 		LinearLayout key = button(row, label, icon, () -> select(s));
 		keys.put(s, key);
 		// The official app's own icon, when the app is on the phone.
 		ImageView image = (ImageView) key.getChildAt(0);
 		AppIcons.show(image, brand, () -> image.setImageTintList(null));
+		return key;
 	}
 
 	private LinearLayout button(LinearLayout row, CharSequence label, int icon, Runnable action) {
@@ -254,21 +274,17 @@ public final class CinemaOverlay extends FrameLayout
 	/** A key was pressed: lists open over the picture, pages take the screen. */
 	private void select(Source s) {
 		int fragment = activity.getActiveFragmentId();
-		if (s == Source.TV) {
+		if (s.isLibrary()) {
+			home = s;
 			boolean same = menu.isShown() && (menu.source() == s);
-			if (covered) {
-				// Away from the covered picture; what plays goes on as sound.
+			menuWanted = !same;
+			listAsked = covered || (stage == Stage.BROWSE);
+			if (listAsked) {
+				// Away from the covered picture; what plays there goes on as sound.
+				if (!covered) pause();
 				activity.showDashboard();
-			} else if (stage == Stage.WATCH) {
-				menuWanted = !same;
-			} else {
-				menuWanted = true;
-				if (stage == Stage.BROWSE) {
-					pause();
-					activity.showDashboard();
-				}
 			}
-			if (menuWanted && !covered) menu.showChannels();
+			if (menuWanted && !covered) menu.showLibrary(s);
 		} else if (s == Source.YOUTUBE) {
 			if (fragment != R.id.youtube_fragment) {
 				open(() -> activity.showFragmentWhenReady(R.id.youtube_fragment));
@@ -284,7 +300,7 @@ public final class CinemaOverlay extends FrameLayout
 			open(() -> StreamingServices.open(activity, service(s)));
 		}
 		update();
-		hideLater(HIDE_IDLE);
+		hideLater(idle());
 	}
 
 	private void open(Runnable page) {
@@ -305,6 +321,10 @@ public final class CinemaOverlay extends FrameLayout
 
 	@Override
 	public void onItemChosen(PlayableItem item) {
+		if (!item.isVideo()) {
+			listen(item);
+			return;
+		}
 		PlayableItem current = activity.getCurrentPlayable();
 		boolean same = (current != null) && DashboardPlayableNavigator.isSamePlayable(current, item) &&
 				activity.getMediaServiceBinder().isPlaying();
@@ -314,6 +334,20 @@ public final class CinemaOverlay extends FrameLayout
 			if (stage == Stage.WATCH) pause();
 			DashboardPlayableNavigator.playFullScreen(activity, item);
 		}
+		hideLater(HIDE_AFTER_START);
+	}
+
+	/** A station has no picture: it plays over the road. */
+	private void listen(PlayableItem item) {
+		if (stage != Stage.HOME) {
+			soundChosen = true;
+			pause();
+			activity.showDashboard();
+		}
+		PlayableItem current = activity.getCurrentPlayable();
+		boolean same = (current != null) && DashboardPlayableNavigator.isSamePlayable(current, item) &&
+				activity.getMediaServiceBinder().isPlaying();
+		if (!same) activity.getMediaServiceBinder().playItem(item);
 		hideLater(HIDE_AFTER_START);
 	}
 
@@ -356,7 +390,7 @@ public final class CinemaOverlay extends FrameLayout
 	public void onHostForegrounded() {
 		handler.removeCallbacks(updateSoon);
 		handler.post(updateSoon);
-		if (stage == Stage.WATCH) showControls(HIDE_IDLE);
+		if (stage != Stage.BROWSE) showControls(HIDE_IDLE);
 	}
 
 	/** Back from a channel, video or film returns to the list it was chosen from. */
@@ -369,6 +403,7 @@ public final class CinemaOverlay extends FrameLayout
 		}
 		if (!(activity.getActiveFragment() instanceof MediaLibFragment)) return false;
 		pause();
+		home = Source.TV;
 		menuWanted = true;
 		activity.showDashboard();
 		return true;
@@ -383,6 +418,10 @@ public final class CinemaOverlay extends FrameLayout
 	private void hideLater(long delay) {
 		handler.removeCallbacks(hide);
 		handler.postDelayed(hide, delay);
+	}
+
+	private long idle() {
+		return (menuWanted && (stage != Stage.BROWSE)) ? HIDE_LIST : HIDE_IDLE;
 	}
 
 	private void hideControls() {
@@ -404,7 +443,8 @@ public final class CinemaOverlay extends FrameLayout
 	}
 
 	private boolean isWaiting() {
-		return !covered && CinemaPolicy.isWaiting(stage, page() != null, playbackState());
+		Stage s = ((stage == Stage.HOME) && isListening()) ? Stage.WATCH : stage;
+		return !covered && CinemaPolicy.isWaiting(s, page() != null, playbackState());
 	}
 
 	private void showWaiting() {
@@ -430,20 +470,23 @@ public final class CinemaOverlay extends FrameLayout
 			if (now == Stage.WATCH) {
 				hideLater(HIDE_AFTER_START);
 			} else {
+				if (before == Stage.WATCH) handler.removeCallbacks(hide);
 				shown = true;
-				if (now == Stage.HOME) menuWanted = true;
+				if (now == Stage.HOME) {
+					menuWanted = listAsked || !(soundChosen || isListening());
+					listAsked = soundChosen = false;
+					hideLater(menuWanted ? HIDE_HOME : HIDE_AFTER_START);
+				}
 			}
-			if (before == Stage.WATCH) handler.removeCallbacks(hide);
 		}
-		if (stage == Stage.HOME) shown = menuWanted = true;
 		boolean keysShown = (shown || !CinemaPolicy.mayHide(stage, covered)) && !inputActive;
-		Source open = (stage == Stage.HOME) || (menu.source() == null) ? Source.TV : menu.source();
+		Source open = (stage == Stage.HOME) || (menu.source() == null) ? home : menu.source();
 		boolean menuShown = keysShown && menuWanted &&
 				CinemaPolicy.mayShowMenu(stage, covered, open);
-		if (menuShown && (menu.source() != open)) menu.showChannels();
+		if (menuShown && (menu.source() != open)) menu.showLibrary(open);
 		fade(menu, menuShown);
 		fade(bar, keysShown);
-		mark(menuShown ? menu.source() : (stage == Stage.HOME) ? Source.TV :
+		mark(menuShown ? menu.source() : (stage == Stage.HOME) ? (isListening() ? Source.RADIO : null) :
 				CinemaPolicy.sourceOf(fragment, web));
 		setVisible(back, stage != Stage.HOME);
 		place();
@@ -465,6 +508,12 @@ public final class CinemaOverlay extends FrameLayout
 		}
 		handler.removeCallbacks(tick);
 		if (keysShown) tick();
+	}
+
+	/** The radio plays, or it was paused and can go on. */
+	private boolean isListening() {
+		PlayableItem current = activity.getCurrentPlayable();
+		return (current != null) && !current.isVideo();
 	}
 
 	/** On the car screen a playing video is always the full picture, never a part of its page. */
@@ -521,6 +570,7 @@ public final class CinemaOverlay extends FrameLayout
 	private void place() {
 		if (activity.getAppActivity().isDestroyed()) return;
 		int height = bar.getHeight() + 2 * dp(10);
+		road.setRaised((bar.getVisibility() == VISIBLE) ? height : 0);
 		LayoutParams p = (LayoutParams) menu.getLayoutParams();
 		int width = dp(CinemaPolicy.menuWidthDp(Math.round(
 				getWidth() / getResources().getDisplayMetrics().density)));
@@ -562,7 +612,7 @@ public final class CinemaOverlay extends FrameLayout
 		FermataServiceUiBinder b = activity.getMediaServiceBinder();
 		boolean known = (activity.getCurrentPlayable() != null) ||
 				(activity.getMediaSessionCallback().getControlOnlyPresentation() != null);
-		setVisible(play, known && ((stage != Stage.HOME) || b.isPlaying()));
+		setVisible(play, known && ((stage != Stage.HOME) || b.isPlaying() || isListening()));
 		int icon = b.isPlaying() ? R.drawable.pause : R.drawable.play;
 		if (!Integer.valueOf(icon).equals(play.getTag())) {
 			play.setTag(icon);
@@ -594,13 +644,18 @@ public final class CinemaOverlay extends FrameLayout
 		if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
 			if (!hit(bar, e) && !hit(menu, e)) {
 				if (CinemaPolicy.mayHide(stage, covered)) {
-					if (shown) hideControls();
-					else showControls(HIDE_IDLE);
+					if (shown) {
+						hideControls();
+					} else {
+						// Nothing plays: the next thing is to choose something.
+						if ((stage == Stage.HOME) && !isListening()) menuWanted = true;
+						showControls(idle());
+					}
 				}
 				// The plain list behind the curtain must not be pressed by accident.
 				return isCurtainDown();
 			}
-			hideLater(HIDE_IDLE);
+			hideLater(idle());
 		}
 		return super.dispatchTouchEvent(e);
 	}
@@ -629,6 +684,7 @@ public final class CinemaOverlay extends FrameLayout
 		if (handleActivityDestroyEvent(a, e)) {
 			handler.removeCallbacksAndMessages(null);
 			menu.clear();
+			road.destroy();
 			a.getMediaServiceBinder().removeBroadcastListener(this);
 			return;
 		}

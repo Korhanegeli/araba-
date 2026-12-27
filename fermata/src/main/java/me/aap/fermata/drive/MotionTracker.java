@@ -25,6 +25,9 @@ final class MotionTracker {
 	private float lastAccuracy;
 	private float lastKmh = Float.NaN;
 	private long stoppedAt = -1;
+	/** The last confident speed, for the road screen only; the locks have their own samples. */
+	private float shownKmh = Float.NaN;
+	private long shownAt;
 
 	void started(long now) {
 		if ((stoppedAt >= 0) && (now - stoppedAt > FORGET_MILLIS)) {
@@ -43,6 +46,12 @@ final class MotionTracker {
 	void signalLost() {
 		lastTime = -1;
 		lastKmh = Float.NaN;
+		shownKmh = Float.NaN;
+	}
+
+	/** NaN unless a confident speed was measured in the last seconds. */
+	float kmh(long now) {
+		return (now - shownAt <= MAX_GAP_MILLIS) ? shownKmh : Float.NaN;
 	}
 
 	/**
@@ -88,6 +97,8 @@ final class MotionTracker {
 		if (plausible && consistent && precise) {
 			video.sample(kmh, timeMillis);
 			games.sample(kmh, timeMillis);
+			shownKmh = kmh;
+			shownAt = timeMillis;
 		}
 
 		return true;

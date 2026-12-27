@@ -16,12 +16,10 @@
         <ImageView
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/boreal_mark_bg"
             android:contentDescription="@null"
             android:importantForAccessibility="no"
-            android:padding="6dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/boreal_emblem" />
+            android:src="@drawable/boreal_badge" />
 
         <TextView
             android:id="@+id/boreal_title"

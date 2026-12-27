@@ -2,6 +2,7 @@ package me.aap.fermata.drive;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -28,6 +29,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.fragment.CinemaOverlay;
+import me.aap.fermata.ui.road.RoadView;
 import me.aap.fermata.ui.view.BodyLayout;
 import me.aap.utils.function.BooleanSupplier;
 import me.aap.utils.pref.PreferenceStore.Pref;
@@ -46,8 +48,8 @@ public final class DriveGuard implements Runnable {
 	/** Close actions of the phone screen images currently attached to a car screen. */
 	private static final Set<Runnable> phoneImages = new LinkedHashSet<>();
 	static final SpeedMonitor speed = new SpeedMonitor();
-	/** Touch control sessions; they need the speed even when lock and warning are off. */
-	private static final Set<Object> inputWatchers = new HashSet<>();
+	/** Touch control and the road screen; they need the speed even when lock and warning are off. */
+	private static final Set<Object> speedWatchers = new HashSet<>();
 	private static volatile int coverEpoch;
 
 	private final MainActivityDelegate activity;
@@ -98,18 +100,34 @@ public final class DriveGuard implements Runnable {
 	}
 
 	private static boolean isSpeedNeededElsewhere() {
-		return ParkedGate.isWatching() || !inputWatchers.isEmpty();
+		return ParkedGate.isWatching() || !speedWatchers.isEmpty();
 	}
 
-	public static void watchPhoneInput(Object owner, Context context) {
-		inputWatchers.add(owner);
+	public static void watchSpeed(Object owner, Context context) {
+		speedWatchers.add(owner);
 		speed.start(context.getApplicationContext());
 	}
 
-	public static void unwatchPhoneInput(Object owner, Context context) {
-		if (inputWatchers.remove(owner) && hosts.isEmpty() && !isSpeedNeededElsewhere()) {
+	public static void unwatchSpeed(Object owner, Context context) {
+		if (speedWatchers.remove(owner) && hosts.isEmpty() && !isSpeedNeededElsewhere()) {
 			speed.stop(context.getApplicationContext());
 		}
+	}
+
+	/** The measured speed, NaN while it is not known. */
+	public static float speedKmh() {
+		return speed.kmh();
+	}
+
+	/** Above the picture lock speed, as far as the last confident fixes tell. */
+	public static boolean isDriving() {
+		return speed.isDriving();
+	}
+
+	/** About where the car is, for the weather only: latitude and longitude, or null. */
+	@Nullable
+	public static double[] roughPosition() {
+		return speed.roughPosition();
 	}
 
 	/** Whether a touch on the mirrored phone picture may reach the phone right now. */
@@ -166,13 +184,17 @@ public final class DriveGuard implements Runnable {
 		uncover();
 		coverEpoch++;
 		Context ctx = activity.getContext();
+		// Opaque from the first moment: the picture below must not be seen, whatever is drawn on top.
+		FrameLayout screen = new FrameLayout(ctx);
+		screen.setId(R.id.drive_cover);
+		screen.setBackgroundColor(0xFF050F0C);
+		screen.setClickable(true);
+		screen.setFocusable(true);
+		CinemaOverlay cinema = activity.getCinema();
+		if (cinema != null) addRoad(ctx, screen, cinema.road());
 		LinearLayout panel = new LinearLayout(ctx);
-		panel.setId(R.id.drive_cover);
 		panel.setOrientation(LinearLayout.VERTICAL);
 		panel.setGravity(Gravity.CENTER);
-		panel.setBackgroundColor(Color.BLACK);
-		panel.setClickable(true);
-		panel.setFocusable(true);
 		panel.addView(text(ctx, switch (reason) {
 			case NO_PERMISSION -> R.string.drive_blocked_permission;
 			default -> R.string.drive_blocked_fast;
@@ -194,15 +216,37 @@ public final class DriveGuard implements Runnable {
 					() -> DrivePermissionActivity.open(ctx)));
 		}
 		// The car screen's own keys stay above the cover and lead away from the picture.
-		CinemaOverlay cinema = activity.getCinema();
 		if (cinema == null) panel.addView(button(ctx, R.string.drive_go_home, this::goHome));
 
-		if (attach(panel, false)) {
-			cover = panel;
+		FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+		if (cinema != null) {
+			// The note stays above the road's car.
+			place.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+			place.topMargin = dp(ctx, 12);
+			GradientDrawable shade = new GradientDrawable();
+			shade.setColor(0xCC0A1712);
+			shade.setCornerRadius(dp(ctx, 24));
+			panel.setBackground(shade);
+		}
+		screen.addView(panel, place);
+
+		if (attach(screen, false)) {
+			cover = screen;
 			coverVerdict = reason;
-			panel.requestFocus();
+			screen.requestFocus();
 			if (cinema != null) cinema.onCoverChanged(true);
 		}
+	}
+
+	/** The same moving road as on the idle screen; a still picture until it is drawn. */
+	private static void addRoad(Context ctx, FrameLayout screen, RoadView road) {
+		ImageView still = new ImageView(ctx);
+		still.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		still.setImageResource(R.drawable.cinema_backdrop);
+		screen.addView(still, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+				ViewGroup.LayoutParams.MATCH_PARENT));
+		road.moveTo(screen, 1, null);
 	}
 
 	private void goHome() {

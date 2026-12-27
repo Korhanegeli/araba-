@@ -9,4 +9,7 @@
     <string name="cinema_failed">The list could not be opened. Check the internet connection and tap here.</string>
     <string name="cinema_playing">Playing</string>
     <string name="cinema_seek">Position</string>
+    <string name="cinema_stations">Stations</string>
+    <string name="cinema_empty_radio">No stations here.</string>
+    <string name="cinema_live_radio">Live radio</string>
 </resources>
