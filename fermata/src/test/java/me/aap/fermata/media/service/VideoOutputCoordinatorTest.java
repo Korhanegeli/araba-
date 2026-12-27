@@ -56,6 +56,59 @@ public class VideoOutputCoordinatorTest {
 		assertNull(coordinator.getSelected());
 	}
 
+	@Test public void mirroredScreenGetsThePicture() throws Exception {
+		var coordinator = new VideoOutputCoordinator();
+		VideoView phone = view();
+		coordinator.add(phone, 1, me.aap.fermata.ui.policy.RuntimeHostMode.PHONE);
+		coordinator.selectHost(me.aap.fermata.ui.policy.RuntimeHostMode.MIRROR);
+		assertSame(phone, coordinator.getSelected());
+	}
+
+	@Test public void newCarScreenGetsThePictureOfWhatPlaysInTheCar() throws Exception {
+		var connection = me.aap.fermata.auto.AutomotiveConnectionState.get();
+		var controller = me.aap.fermata.auto.AutomotiveNavigationController.get();
+		var opened = me.aap.fermata.auto.AutomotiveNavigationController.OpenResult.OPENED;
+		me.aap.fermata.auto.AutomotiveNavigationController.Navigator first =
+				(id, guard) -> me.aap.utils.async.Completed.completed(opened);
+		me.aap.fermata.auto.AutomotiveNavigationController.Navigator second =
+				(id, guard) -> me.aap.utils.async.Completed.completed(opened);
+		var car = me.aap.fermata.ui.policy.RuntimeHostMode.AA_PROJECTION;
+		var coordinator = new VideoOutputCoordinator();
+		VideoView oldScreen = view(), newScreen = view();
+		connection.connectionChanged(true);
+		controller.register(first);
+		try {
+			assertTrue(coordinator.admit(
+					new me.aap.fermata.auto.OpenOnCarMediaRouting.Admission(car, () -> true)));
+			assertTrue(coordinator.commitAdmission());
+			coordinator.add(oldScreen, 0, car);
+			assertSame(oldScreen, coordinator.getSelected());
+
+			controller.unregister(first);
+			coordinator.remove(oldScreen);
+			controller.register(second);
+			coordinator.add(newScreen, 0, car);
+			assertNull(coordinator.getSelected());
+			coordinator.refresh(car);
+			assertSame(newScreen, coordinator.getSelected());
+			assertTrue(coordinator.isAdmissionCurrent());
+		} finally {
+			controller.unregister(second);
+			connection.connectionChanged(false);
+		}
+	}
+
+	@Test public void phonePlaybackIsNotPulledIntoTheCar() throws Exception {
+		var coordinator = new VideoOutputCoordinator();
+		VideoView phone = view(), car = view();
+		coordinator.admit(new me.aap.fermata.auto.OpenOnCarMediaRouting.Admission(
+				me.aap.fermata.ui.policy.RuntimeHostMode.PHONE, () -> true));
+		coordinator.add(phone, 1, me.aap.fermata.ui.policy.RuntimeHostMode.PHONE);
+		coordinator.add(car, 0, me.aap.fermata.ui.policy.RuntimeHostMode.AA_PROJECTION);
+		coordinator.refresh(me.aap.fermata.ui.policy.RuntimeHostMode.AA_PROJECTION);
+		assertSame(phone, coordinator.getSelected());
+	}
+
 	@Test public void sameHostPriorityRemainsAndSelectingSameHostDoesNotRebind() throws Exception {
 		var coordinator = new VideoOutputCoordinator();
 		List<VideoView> bindings = new ArrayList<>();

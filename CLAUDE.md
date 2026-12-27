@@ -41,7 +41,8 @@
   Maps stays on the second screen. TV went black after another app was open, because Android Auto
   pauses and resumes `MainCarActivity` and every pause raised the registration generation in
   `AutomotiveNavigationController`, so all later engine callbacks were rejected. It is raised only for
-  a different navigator now; do not tie admissions to pause/resume again.
+  a different navigator now; do not tie admissions to pause/resume again. A car screen that is made
+  anew takes over what plays in the car (`VideoOutputCoordinator.refresh`), never what the phone plays.
 - Live TV (`modules/exoplayer`, `LiveRecovery`): stations keep 1 to 45 minutes, so a channel starts
   about 50 s behind the newest picture and loads that reserve (short losses are not seen); after an
   error, a busy server (5xx) or 15 s without any new data the same channel is loaded again for minutes
@@ -68,9 +69,11 @@
   --ez boreal_car_preview true` (used by `scripts/boreal_smoke.py`). CI builds and
   signs; for a quick look without CI, Gradle also works in the agent sandbox with a Maven mirror and
   the emulator with `ANDROID_I_WANT_MY_TCG=yes` (slow, and its ATD image never shows video).
-  The CI emulator draws channels black in screenshots too: `frames()` in the smoke test counts the
-  pictures that reach the screen instead. YouTube asks CI's addresses to sign in ("not a bot"), so its
-  playback usually cannot be checked there.
+  `frames()` in the smoke test counts the pictures of a channel that reach the screen. Until 27 Dec 2026
+  the preview showed every channel black, because a mirrored screen was never chosen as output
+  (`VideoOutputCoordinator.select`). YouTube asks CI's addresses to sign in or to solve a captcha: its
+  playback cannot be checked there; do not work around that. On a fresh emulator Play services update
+  themselves once and Android then closes every app that uses them: not a crash of Boreal.
 - Look (phone): dark green themes in `values/theme_{dark,light}.xml`, default follows the system day/night
   setting. Emblem: dark green "B" with a cut-out cedar on a pale mist plate (`boreal_emblem`,
   `dem_mark*`, `dem_icon_bg`, `notification`).

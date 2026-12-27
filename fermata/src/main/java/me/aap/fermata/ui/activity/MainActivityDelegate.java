@@ -70,6 +70,7 @@ import me.aap.fermata.addon.AddonCapability;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.AddonState;
 import me.aap.fermata.addon.FermataAddon;
+import me.aap.fermata.auto.AutomotiveNavigationController;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.engine.MediaEngineManager;
 import me.aap.fermata.media.lib.AtvInterface;
@@ -167,6 +168,12 @@ public class MainActivityDelegate extends ActivityDelegate
 	private final long diagnosticsActivityId = AsyncOperationController.DiagnosticsObserver.nextId();
 	private long hostRelaunchGeneration;
 	private boolean hostResumed;
+	/** Android Auto may report its connection only after the car screen is there. */
+	private final AutomotiveNavigationController.ReadinessListener carReadiness =
+			(available, epoch) -> {
+				if (available) getMediaSessionCallback().getVideoOutputCoordinator()
+						.refresh(RuntimeHostMode.AA_PROJECTION);
+			};
 
 	public MainActivityDelegate(AppActivity activity, FermataServiceUiBinder binder) {
 		super(activity);
@@ -480,7 +487,9 @@ public class MainActivityDelegate extends ActivityDelegate
 		hostResumed = true;
 		getMediaSessionCallback().getHardwareInputRouter().onHostResumed(this);
 		me.aap.fermata.drive.DriveGuard.onHostResumed(this);
-		getMediaSessionCallback().getVideoOutputCoordinator().refresh();
+		getMediaSessionCallback().getVideoOutputCoordinator().refresh(getRuntimeHostMode());
+		if (getRuntimeHostMode().isProjection()) AutomotiveNavigationController.get()
+				.addReadinessListener(carReadiness);
 		super.onActivityResume();
 		AsyncOperationController.DiagnosticsObserver.activity(
 				AsyncOperationController.DiagnosticsObserver.ActivityEvent.RESUMED,
@@ -501,6 +510,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	@Override
 	public void onActivityPause() {
 		hostResumed = false;
+		AutomotiveNavigationController.get().removeReadinessListener(carReadiness);
 		getMediaSessionCallback().getHardwareInputRouter().onHostPaused(this);
 		me.aap.fermata.drive.DriveGuard.onHostPaused(this);
 		voiceInteraction.onHostPaused();

@@ -84,8 +84,19 @@ public final class VideoOutputCoordinator {
 
 	public RuntimeHostMode getHost() { return requestedHost; }
 
-	/** The car screen is in front again: its picture may have come back before that was known. */
-	public void refresh() { reconcile(); }
+	/**
+	 * This screen is in front again: its picture may have come back before that was known. What was
+	 * started in the car goes on there with a picture, also when Android Auto made a new car screen or
+	 * a new connection meanwhile; what was started on the phone stays on the phone.
+	 */
+	public void refresh(RuntimeHostMode host) {
+		if ((host == RuntimeHostMode.AA_PROJECTION) && (admission != null) &&
+				(admission.target() == host) && !admission.canAttach()) {
+			var next = new me.aap.fermata.auto.OpenOnCarMediaRouting.Admission(host, () -> true);
+			if (next.canAttach() && next.commit() && admit(next)) return;
+		}
+		reconcile();
+	}
 
 	void remove(VideoView view) {
 		boolean removed = targets.removeIf(target -> target.view == view);
@@ -214,7 +225,9 @@ public final class VideoOutputCoordinator {
 		if (!hostCurrent.getAsBoolean()) return null;
 		Registration selected = null;
 		for (Registration target : targets) {
-			if ((requestedHost != null) && (requestedHost != target.host)) continue;
+			// Mirroring shows the phone's own screen: only the projected car screen is another place.
+			if ((requestedHost != null) && (requestedHost.isProjection() != target.host.isProjection()))
+				continue;
 			if ((requestedHost == RuntimeHostMode.AA_PROJECTION) &&
 					(requestedHostLease != Long.MIN_VALUE) &&
 					(target.hostLease != requestedHostLease)) continue;
