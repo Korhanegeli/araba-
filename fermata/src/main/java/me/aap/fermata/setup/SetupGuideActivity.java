@@ -157,7 +157,7 @@ public class SetupGuideActivity extends AppCompatActivity {
 		((TextView) findViewById(R.id.setup_body)).setText(s.body);
 		// Text comes first where there is little height.
 		boolean tall = getResources().getConfiguration().screenHeightDp >= 560;
-		findViewById(R.id.setup_picture).setVisibility((step == 0) && tall ? View.VISIBLE : View.GONE);
+		findViewById(R.id.setup_picture).setVisibility((step < 0) && tall ? View.VISIBLE : View.GONE);
 		showStatus(s);
 		bindAction(findViewById(R.id.setup_action), s, s.action, false);
 		bindAction(findViewById(R.id.setup_action_second), s, s.secondAction, true);
