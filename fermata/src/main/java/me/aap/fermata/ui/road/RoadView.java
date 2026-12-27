@@ -166,7 +166,10 @@ public final class RoadView extends FrameLayout {
 			w.addJavascriptInterface(new Page(w), "BorealHost");
 			web = w;
 			addView(w, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-			w.loadUrl("https://" + HOST + ROOT + "index.html");
+			// The emulator has no graphics chip; there the preview may ask for a few small pictures only.
+			boolean slow = activity.getAppActivity().getIntent() != null &&
+					activity.getAppActivity().getIntent().getBooleanExtra("boreal_road_slow", false);
+			w.loadUrl("https://" + HOST + ROOT + (slow ? "index.html?slow" : "index.html"));
 		} catch (RuntimeException ex) {
 			// No usable WebView on this phone: the still picture stays.
 			failures = MAX_FAILURES;

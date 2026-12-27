@@ -230,8 +230,6 @@ def road():
     time.sleep(5)
     show('10-car-road')
     print('tones of the road picture:', colours())
-    print('the road said:', [line[-160:] for line in adb('logcat', '-d', check=False).splitlines()
-                            if 'The road' in line or 'CONSOLE' in line and 'yol/' in line][-6:])
     assert colours() > 60, 'the road is not drawn'
     alive('road')
     radio = {'text': labels('strings.xml', 'addon_name_radio')}
@@ -277,10 +275,10 @@ def car_screen():
     adb('shell', 'wm', 'size', '720x1280')
     adb('shell', 'wm', 'density', '160')
 
-    def start():
+    def start(*extra):
         adb('shell', 'am', 'force-stop', PKG)
         adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
-            '--ez', 'boreal_car_preview', 'true')
+            '--ez', 'boreal_car_preview', 'true', *extra)
         time.sleep(8)
         car_wait('car-bar', ident='cinema_bar')
 
@@ -388,6 +386,30 @@ def car_screen():
     adb('shell', 'cmd', 'uimode', 'night', 'no')
     start()
     show('18-car-home-day')
+    # The moving road itself. This device has no graphics chip, so a few small pictures a second.
+    start('--ez', 'boreal_road_slow', 'true')
+    time.sleep(20)
+    car_tap('road-radio-key', lambda: find(nodes(), text={'Kral FM'}) is not None, 1,
+            text=labels('strings.xml', 'addon_name_radio'))
+    car_tap('road-station', is_playing, 30, text={'Kral FM', 'Power Türk'})
+    wait_shown('road-alone', 'cinema_bar', False, 60)
+    time.sleep(10)
+    show('20-road-radio')
+    print('road with the radio on, changed %:', changed(2))
+    car = Drive(46)
+    car.start()
+    time.sleep(25)
+    show('21-road-drive')
+    moving = changed(2)
+    print('road at 46 km/h, changed %:', moving)
+    car.kmh = 0
+    time.sleep(12)
+    show('22-road-stands')
+    car.on = False
+    print('the road said:', [line[-160:] for line in adb('logcat', '-d', check=False).splitlines()
+                            if 'The road' in line][-6:])
+    alive('moving road')
+    assert moving > 5, 'the road does not move'
     alive('car screen')
     adb('shell', 'am', 'force-stop', PKG)
     adb('shell', 'wm', 'size', 'reset')
