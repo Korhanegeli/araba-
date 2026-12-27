@@ -50,12 +50,21 @@ def wait_fragment(fragment, timeout):
 
 def tap_exact(label, timeout=30):
     deadline = time.time() + timeout
+    last_nodes = []
     while time.time() < deadline:
         root = ui_tree()
+        last_nodes = [
+            (node.attrib.get("text", ""), node.attrib.get("content-desc", ""),
+             node.attrib.get("bounds", ""), node.attrib.get("clickable", ""))
+            for node in root.iter("node")
+        ]
+        wanted = " ".join(label.split()).casefold()
         for node in root.iter("node"):
-            if node.attrib.get("text", "").strip() == label:
+            text = " ".join(node.attrib.get("text", "").split()).casefold()
+            desc = " ".join(node.attrib.get("content-desc", "").split()).casefold()
+            if wanted in text or wanted in desc:
                 match = re.fullmatch(
-                    r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
+                    r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",
                     node.attrib.get("bounds", "")
                 )
                 if match:
@@ -67,7 +76,10 @@ def tap_exact(label, timeout=30):
                     )
                     return
         time.sleep(2)
-    raise RuntimeError("Tıklanacak düğme bulunamadı: " + label)
+    raise RuntimeError(
+        "Tıklanacak düğme bulunamadı: " + label +
+        " | Son UI düğümleri: " + repr(last_nodes[:35])
+    )
 
 tap_exact("TAM TARAMA BAŞLAT")
 wait_fragment("Tarama tamamlandı", 300)
