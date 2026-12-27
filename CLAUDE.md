@@ -52,12 +52,13 @@
   video left for the TV and plays it. Netflix and Prime Video keep the place in the account.
 - "Boreal Medya" stays in the APK (listing, steering keys, player card) although the owner has no use
   for it: he can hide it in Android Auto's launcher settings. Do no work on it.
-- Installing (owner's phone runs Xiaomi HyperOS): his phone refuses an update over the installed Boreal
-  with "Paket geçersiz göründüğünden uygulama yüklenemedi", from the file manager and from KingInstaller
-  (27 Dec 2026, build 100 over 94), although file and signature are fine and the same update installs with
-  adb on Android 14 and 15 emulators; cause unknown. What worked for him (build 94): delete the old Boreal,
-  then open the APK normally; Android Auto listed it afterwards. Say that with every APK link, and that
-  sign-ins and the exact location permission must be given again (no permission: no picture in the car).
+- Installing (owner's phone runs Xiaomi HyperOS): "Paket geçersiz göründüğünden uygulama yüklenemedi" on
+  27 Dec 2026 was most likely a damaged download (weak Wi-Fi in the car): the same build 100, downloaded
+  again, installed at once. A damaged APK still shows its name and icon, only the signature check fails.
+  So first have him delete the file and download it again on a good connection; do not send him through
+  KingInstaller or let him delete the installed app. Whether updates over the old version work on his
+  phone is not known yet (he had deleted the old one); they do on Android 14, 15 and 16 emulators.
+  After deleting the app the sign-ins and the exact location permission are gone (no picture without it).
 - Channels: `tv/turkiye.m3u` on branch `boreal` (read by the app once a day, so fix dead addresses
   there, no new APK needed): only the broadcasters' own free streams. Seeded as the first TV list.
   The same file is packed into the APK (`sourceSets.main.assets`, `BundledChannels`) and used at once
