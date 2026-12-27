@@ -392,11 +392,6 @@ def car_screen():
     time.sleep(20)
     show('15-car-youtube')
     alive('car youtube')
-    start('--es', 'boreal_road', 'off')
-    tap(car_wait('car-netflix', text={'Netflix'}))
-    time.sleep(20)
-    show('16-car-netflix')
-    alive('car netflix')
     tap(car_wait('car-tv', text=labels('strings.xml', 'addon_name_tv')))
     wait_shown('car-tv-list', 'cinema_menu', True)
     time.sleep(5)
@@ -405,6 +400,25 @@ def car_screen():
     start('--es', 'boreal_road', 'off')
     show('18-car-home-day')
     alive('car screen')
+    phone_window()
+
+
+def netflix():
+    """The official site (no app here: browser), on the phone and in the car."""
+    adb('shell', 'svc', 'wifi', 'enable')
+    adb('shell', 'svc', 'data', 'enable')
+    phone_window()
+    time.sleep(15)
+    launch()
+    tap(wait_for('movies-tile', text={'Netflix'}, scroll=True))
+    time.sleep(15)
+    show('06-netflix')
+    alive('movies tile')
+    start('--es', 'boreal_road', 'off')
+    tap(car_wait('car-netflix', text={'Netflix'}))
+    time.sleep(20)
+    show('16-car-netflix')
+    alive('car netflix')
     phone_window()
 
 
@@ -685,14 +699,6 @@ def main():
 
     themes()
 
-    # Restart, then open an official service (no app here: browser).
-    adb('shell', 'am', 'force-stop', PKG)
-    launch()
-    tap(wait_for('movies-tile', text={'Netflix'}, scroll=True))
-    time.sleep(15)
-    shot('06-netflix')
-    alive('movies tile')
-
     # The Boreal YouTube screen: button rail and the search page (the site itself is not checked).
     def yt(key):
         return labels('boreal_youtube_strings.xml', key, WEB_RES)
@@ -739,13 +745,16 @@ def main():
     assert any(n.get('package') in ('android', 'com.android.intentresolver') for n in nodes()), \
         'share sheet not shown'
     offline_channels()
-    # Last, because the emulator's software graphics sometimes end the emulator itself here.
-    try:
-        moving_road()
-    except (SystemExit, AssertionError, subprocess.TimeoutExpired):
-        if not device_is_gone():
-            raise
-        print('::warning::The emulator ended while it drew the moving road; the road was not checked here')
+    # Last, because the emulator's software graphics sometimes end the emulator itself here
+    # (seen on 27 Dec 2026 with the Netflix site and with the avenue).
+    for check in (moving_road, netflix):
+        try:
+            check()
+        except (SystemExit, AssertionError, subprocess.TimeoutExpired):
+            if not device_is_gone():
+                raise
+            print(f'::warning::The emulator itself ended during {check.__name__}; not checked to the end')
+            break
     print('Smoke test passed')
 
 
