@@ -539,8 +539,17 @@ def dump_log():
     print('--- pid ---', adb('shell', 'pidof', PKG, check=False).strip())
 
 
+def page_light(name):
+    """Lightness of the page's own colour, read left of the bottom menu."""
+    from PIL import Image
+    image = Image.open(out / f'{name}.png').convert('L')
+    return image.getpixel((4, int(image.height * 0.93)))
+
+
 def themes():
     """Every theme once; the last one stays for the pages and the car screen that follow."""
+    # Night mode of the phone: a light theme must stay light in it.
+    adb('shell', 'cmd', 'uimode', 'night', 'yes')
     adb('shell', 'am', 'force-stop', PKG)
     launch()
     for name in ('aurora', 'moon', 'ankara', 'winter', 'carbon', 'steppe', 'sunset'):
@@ -560,6 +569,10 @@ def themes():
         time.sleep(2)
         show(f'05-theme-{name}')
         alive(f'theme {name}')
+        page = page_light(f'05-theme-{name}')
+        print('theme', name, 'lightness of the page', page)
+        assert (page > 200) if name in ('winter', 'steppe') else (page < 60), f'{name} has the wrong colours'
+    adb('shell', 'cmd', 'uimode', 'night', 'auto', check=False)
 
 
 def launch():

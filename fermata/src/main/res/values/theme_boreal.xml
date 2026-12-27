@@ -157,6 +157,8 @@
         <item name="borealHero">@drawable/theme_winter</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
         <item name="android:isLightTheme" tools:targetApi="q">true</item>
+        <!-- Light by choice: a phone in night mode must not turn it dark. -->
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
         <item name="popupMenuStyle">@style/AppTheme.Light.PopupMenuStyle</item>
     </style>
 
@@ -191,6 +193,8 @@
         <item name="borealHero">@drawable/theme_steppe</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
         <item name="android:isLightTheme" tools:targetApi="q">true</item>
+        <!-- Light by choice: a phone in night mode must not turn it dark. -->
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
         <item name="popupMenuStyle">@style/AppTheme.Light.PopupMenuStyle</item>
     </style>
 

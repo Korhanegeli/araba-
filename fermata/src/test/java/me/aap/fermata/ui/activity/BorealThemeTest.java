@@ -106,6 +106,15 @@ public class BorealThemeTest {
 	}
 
 	@Test
+	public void lightThemesStayLightOnAPhoneInNightMode() throws Exception {
+		for (Map.Entry<String, Map<String, String>> e : styles().entrySet()) {
+			boolean light = luminance(color(e.getValue(), "android:colorBackground")) > 0.5;
+			assertEquals(e.getKey(), light ? "true" : null, e.getValue().get("android:isLightTheme"));
+			assertEquals(e.getKey(), light ? "false" : null, e.getValue().get("android:forceDarkAllowed"));
+		}
+	}
+
+	@Test
 	public void wordsReadOnTheCarKeys() {
 		for (BorealTheme t : BorealTheme.values()) {
 			reads(t + " words", 0xFFF4F8F6, t.carPanel);
