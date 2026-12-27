@@ -2,7 +2,7 @@
 {
 	const $ = i => document.getElementById(i), cv = $('cv'), g = cv.getContext('2d'), sky = $('sky'), old = $('old'), og = old.getContext('2d'), host = window.BorealHost || { ready() {}, failed() {} };
 	const want = { land: 'coast', hour: 'day', air: 'clear', speed: 0, known: false, radio: '', live: '', up: 0 };
-	let wide = 0, high = 0, pw = 1, ph, V = null, scene = '', turn = 0, cross = 0, last = 0, heardAt = 0, running = false, slow = 0, quality = 1, asked = 0, shown = false;
+	let wide = 0, high = 0, pw = 1, ph, V = null, scene = '', turn = 0, cross = 0, last = 0, heardAt = 0, running = false, slow = 0, lag = 34, quality = 1, asked = 0, shown = false;
 	S.app = true;
 	const fail = e => { running = false; host.failed(String(e && e.message || e).slice(0, 200)); };
 
@@ -13,12 +13,13 @@
 			V = next; ph.keep(keep); for (const k in PICS) if (!keep.includes(k)) delete PICS[k]; S.puffs = []; S.sprays = []; S.next = 1.6; if (running) tick();
 		} catch (e) { if (V && me === turn) scene = ''; else if (!V) fail(e); }
 	};
-	const size = () => { const r = $('pic').getBoundingClientRect(); pw = r.width || 1; wide = Math.max(0, r.width - innerWidth) / 2; high = Math.max(0, r.height - innerHeight) / 2; const w = Math.round(clamp(r.width * Math.min(2, devicePixelRatio || 1), 640, 1280) * quality); if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * 9 / 16); const s = Math.round(clamp(w * .85, 480, 1152)); sky.width = s; sky.height = Math.round(s * 9 / 16); } };
+	const size = () => { const r = $('pic').getBoundingClientRect(); pw = r.width || 1; wide = Math.max(0, r.width - innerWidth) / 2; high = Math.max(0, r.height - innerHeight) / 2; const w = Math.round(clamp(r.width * Math.min(2, devicePixelRatio || 1), 640, 1280) * quality); if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * 9 / 16); const s = Math.round(clamp(w * .85, 256, 1152)); sky.width = s; sky.height = Math.round(s * 9 / 16); } };
 	const frame = now => {
 		if (!running) return; asked = requestAnimationFrame(frame); if (!V || now - last < 30) return; // thirty pictures a second are enough
 		const real = now - last, dt = clamp(real / 1000, 0, .1); last = now;
-		// A slow phone gets a slightly smaller picture instead of a stuttering one.
-		if (real < 400) slow += ((real > 48 ? 1 : 0) - slow) * .04; if (slow > .6 && quality > .5) { quality -= .16; slow = 0; size(); }
+		// A slow phone gets a smaller picture instead of a stuttering one; a very slow one keeps the still.
+		if (real < 4000) { slow += ((real > 48 ? 1 : 0) - slow) * (real > 120 ? .15 : .04); lag += (real - lag) * .08; }
+		if (slow > .6 && quality > .4) { quality -= .16; slow = 0; lag = 34; size(); } else if (quality <= .4 && lag > 220) return fail('too slow');
 		if (now - heardAt > 600) S.heard = null; S.known = want.known ? 1 : 0; S.left = wide / pw * W; S.up += ((want.up + high) / pw * W - S.up) * Math.min(1, dt * 7);
 		step(dt, want.speed, !!want.radio, V); for (const c of TRAFFIC) { c.s -= c.v * dt; if (c.s - S.pos < -8 || c.s - S.pos > 420) c.s = S.pos + 250 + rnd(S.t, c.c) * 150; }
 		g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); draw(g, V); ph.draw(V, S, ox, oy);

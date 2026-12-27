@@ -178,7 +178,9 @@ public final class RoadView extends FrameLayout {
 
 	private void failed(@Nullable String why) {
 		Log.e("The road stopped: ", why);
-		failures++;
+		// A phone that is too slow for it stays too slow.
+		if ("too slow".equals(why)) failures = MAX_FAILURES;
+		else failures++;
 		release();
 		if (visible) handler.postDelayed(() -> {
 			if (visible && (web == null)) create();

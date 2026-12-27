@@ -159,6 +159,21 @@ def car_wait(step, ident=None, text=None, tries=14):
     raise SystemExit(f'{step}: {ident or text} not found')
 
 
+def car_tap(step, check, seconds=20, **what):
+    """Taps a key or a row; again when the list stepped aside at the very same moment."""
+    for _ in range(4):
+        tap(car_wait(step, **what))
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            if check():
+                return
+            time.sleep(1)
+    show('failure-' + step)
+    dump_nodes('failure-' + step)
+    dump_log()
+    raise SystemExit(f'{step}: tapping {what} had no effect')
+
+
 def picture():
     from io import BytesIO
     from PIL import Image
@@ -215,10 +230,12 @@ def road():
     time.sleep(5)
     show('10-car-road')
     print('tones of the road picture:', colours())
+    print('the road said:', [line[-160:] for line in adb('logcat', '-d', check=False).splitlines()
+                            if 'The road' in line or 'CONSOLE' in line and 'yol/' in line][-6:])
     assert colours() > 60, 'the road is not drawn'
     alive('road')
-    tap(car_wait('car-radio-key', text=labels('strings.xml', 'addon_name_radio')))
-    wait_shown('car-stations', 'cinema_menu', True)
+    radio = {'text': labels('strings.xml', 'addon_name_radio')}
+    car_tap('car-radio-key', lambda: find(nodes(), text={'Kral FM'}) is not None, 1, **radio)
     playing = False
     for name in ('Kral FM', 'Power Türk', 'Süper FM', 'Best FM'):
         tap(car_wait('car-station', text={name}))
@@ -230,7 +247,7 @@ def road():
             break
         print('no sound, next station', name)
         if find(nodes(), text={name}) is None:
-            tap(car_wait('car-radio-key', text=labels('strings.xml', 'addon_name_radio')))
+            car_tap('car-radio-key', lambda: is_shown('cinema_menu'), **radio)
     show('11-car-stations')
     if not playing:
         dump_log()
@@ -265,7 +282,7 @@ def car_screen():
         adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
             '--ez', 'boreal_car_preview', 'true')
         time.sleep(8)
-        wait_for('car-bar', ident='cinema_bar')
+        car_wait('car-bar', ident='cinema_bar')
 
     start()
     car_wait('car-menu', ident='cinema_menu_title')
@@ -277,10 +294,10 @@ def car_screen():
     road()
 
     # The ready made channel list.
-    tap(car_wait('car-tv-key', text=labels('strings.xml', 'addon_name_tv')))
-    tap(car_wait('car-channel', text={'2. ATV', 'ATV'}))
+    television = {'text': labels('strings.xml', 'addon_name_tv')}
+    car_tap('car-tv-key', lambda: find(nodes(), text={'2. ATV', 'ATV'}) is not None, 1, **television)
     # No location permission yet: the picture must be covered, the keys stay usable.
-    wait_shown('car-cover', 'drive_cover', True)
+    car_tap('car-cover', lambda: is_shown('drive_cover'), text={'2. ATV', 'ATV'})
     wait_shown('car-cover-keys', 'cinema_bar', True)
     wait_shown('car-cover-menu', 'cinema_menu', False)
     show('12-car-cover')
@@ -342,9 +359,9 @@ def car_screen():
     show('14-car-speed-cover')
     print('covered while driving, changed %:', changed(0.7))
     # The radio is one touch away while the car drives.
-    tap(car_wait('car-speed-radio', text=labels('strings.xml', 'addon_name_radio')))
-    wait_shown('car-speed-uncover', 'drive_cover', False)
-    tap(car_wait('car-speed-station', text={'Power Türk', 'Kral FM', 'Süper FM'}))
+    car_tap('car-speed-radio', lambda: not is_shown('drive_cover') and is_shown('cinema_menu'),
+            text=labels('strings.xml', 'addon_name_radio'))
+    car_tap('car-speed-station', is_playing, 30, text={'Power Türk', 'Kral FM', 'Süper FM'})
     wait_shown('car-speed-radio-alone', 'cinema_bar', False, 60)
     time.sleep(3)
     show('14-car-speed-radio')
@@ -353,8 +370,7 @@ def car_screen():
     car.on = False
     show('14-car-standing')
     alive('driving')
-    tap(car_wait('car-tv-again', text=labels('strings.xml', 'addon_name_tv')))
-    wait_shown('car-back', 'cinema_menu', True)
+    car_tap('car-tv-again', lambda: is_shown('cinema_menu'), **television)
 
     tap(car_wait('car-youtube', text={'YouTube'}))
     time.sleep(20)
@@ -395,8 +411,8 @@ def offline_channels():
     time.sleep(8)
     car_wait('offline-channel', text={'2. ATV', 'ATV'})
     show('19-car-offline')
-    tap(car_wait('offline-radio', text=labels('strings.xml', 'addon_name_radio')))
-    car_wait('offline-station', text={'Kral FM'})
+    car_tap('offline-radio', lambda: find(nodes(), text={'Kral FM'}) is not None, 1,
+            text=labels('strings.xml', 'addon_name_radio'))
     alive('offline channels')
     adb('shell', 'wm', 'size', 'reset')
     adb('shell', 'wm', 'density', 'reset')
