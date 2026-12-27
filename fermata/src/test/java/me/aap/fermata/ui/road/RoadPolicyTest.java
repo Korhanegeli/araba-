@@ -40,10 +40,36 @@ public class RoadPolicyTest {
 	}
 
 	@Test
-	public void snowHasOneRoad() {
-		assertEquals("coast", RoadPolicy.land(0, "clear"));
-		assertEquals("city", RoadPolicy.land(5, "rain"));
-		assertEquals("forest", RoadPolicy.land(0, "snow"));
+	public void inTownItIsAlwaysTheTown() {
+		RoadPolicy.Land land = new RoadPolicy.Land(0);
+		assertEquals("city", land.name("clear"));
+		// An hour of stop and go, with a short sprint on the ring road.
+		for (int i = 0; i < 60; i++) {
+			drive(land, 45, 40);
+			drive(land, 0, 20);
+			if (i % 10 == 0) drive(land, 98, 30);
+			assertEquals("city", land.name("rain"));
+		}
+		assertEquals("forest", land.name("snow"));
+	}
+
+	@Test
+	public void outsideCoastAndForestTakeTurns() {
+		RoadPolicy.Land land = new RoadPolicy.Land(0);
+		drive(land, 115, 95);
+		assertEquals("coast", land.name("clear"));
+		drive(land, 0, 600); // a rest beside the road changes nothing
+		assertEquals("coast", land.name("clear"));
+		drive(land, 115, 360);
+		assertEquals("forest", land.name("clear"));
+		drive(land, 50, 60); // a village
+		assertEquals("forest", land.name("clear"));
+		drive(land, 50, 90);
+		assertEquals("city", land.name("clear"));
+	}
+
+	private static void drive(RoadPolicy.Land land, float kmh, int seconds) {
+		for (int i = 0; i < 2 * seconds; i++) land.drive(kmh, 500);
 	}
 
 	@Test

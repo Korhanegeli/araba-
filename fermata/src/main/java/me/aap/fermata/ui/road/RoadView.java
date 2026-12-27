@@ -70,8 +70,7 @@ public final class RoadView extends FrameLayout {
 	private boolean visible;
 	private boolean radio;
 	private int failures;
-	private int land;
-	private long moved;
+	private final RoadPolicy.Land land;
 	private long lastTick;
 	private int raised;
 
@@ -80,9 +79,9 @@ public final class RoadView extends FrameLayout {
 		this.activity = activity;
 		weather = new RoadWeather(activity.getContext().getApplicationContext());
 		SharedPreferences prefs = weather.prefs();
-		// Every start shows another landscape first.
-		land = prefs.getInt("land", -1) + 1;
-		prefs.edit().putInt("land", land % RoadPolicy.LANDS.length).apply();
+		// Every start shows the other landscape first, once the car leaves the town.
+		land = new RoadPolicy.Land(prefs.getInt("land", -1) + 1);
+		prefs.edit().putInt("land", land.turn()).apply();
 		setId(R.id.cinema_road);
 		setFocusable(false);
 		setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
@@ -203,10 +202,7 @@ public final class RoadView extends FrameLayout {
 		long now = SystemClock.elapsedRealtime();
 		long time = System.currentTimeMillis();
 		float kmh = speed.update(DriveGuard.speedKmh(), DriveGuard.isDriving(), now);
-		if ((lastTick != 0) && (kmh > 0) && ((moved += now - lastTick) > RoadPolicy.LAND_MILLIS)) {
-			moved = 0;
-			land++;
-		}
+		if (lastTick != 0) land.drive(kmh, now - lastTick);
 		lastTick = now;
 
 		double[] place = DriveGuard.roughPosition();
@@ -221,7 +217,7 @@ public final class RoadView extends FrameLayout {
 		String air = weather.air(time);
 		JSONObject o = new JSONObject();
 		try {
-			o.put("land", RoadPolicy.land(land, air));
+			o.put("land", land.name(air));
 			o.put("hour", RoadPolicy.hour(latitude, longitude, time));
 			o.put("air", air);
 			o.put("speed", Math.round(kmh * 10) / 10.0);

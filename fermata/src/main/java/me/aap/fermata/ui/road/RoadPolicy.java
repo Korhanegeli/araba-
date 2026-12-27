@@ -7,9 +7,6 @@ final class RoadPolicy {
 	/** Used for the sun until the first position is known: Ankara. */
 	static final double HOME_LATITUDE = 39.9;
 	static final double HOME_LONGITUDE = 32.9;
-	static final String[] LANDS = {"coast", "forest", "city"};
-	/** The landscape changes after this much driving. */
-	static final long LAND_MILLIS = 6 * 60_000L;
 	/** Slower than this is the noise of a standing receiver. */
 	static final float STANDING_KMH = 2.5F;
 	/** A short gap in the reception does not stop the car. */
@@ -48,9 +45,51 @@ final class RoadPolicy {
 				Math.cos(lat) * Math.cos(declination) * Math.cos(local)));
 	}
 
-	/** Snow has its own road through the forest. */
-	static String land(int index, String air) {
-		return SNOW.equals(air) ? "forest" : LANDS[Math.floorMod(index, LANDS.length)];
+	/**
+	 * In town the avenue, outside the coast and the forest in turn (owner's wish, 27 Dec 2026). Told
+	 * from the speed alone: nobody drives through a town at more than ninety for long.
+	 */
+	static final class Land {
+		static final float OUTSIDE_KMH = 90;
+		static final float TOWN_KMH = 70;
+		static final long OUTSIDE_MILLIS = 90_000L;
+		static final long TOWN_MILLIS = 2 * 60_000L;
+		/** The landscape outside changes after this much driving. */
+		static final long TURN_MILLIS = 6 * 60_000L;
+		private static final String[] OUTSIDE = {"coast", "forest"};
+		private boolean outside;
+		private long hint;
+		private long driven;
+		private int turn;
+
+		Land(int turn) {
+			this.turn = Math.floorMod(turn, OUTSIDE.length);
+		}
+
+		/** @param kmh the speed during the last {@code millis}; standing changes nothing */
+		void drive(float kmh, long millis) {
+			if (!(kmh > 0) || (millis <= 0)) return;
+			boolean other = outside ? (kmh < TOWN_KMH) : (kmh > OUTSIDE_KMH);
+			// Overtaking or one slow lorry is not yet another place.
+			hint = other ? hint + millis : Math.max(0, hint - 2 * millis);
+			if (hint >= (outside ? TOWN_MILLIS : OUTSIDE_MILLIS)) {
+				outside = !outside;
+				hint = driven = 0;
+				if (!outside) turn = (turn + 1) % OUTSIDE.length;
+			} else if (outside && ((driven += millis) >= TURN_MILLIS)) {
+				driven = 0;
+				turn = (turn + 1) % OUTSIDE.length;
+			}
+		}
+
+		int turn() {
+			return turn;
+		}
+
+		/** Snow has its own road through the forest. */
+		String name(String air) {
+			return SNOW.equals(air) ? "forest" : outside ? OUTSIDE[turn] : "city";
+		}
 	}
 
 	/** The car of the picture follows the real one, also through a tunnel. */
