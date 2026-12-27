@@ -91,20 +91,34 @@ def is_shown(ident):
     return 'V' in states
 
 
+def frames():
+    """How many new pictures the channel's own surface showed in four seconds, 0 without a surface.
+
+    Read from the system's compositor: the emulator draws the video itself black."""
+    def last():
+        names = set(re.findall(r'SurfaceView\[[^\]]*' + re.escape(PKG) + r'[^\]]*\]\S*',
+                               adb('shell', 'dumpsys', 'SurfaceFlinger', '--list', check=False)))
+        found = {}
+        for name in names:
+            text = adb('shell', f"dumpsys SurfaceFlinger --latency '{name}'", check=False)
+            times = [int(line.split()[1]) for line in text.splitlines() if len(line.split()) == 3]
+            found[name] = [t for t in times if 0 < t < 2 ** 62]
+        return found
+
+    before = last()
+    time.sleep(4)
+    now = last()
+    return max([len([t for t in times if t > max(before.get(name) or [0])])
+                for name, times in now.items()] or [0])
+
+
 def moves(seconds):
-    """Whether the picture on the screen changes, as it does while a channel really plays."""
-    from io import BytesIO
-    from PIL import Image, ImageChops, ImageStat
-
-    def grab():
-        image = Image.open(BytesIO(adb('exec-out', 'screencap', '-p', binary=True))).convert('L')
-        return image.crop((80, 80, image.width - 20, image.height - 100)).resize((160, 90))
-
+    """Whether a channel really plays: new pictures keep arriving on the screen."""
     deadline = time.time() + seconds
     while time.time() < deadline:
-        first = grab()
-        time.sleep(2)
-        if ImageStat.Stat(ImageChops.difference(first, grab())).mean[0] > 0.4:
+        count = frames()
+        if count > 20:
+            print('new pictures in 4 s:', count)
             return True
     return False
 
@@ -150,7 +164,7 @@ def car_screen():
     for ident in ('persistent_home_button', 'control_panel', 'tool_bar', 'dashboard_list'):
         assert find(tree, ident) is None, f'{ident} is on the car screen'
 
-    # The ready made channel list; whether the station itself answers from here is not checked.
+    # The ready made channel list.
     channel = wait_for('car-channel', text={'2. ATV', 'ATV'})
     tap(channel)
     # No location permission yet: the picture must be covered, the keys stay usable.
@@ -161,8 +175,24 @@ def car_screen():
     adb('shell', 'pm', 'grant', PKG, 'android.permission.ACCESS_COARSE_LOCATION')
     adb('shell', 'pm', 'grant', PKG, 'android.permission.ACCESS_FINE_LOCATION')
     wait_shown('car-uncover', 'drive_cover', False)
+    # Some stations do not always answer abroad: take the first one that does.
+    playing = moves(40)
+    for name in ('3. Kanal D', '8. Kanal 7', '1. TRT 1', '7. TV8'):
+        if playing:
+            break
+        print('no picture, next channel', name)
+        if not is_shown('cinema_menu'):
+            adb('shell', 'input', 'keyevent', 'BACK')
+            wait_shown('car-next-channel', 'cinema_menu', True)
+        tap(wait_for('car-channel', text={name}))
+        playing = moves(40)
+    if not playing:
+        show('failure-car-channels')
+        dump_log()
+        raise SystemExit('no channel plays')
     # Full screen: keys and list hide by themselves and come back on touch.
     wait_shown('car-watch', 'cinema_bar', False)
+    wait_shown('car-waiting', 'cinema_waiting', False)
     show('13-car-full-screen')
     adb('shell', 'input', 'tap', '900', '300')
     wait_shown('car-touch', 'cinema_bar', True, 5)
@@ -170,26 +200,27 @@ def car_screen():
     show('14-car-keys')
     alive('car video')
     wait_shown('car-hide-again', 'cinema_bar', False)
-    if moves(40):
-        # Something else is opened and Boreal comes back: the channel must still have its picture.
-        adb('shell', 'input', 'keyevent', 'HOME')
-        time.sleep(8)
-        adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
-            '--ez', 'boreal_car_preview', 'true')
-        must_move('car-return', 40)
-        show('14-car-return')
-        # A tunnel: no connection for a while, then the same channel goes on by itself.
-        adb('shell', 'svc', 'wifi', 'disable')
-        adb('shell', 'svc', 'data', 'disable')
-        time.sleep(75)
-        show('14-car-tunnel')
-        adb('shell', 'svc', 'wifi', 'enable')
-        adb('shell', 'svc', 'data', 'enable')
-        must_move('car-after-tunnel', 90)
-        show('14-car-after-tunnel')
-        alive('car return and tunnel')
-    else:
-        print('WARNING: the station does not answer from here; coming back and tunnel not checked')
+    # Something else is opened and Boreal comes back: the channel must still have its picture.
+    adb('shell', 'input', 'keyevent', 'HOME')
+    time.sleep(8)
+    adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
+        '--ez', 'boreal_car_preview', 'true')
+    must_move('car-return', 40)
+    show('14-car-return')
+    # Weak reception: the loaded reserve goes on without a connection.
+    time.sleep(30)
+    adb('shell', 'svc', 'wifi', 'disable')
+    adb('shell', 'svc', 'data', 'disable')
+    time.sleep(20)
+    print('pictures after 20 s without a connection:', frames())
+    # A tunnel: the reserve is used up, then the same channel goes on by itself.
+    time.sleep(60)
+    show('14-car-tunnel')
+    adb('shell', 'svc', 'wifi', 'enable')
+    adb('shell', 'svc', 'data', 'enable')
+    must_move('car-after-tunnel', 90)
+    show('14-car-after-tunnel')
+    alive('car return and tunnel')
     adb('shell', 'input', 'keyevent', 'BACK')
     wait_shown('car-back', 'cinema_menu', True)
 

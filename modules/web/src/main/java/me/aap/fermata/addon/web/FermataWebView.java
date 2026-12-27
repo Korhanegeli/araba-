@@ -246,7 +246,19 @@ public class FermataWebView extends WebView
 	}
 
 	private final WebResumeTracker resume =
-			new WebResumeTracker(this, () -> (externalPlayback == null) && !mirroredPage);
+			new WebResumeTracker(this, () -> (externalPlayback == null) && !mirroredPage &&
+					(isShown() || isPageFullScreen()));
+
+	/** The page's own full screen view replaces this one, the video goes on. */
+	private boolean isPageFullScreen() {
+		FermataChromeClient chrome = getWebChromeClient();
+		return (chrome != null) && chrome.isFullScreen();
+	}
+
+	/** Remembers or restores the place in the page's video without waiting for the next round. */
+	protected void lookAtVideo() {
+		resume.lookNow();
+	}
 
 	private final WebCinemaWatch cinemaWatch = new WebCinemaWatch(this);
 

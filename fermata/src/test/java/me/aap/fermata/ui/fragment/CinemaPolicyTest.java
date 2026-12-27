@@ -36,6 +36,15 @@ public class CinemaPolicyTest {
 	}
 
 	@Test
+	public void aLoadingChannelShowsThatItIsLoading() {
+		assertTrue(CinemaPolicy.isWaiting(Stage.WATCH, false, PlaybackStateCompat.STATE_BUFFERING));
+		assertTrue(CinemaPolicy.isWaiting(Stage.WATCH, false, PlaybackStateCompat.STATE_CONNECTING));
+		assertFalse(CinemaPolicy.isWaiting(Stage.WATCH, false, PlaybackStateCompat.STATE_PLAYING));
+		assertFalse(CinemaPolicy.isWaiting(Stage.WATCH, true, PlaybackStateCompat.STATE_BUFFERING));
+		assertFalse(CinemaPolicy.isWaiting(Stage.HOME, false, PlaybackStateCompat.STATE_BUFFERING));
+	}
+
+	@Test
 	public void aFilmInThePageCountsOnlyInTheBrowser() {
 		assertEquals(Stage.WATCH, CinemaPolicy.stage(false, true, R.id.web_browser_fragment));
 		assertEquals(Stage.BROWSE, CinemaPolicy.stage(false, true, R.id.tv_fragment));

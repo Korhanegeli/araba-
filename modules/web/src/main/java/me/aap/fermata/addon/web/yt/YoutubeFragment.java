@@ -130,6 +130,8 @@ public class YoutubeFragment extends WebBrowserFragment
 			if (!directPlayback) {
 				if (returnAction == YoutubeAddon.SessionReturnAction.RESET_HOME)
 					resetStaleSession(a, webView);
+				else if (webView.usesAutomotiveHost() && YoutubeWebView.isVideoPage(startUrl))
+					webView.loadTargetUrl(startUrl);
 				else webView.loadUrl(startUrl);
 			}
 		});
@@ -258,6 +260,7 @@ public class YoutubeFragment extends WebBrowserFragment
 					resetStaleSession(activity, view);
 			}
 			if (view.usesAutoPlaybackBehavior()) syncPlaybackStateSoon();
+			view.continueLeftVideo();
 		}
 	}
 

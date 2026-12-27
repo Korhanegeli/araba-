@@ -22,9 +22,23 @@ final class LiveRecovery {
 		OTHER
 	}
 
+	/** The part of the broadcast that is loaded ahead when the station offers it. */
+	static final long RESERVE_MILLIS = 50_000L;
+	/** Kept from the old end of the offered part, which disappears while the channel starts. */
+	private static final long OLD_END_MILLIS = 20_000L;
+
 	private int attempts;
 	private boolean started;
 	private long playingSince = -1L;
+
+	/** Where to start in the offered part: with a reserve if there is room, else as usual. */
+	static long startPosition(long offered, long usual) {
+		return Math.min(usual, Math.max(offered - RESERVE_MILLIS, OLD_END_MILLIS));
+	}
+
+	static boolean isTemporary(int httpStatus) {
+		return (httpStatus >= 500) || (httpStatus == 408) || (httpStatus == 429);
+	}
 
 	void reset() {
 		attempts = 0;

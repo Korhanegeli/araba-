@@ -1,6 +1,7 @@
 package me.aap.fermata.engine.exoplayer;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -38,6 +39,24 @@ public class LiveRecoveryTest {
 		recovery.playing(100_000L);
 		recovery.interrupted(100_000L + LiveRecovery.STABLE_MILLIS);
 		assertEquals(500L, recovery.next(Failure.NETWORK));
+	}
+
+	@Test
+	public void channelsStartWithAReserveWhenTheStationOffersIt() {
+		assertEquals(2_610_000L, LiveRecovery.startPosition(2_660_000L, 2_630_000L));
+		// One minute offered: most of it, but not the end that is about to disappear.
+		assertEquals(20_000L, LiveRecovery.startPosition(60_000L, 30_000L));
+		// Hardly anything offered: as the station wants it.
+		assertEquals(0L, LiveRecovery.startPosition(28_000L, 0L));
+		assertEquals(10_000L, LiveRecovery.startPosition(30_000L, 10_000L));
+	}
+
+	@Test
+	public void aBusyServerIsAskedAgainAndAMissingChannelIsNot() {
+		assertTrue(LiveRecovery.isTemporary(502));
+		assertTrue(LiveRecovery.isTemporary(429));
+		assertFalse(LiveRecovery.isTemporary(403));
+		assertFalse(LiveRecovery.isTemporary(404));
 	}
 
 	@Test

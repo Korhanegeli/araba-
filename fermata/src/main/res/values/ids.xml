@@ -185,6 +185,7 @@
     <item name="cinema_overlay" type="id" />
     <item name="cinema_bar" type="id" />
     <item name="cinema_back_key" type="id" />
+    <item name="cinema_waiting" type="id" />
     <item name="cinema_menu" type="id" />
     <item name="cinema_menu_title" type="id" />
     <item name="cinema_menu_list" type="id" />

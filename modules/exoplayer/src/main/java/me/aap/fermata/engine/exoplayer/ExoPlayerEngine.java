@@ -26,9 +26,11 @@ import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.datasource.cronet.CronetDataSource;
 import androidx.media3.datasource.cronet.CronetUtil;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.audio.AudioSink;
@@ -87,7 +89,9 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			CronetEngine cre = CronetUtil.buildCronetEngine(FermataApplication.get(),
 					"Fermata/" + BuildConfig.VERSION_NAME, true);
 			if (cre != null) {
-				return new CronetDataSource.Factory(cre, Executors.newSingleThreadExecutor());
+				// A station's server that hangs is asked again soon instead of waited for.
+				return new CronetDataSource.Factory(cre, Executors.newSingleThreadExecutor())
+						.setConnectionTimeoutMs(6_000);
 			}
 		} catch (Throwable err) {
 			Log.w(err, "Cronet is unavailable. Falling back to the default HTTP data source.");
@@ -114,6 +118,8 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private long errorGeneration = -1L;
 	private boolean preparing;
 	private boolean buffering;
+	private boolean reservePending;
+	private long stalledWith;
 	private boolean isHls;
 
 	private void recordDiagnostic(String name, DiagnosticScope scope, DiagnosticPriority priority,
@@ -159,7 +165,8 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 										.setOffloadBufferDurationUs(120_000_000).build())
 						.build();
 			}
-		}).setMediaSourceFactory(msFactory).build();
+		}).setMediaSourceFactory(msFactory).setLoadControl(new DefaultLoadControl.Builder()
+				.setBufferDurationsMsForStreaming(60_000, 60_000, 1_000, 3_000).build()).build();
 		player.addListener(this);
 		// The phone's screen is usually off in the car; loading must go on all the same.
 		if (ctx.checkSelfPermission(Manifest.permission.WAKE_LOCK) ==
@@ -182,6 +189,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		else stop();
 		this.source = source;
 		recovery.reset();
+		reservePending = true;
 		preparing = true;
 		buffering = false;
 		long generation = ++prepareGeneration;
@@ -365,7 +373,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (source == null) return;
 		if (isLive()) {
 			// The counter of a live channel names no place in the part that is still offered.
-			player.seekToDefaultPosition();
+			seekToLive();
 			return;
 		}
 		var pos = source.getOffset() + position;
@@ -539,7 +547,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (playbackState == Player.STATE_BUFFERING) {
 			buffering = true;
 			recovery.interrupted(SystemClock.elapsedRealtime());
-			if (isLive() && !preparing) stallWatchdog.arm(LiveRecovery.STALL_MILLIS);
+			if (isLive() && !preparing) armStallWatchdog();
 			listener.onEngineBuffering(this, player.getBufferedPercentage());
 		} else if (playbackState == Player.STATE_READY) {
 			prepareWatchdog.cancel();
@@ -618,8 +626,44 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 					PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
 					PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
 					PlaybackException.ERROR_CODE_TIMEOUT -> LiveRecovery.Failure.NETWORK;
-			default -> LiveRecovery.Failure.OTHER;
+			default -> isServerBusy(error) ? LiveRecovery.Failure.NETWORK : LiveRecovery.Failure.OTHER;
 		};
+	}
+
+	/** The station exists but its server cannot answer at the moment. */
+	private static boolean isServerBusy(PlaybackException error) {
+		return (error.getCause() instanceof HttpDataSource.InvalidResponseCodeException http) &&
+				LiveRecovery.isTemporary(http.responseCode);
+	}
+
+	/** Plays a little behind the newest picture, so that weak reception is not seen at once. */
+	private void seekToLive() {
+		player.seekToDefaultPosition();
+		reservePending = true;
+		keepReserve();
+	}
+
+	private void keepReserve() {
+		if (!reservePending || !isLive()) return;
+		Timeline timeline = player.getCurrentTimeline();
+		if (timeline.isEmpty()) return;
+		Timeline.Window window = timeline.getWindow(player.getCurrentMediaItemIndex(),
+				new Timeline.Window());
+		if (window.isPlaceholder || (window.durationUs == C.TIME_UNSET)) return;
+		reservePending = false;
+		long normal = window.getDefaultPositionMs();
+		long start = LiveRecovery.startPosition(window.getDurationMs(), normal);
+		if (window.isLive() && (start < normal)) player.seekTo(start);
+	}
+
+	@Override
+	public void onTimelineChanged(@NonNull Timeline timeline, int reason) {
+		keepReserve();
+	}
+
+	private void armStallWatchdog() {
+		stalledWith = player.getTotalBufferedDuration();
+		stallWatchdog.arm(LiveRecovery.STALL_MILLIS);
 	}
 
 	private boolean recover(LiveRecovery.Failure failure) {
@@ -639,13 +683,19 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (!isLive()) return;
 		player.stop();
 		player.seekToDefaultPosition();
+		reservePending = true;
 		player.prepare();
 		if (preparing) prepareWatchdog.arm(EXO_PREPARE_TIMEOUT_MS);
-		else stallWatchdog.arm(LiveRecovery.STALL_MILLIS);
+		else armStallWatchdog();
 	}
 
 	private void onStalled() {
 		if (!isLive() || preparing || (player.getPlaybackState() == Player.STATE_READY)) return;
+		if (player.getTotalBufferedDuration() > stalledWith) {
+			// Slow, but it comes: starting over would only throw that away.
+			armStallWatchdog();
+			return;
+		}
 		if (!recover(LiveRecovery.Failure.NETWORK)) {
 			onPlayerError(new PlaybackException("Live stream stalled", null,
 					PlaybackException.ERROR_CODE_TIMEOUT));

@@ -32,6 +32,25 @@
   `CinemaMenu` lists channels (starts in the first group, remembers the last one) or, over a playing
   YouTube video, the page's videos (`CinemaPage`). Under the speed cover the keys stay, the list goes.
   The owner wants nothing else there: no map, no gauges, no phone videos, no extra tiles.
+  Back key (`cinema_back_key`, his wish) left of the keys, on every stage but HOME: leaves the channel,
+  video or film for the list it was chosen from. A playing YouTube video always takes the whole screen
+  (`CinemaOverlay.fillScreen`, the app's own full screen, never the browser's); back leaves the video
+  page. `CinemaPolicy.isDeadEnd`: a stopped channel returns to the list, never a black screen. A
+  loading channel shows a spinner (`cinema_waiting`).
+- **Seen in the owner's car (27 Dec 2026, build 94):** Boreal is listed, TV plays with picture, Google
+  Maps stays on the second screen. TV went black after another app was open, because Android Auto
+  pauses and resumes `MainCarActivity` and every pause raised the registration generation in
+  `AutomotiveNavigationController`, so all later engine callbacks were rejected. It is raised only for
+  a different navigator now; do not tie admissions to pause/resume again.
+- Live TV (`modules/exoplayer`, `LiveRecovery`): stations keep 1 to 45 minutes, so a channel starts
+  about 50 s behind the newest picture and loads that reserve (short losses are not seen); after an
+  error, a busy server (5xx) or 15 s without any new data the same channel is loaded again for minutes
+  instead of ending. In the car at most 1920x1080 and 5 Mbit/s. NOW's own server often hangs.
+- Videos go on where they were left (`WebResumePolicy/Tracker`, owner's wish): saved every 5 s and
+  when a video is left, put back about 1 s after it is opened again; the YouTube key returns to a
+  video left for the TV and plays it. Netflix and Prime Video keep the place in the account.
+- "Boreal Medya" stays in the APK (listing, steering keys, player card) although the owner has no use
+  for it: he can hide it in Android Auto's launcher settings. Do no work on it.
 - Channels: `tv/turkiye.m3u` on branch `boreal` (read by the app once a day, so fix dead addresses
   there, no new APK needed): only the broadcasters' own free streams. Seeded as the first TV list.
   The same file is packed into the APK (`sourceSets.main.assets`, `BundledChannels`) and used at once
@@ -49,6 +68,9 @@
   --ez boreal_car_preview true` (used by `scripts/boreal_smoke.py`). CI builds and
   signs; for a quick look without CI, Gradle also works in the agent sandbox with a Maven mirror and
   the emulator with `ANDROID_I_WANT_MY_TCG=yes` (slow, and its ATD image never shows video).
+  The CI emulator draws channels black in screenshots too: `frames()` in the smoke test counts the
+  pictures that reach the screen instead. YouTube asks CI's addresses to sign in ("not a bot"), so its
+  playback usually cannot be checked there.
 - Look (phone): dark green themes in `values/theme_{dark,light}.xml`, default follows the system day/night
   setting. Emblem: dark green "B" with a cut-out cedar on a pale mist plate (`boreal_emblem`,
   `dem_mark*`, `dem_icon_bg`, `notification`).
@@ -112,7 +134,7 @@
   all web pages; the Spotify phone app is outside Boreal. Screen-off audio, sign-in and playback
   are unverified.
 - Continue watching: local files use Fermata's own saved positions (written on pause/stop);
-  web and YouTube videos use `WebResumeTracker`/`WebResumePolicy` (not live, not under 2 min);
+  web and YouTube videos as above (not live, not under 2 min);
   movie tiles reopen the last page; YouTube no longer returns to Home from a video page.
 - Home groups (`ui/fragment/HomeGroups`): movies, places (`assistant/CarPlaces`, handed to the
   maps app), family and trip (child mode with offline tales / own media / radio search, voice

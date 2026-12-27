@@ -25,6 +25,7 @@ final class WebResumePolicy {
 	private boolean restored;
 	private boolean live;
 	private boolean changed;
+	private int looks;
 
 	WebResumePolicy(String stored) {
 		for (String line : stored.split("\n")) {
@@ -58,15 +59,20 @@ final class WebResumePolicy {
 	 */
 	double observe(String url, double position, double duration) {
 		String k = key(url);
-		if (k == null) return -1;
+		if (k == null) {
+			leave(url);
+			return -1;
+		}
 		if (!k.equals(key)) {
 			// Wait for a second look: a single page app changes the address before the video.
 			key = k;
 			this.duration = duration;
 			restored = false;
 			live = false;
+			looks = 0;
 			return -1;
 		}
+		looks++;
 		// A length that keeps growing is a live stream.
 		if ((this.duration > 0) && (duration > this.duration + 2) && restored) live = true;
 		this.duration = duration;
@@ -83,6 +89,23 @@ final class WebResumePolicy {
 		if (position >= duration * DONE_RATIO) remove(k);
 		else if (position > MIN_POSITION) put(k, (long) position);
 		return -1;
+	}
+
+	/** On a list page the last video is over: the same one chosen again is a new visit. */
+	void leave(@Nullable String url) {
+		if (key(url) == null) key = null;
+	}
+
+	/** Whether the current video may still get its stored position; short and live ones never do. */
+	boolean isWaiting() {
+		return (key != null) && !restored && (looks < 12);
+	}
+
+	/** A single page app changes the address before its player: the old video may still be there. */
+	static boolean isSameVideo(String url, @Nullable String playerVideo) {
+		String k = key(url);
+		return (playerVideo == null) || playerVideo.isEmpty() || (k == null) || !k.startsWith("yt:") ||
+				k.equals("yt:" + playerVideo);
 	}
 
 	private void put(String k, long position) {

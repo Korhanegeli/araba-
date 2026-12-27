@@ -59,6 +59,13 @@ final class CinemaPolicy {
 		};
 	}
 
+	/** A channel is being loaded; pages show their own sign. */
+	static boolean isWaiting(Stage stage, boolean page, int playbackState) {
+		return (stage == Stage.WATCH) && !page &&
+				((playbackState == PlaybackStateCompat.STATE_CONNECTING) ||
+						(playbackState == PlaybackStateCompat.STATE_BUFFERING));
+	}
+
 	/** While the driving cover is up the keys stay, so that the sound can be changed. */
 	static boolean mayHide(Stage stage, boolean covered) {
 		return (stage == Stage.WATCH) && !covered;

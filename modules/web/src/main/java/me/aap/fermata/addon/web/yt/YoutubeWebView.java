@@ -343,9 +343,18 @@ public class YoutubeWebView extends FermataWebView {
 		return YoutubeFullscreenGate.isYoutubeVideoKey(YoutubeFullscreenGate.playbackKey(url, null));
 	}
 
+	/** Car screen: a video left for the television or another app goes on where it was. */
+	void continueLeftVideo() {
+		if (!usesAutomotiveHost() || !isVideoPage(getUrl()) ||
+				MainActivityDelegate.get(getContext()).getMediaServiceBinder().isPlaying()) return;
+		armExplicitPlayback();
+		playAudible();
+	}
+
 	/** Stops the video and shows the last page that is not a video itself. */
 	void leaveVideoPage() {
 		if (!isVideoPage(getUrl())) return;
+		lookAtVideo();
 		MediaSessionCallback cb = MainActivityDelegate.get(getContext()).getMediaSessionCallback();
 		if ((cb.getEngine() instanceof YoutubeMediaEngine) ||
 				(cb.getEngine() instanceof YoutubeSessionEngine)) cb.onStop();
@@ -778,6 +787,7 @@ public class YoutubeWebView extends FermataWebView {
 	}
 
 	void onYoutubePlaybackResumed() {
+		lookAtVideo();
 		if (reloadAudioPageCommitted)
 			restoreReloadAudio(0, reloadAudioGeneration);
 		if (autoNextAudioRestorePending)
@@ -1104,7 +1114,7 @@ public class YoutubeWebView extends FermataWebView {
 	}
 
 	void stop() {
-		evaluateJavascript("window.__fermataPauseOk=true;try{var v=(window.__fermataActiveVideo && window.__fermataActiveVideo()) || document.querySelector('video');if(v!=null){v.currentTime=0;v.pause();}}finally{window.__fermataPauseOk=false;}", null);
+		evaluateJavascript("window.__fermataPauseOk=true;try{var v=(window.__fermataActiveVideo && window.__fermataActiveVideo()) || document.querySelector('video');if(v!=null)v.pause();}finally{window.__fermataPauseOk=false;}", null);
 	}
 
 	void prev() {

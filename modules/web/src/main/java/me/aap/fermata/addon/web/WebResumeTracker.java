@@ -18,14 +18,17 @@ import me.aap.utils.log.Log;
  */
 final class WebResumeTracker implements Runnable {
 	private static final long INTERVAL_MILLIS = 5_000L;
+	private static final long WAITING_MILLIS = 1_000L;
 	private static final String PREFS = "web_resume";
 	private static final String KEY = "positions";
 	private static final String PROBE = "(function(){" +
 			"if(document.querySelector('.ad-showing'))return null;var best=null;" +
 			"document.querySelectorAll('video').forEach(function(v){" +
 			"if(v.readyState>0&&(!best||v.duration>best.duration))best=v;});" +
+			"var id=null;try{var p=document.querySelector('#movie_player');" +
+			"if(p&&p.getVideoData)id=p.getVideoData().video_id||null;}catch(e){}" +
 			"return best?[best.currentTime,isFinite(best.duration)?best.duration:-1," +
-			"location.href]:null;})()";
+			"location.href,id]:null;})()";
 	/** Shared so that a recreated view does not lose positions. Main thread only. */
 	private static WebResumePolicy policy;
 
@@ -49,20 +52,32 @@ final class WebResumeTracker implements Runnable {
 		web.removeCallbacks(this);
 	}
 
+	/** Something happened to the video: look now instead of at the next round. */
+	void lookNow() {
+		if (!running) return;
+		web.removeCallbacks(this);
+		run();
+	}
+
 	@Override
 	public void run() {
 		if (!running) return;
-		web.postDelayed(this, INTERVAL_MILLIS);
-		if (!enabled.getAsBoolean() || !web.isShown()) return;
+		web.postDelayed(this, ((policy != null) && policy.isWaiting()) ? WAITING_MILLIS : INTERVAL_MILLIS);
+		if (!enabled.getAsBoolean()) return;
 		StreamingServices.rememberPage(web.getContext(), web.getUrl());
 		web.evaluateJavascript(PROBE, this::onProbe);
 	}
 
 	private void onProbe(String result) {
-		if (!running || (result == null) || !result.startsWith("[")) return;
+		if (!running || (result == null)) return;
+		if (!result.startsWith("[")) {
+			if (policy != null) policy.leave(web.getUrl());
+			return;
+		}
 		try {
 			JSONArray a = new JSONArray(result);
 			String url = a.getString(2);
+			if (!WebResumePolicy.isSameVideo(url, a.isNull(3) ? null : a.optString(3, null))) return;
 			SharedPreferences prefs = web.getContext().getApplicationContext()
 					.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 			if (policy == null) policy = new WebResumePolicy(prefs.getString(KEY, ""));

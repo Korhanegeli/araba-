@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -52,6 +53,8 @@ public final class CinemaOverlay extends FrameLayout
 	private static final long EMPTY_PAGE = 2500L;
 	/** A YouTube video that plays inside its page takes the whole screen after this pause. */
 	private static final long FILL_AFTER = 1200L;
+	/** A wait shorter than this is not worth a sign. */
+	private static final long WAIT_SIGN_AFTER = 700L;
 	/** Above the page, below menus; above the driving cover only while that is up. */
 	private static final int Z = 6;
 	private static final int Z_COVERED = 210;
@@ -67,11 +70,13 @@ public final class CinemaOverlay extends FrameLayout
 	private final ImageView play;
 	private final ImageView back;
 	private final CinemaMenu menu;
+	private final ProgressBar waiting;
 	private final Map<Source, LinearLayout> keys = new EnumMap<>(Source.class);
 	private final Runnable hide = this::hideControls;
 	private final Runnable tick = this::tick;
 	private final Runnable leaveEmptyPage = this::leaveEmptyPage;
 	private final Runnable fillScreen = this::fillScreen;
+	private final Runnable showWaiting = this::showWaiting;
 	private Stage stage = Stage.HOME;
 	private boolean shown = true;
 	private boolean covered;
@@ -80,6 +85,7 @@ public final class CinemaOverlay extends FrameLayout
 	private boolean pageFilm;
 	private boolean menuWanted = true;
 	private boolean fillPending;
+	private boolean waitPending;
 	@Nullable private Source web;
 
 	/** Adds the car interface to the activity's root view. */
@@ -106,6 +112,13 @@ public final class CinemaOverlay extends FrameLayout
 		setId(R.id.cinema_overlay);
 		setTranslationZ(dp(Z));
 		accent = CinemaPolicy.accent(MediaHubStyle.color(ctx, android.R.attr.colorAccent, 0));
+
+		// A channel that is still loading must not look like a dead, black screen.
+		waiting = new ProgressBar(ctx);
+		waiting.setId(R.id.cinema_waiting);
+		waiting.setIndeterminateTintList(ColorStateList.valueOf(0xFFF4F8F6));
+		waiting.setVisibility(GONE);
+		addView(waiting, new LayoutParams(dp(56), dp(56), Gravity.CENTER));
 
 		menu = new CinemaMenu(activity, ctx, accent, this);
 		addView(menu, new LayoutParams(0, LayoutParams.MATCH_PARENT));
@@ -386,8 +399,17 @@ public final class CinemaOverlay extends FrameLayout
 
 	/** The keys stay until the first picture is there. */
 	private boolean isPreparing() {
-		int st = activity.getMediaSessionCallback().getPlaybackState().getState();
-		return (st == PlaybackStateCompat.STATE_CONNECTING);
+		int st = playbackState();
+		return (st == PlaybackStateCompat.STATE_CONNECTING) || isWaiting();
+	}
+
+	private boolean isWaiting() {
+		return !covered && CinemaPolicy.isWaiting(stage, page() != null, playbackState());
+	}
+
+	private void showWaiting() {
+		waitPending = false;
+		if (isWaiting()) fade(waiting, true);
 	}
 
 	/** Brings the keys, the list and the room for them in line with what is on the screen. */
@@ -425,6 +447,14 @@ public final class CinemaOverlay extends FrameLayout
 				CinemaPolicy.sourceOf(fragment, web));
 		setVisible(back, stage != Stage.HOME);
 		place();
+		if (!isWaiting()) {
+			handler.removeCallbacks(showWaiting);
+			waitPending = false;
+			fade(waiting, false);
+		} else if ((waiting.getVisibility() != VISIBLE) && !waitPending) {
+			waitPending = true;
+			handler.postDelayed(showWaiting, WAIT_SIGN_AFTER);
+		}
 		handler.removeCallbacks(leaveEmptyPage);
 		if (CinemaPolicy.isDeadEnd(stage, fragment, playbackState())) {
 			handler.postDelayed(leaveEmptyPage, EMPTY_PAGE);
