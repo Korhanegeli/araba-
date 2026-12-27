@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.Metadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
@@ -41,6 +42,8 @@ import androidx.media3.exoplayer.audio.TeeAudioProcessor;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.extractor.metadata.icy.IcyInfo;
+import androidx.media3.extractor.metadata.id3.TextInformationFrame;
 
 import org.chromium.net.CronetEngine;
 
@@ -63,11 +66,13 @@ import me.aap.fermata.media.engine.EnginePrepareWatchdog;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.engine.MediaEngineBase;
 import me.aap.fermata.media.engine.MediaEngineException;
+import me.aap.fermata.media.engine.PictureLimit;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.net.PlaybackRequestProfile;
 import me.aap.fermata.media.net.ResolvedRemotePlaybackRequest;
 import me.aap.fermata.media.net.RemotePlaybackItem;
 import me.aap.fermata.media.net.RemotePlaybackRequest;
+import me.aap.fermata.media.sound.SongTitle;
 import me.aap.fermata.media.sound.SoundBands;
 import me.aap.fermata.media.pref.MediaPrefs;
 import me.aap.fermata.ui.view.VideoView;
@@ -81,7 +86,6 @@ import me.aap.utils.log.Log;
 @UnstableApi
 public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener {
 	static final long EXO_PREPARE_TIMEOUT_MS = 30_000L;
-	private static final int CAR_MAX_BITRATE = 5_000_000;
 	private static final DataSource.Factory httpDsFactory;
 
 	static {
@@ -193,6 +197,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (this.source == null) stopped(false);
 		else stop();
 		this.source = source;
+		SongTitle.start(source.isVideo() ? null : source.getName());
 		recovery.reset();
 		reservePending = true;
 		preparing = true;
@@ -409,13 +414,12 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (view != null) limitPicture(view.isOnCarScreen());
 	}
 
-	/** Some stations offer up to 11 Mbit/s: nothing a car screen shows, but enough to choke 4.5G. */
 	private void limitPicture(boolean car) {
-		int bitrate = car ? CAR_MAX_BITRATE : Integer.MAX_VALUE;
+		PictureLimit limit = PictureLimit.of(car);
 		var now = player.getTrackSelectionParameters();
-		if (now.maxVideoBitrate == bitrate) return;
-		var next = now.buildUpon().setMaxVideoBitrate(bitrate);
-		if (car) next.setMaxVideoSize(1920, 1080);
+		if (now.maxVideoBitrate == limit.bitrate) return;
+		var next = now.buildUpon().setMaxVideoBitrate(limit.bitrate);
+		if (limit.width > 0) next.setMaxVideoSize(limit.width, limit.height);
 		else next.clearVideoSizeConstraints();
 		player.setTrackSelectionParameters(next.build());
 	}
@@ -716,6 +720,24 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (errorGeneration == generation) return false;
 		errorGeneration = generation;
 		return true;
+	}
+
+	/** Radio stations tell the song with their sound. */
+	@Override
+	public void onMetadata(@NonNull Metadata metadata) {
+		PlayableItem item = source;
+		if ((item == null) || item.isVideo()) return;
+		String title = null;
+		String artist = null;
+		for (int i = 0; i < metadata.length(); i++) {
+			Metadata.Entry e = metadata.get(i);
+			if (e instanceof IcyInfo icy) title = icy.title;
+			else if ((e instanceof TextInformationFrame t) && !t.values.isEmpty()) {
+				if ("TIT2".equals(t.id)) title = t.values.get(0);
+				else if ("TPE1".equals(t.id)) artist = t.values.get(0);
+			}
+		}
+		if (title != null) SongTitle.heard((artist == null) ? title : artist + " - " + title);
 	}
 
 	@Override

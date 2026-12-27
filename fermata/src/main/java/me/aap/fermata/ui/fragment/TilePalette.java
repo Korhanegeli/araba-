@@ -10,6 +10,8 @@ final class TilePalette {
 	static final String YOUTUBE = "youtube";
 	static final String NETFLIX = "netflix";
 	static final String PRIME = "prime";
+	static final String TVPLUS = "tvplus";
+	static final String BEIN = "bein";
 	static final String YT_MUSIC = "ytmusic";
 	static final String SPOTIFY = "spotify";
 	static final String ROUTE = "route";
@@ -20,7 +22,7 @@ final class TilePalette {
 	static final String CEDAR = "cedar";
 	static final String PLACE = "place";
 
-	static final String[] KEYS = {TV, YOUTUBE, NETFLIX, PRIME, YT_MUSIC, SPOTIFY, ROUTE, GAMES,
+	static final String[] KEYS = {TV, YOUTUBE, NETFLIX, PRIME, TVPLUS, BEIN, YT_MUSIC, SPOTIFY, ROUTE, GAMES,
 			KID, SETTINGS, BLUE, CEDAR};
 	/** Colour of the text on the tiles. */
 	static final int TITLE = 0xFFFFFFFF;
@@ -49,6 +51,8 @@ final class TilePalette {
 			case YOUTUBE -> new int[]{0xFF9C3E35, 0xFF6E2421};
 			case NETFLIX -> new int[]{0xFF8E2648, 0xFF54152F};
 			case PRIME -> new int[]{0xFF1F618B, 0xFF123A64};
+			case TVPLUS -> new int[]{0xFF7A4A12, 0xFF33200C};
+			case BEIN -> new int[]{0xFF5B2A86, 0xFF260E3A};
 			case YT_MUSIC -> new int[]{0xFF874920, 0xFF9A3412};
 			case SPOTIFY -> new int[]{0xFF126832, 0xFF0A5C2B};
 			case ROUTE -> new int[]{0xFF5F4F8E, 0xFF4C1D95};

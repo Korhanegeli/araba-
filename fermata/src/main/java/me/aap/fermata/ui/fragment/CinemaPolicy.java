@@ -11,14 +11,13 @@ import me.aap.fermata.R;
 
 /** Rules of the car screen: what is on it, and when the keys and the list may step aside. */
 final class CinemaPolicy {
-	/** Below this width the keys show their icons only, except the selected one. */
-	static final int LABELS_MIN_WIDTH_DP = 840;
 	static final int MENU_MAX_WIDTH_DP = 400;
 
-	enum Source {TV, RADIO, YOUTUBE, NETFLIX, PRIME;
+	/** In the order of the keys. */
+	enum Source {TV, RADIO, YOUTUBE, MUSIC, NETFLIX, PRIME, TVPLUS, BEIN, MAP;
 
 		boolean isWeb() {
-			return (this == NETFLIX) || (this == PRIME);
+			return (this == MUSIC) || (this == NETFLIX) || (this == PRIME) || (this == TVPLUS) || (this == BEIN);
 		}
 
 		/** Has a list of its own over the picture, also while nothing plays. */
@@ -33,7 +32,9 @@ final class CinemaPolicy {
 		/** A page or list fills the screen; the keys are docked under it. */
 		BROWSE,
 		/** Full screen video. */
-		WATCH
+		WATCH,
+		/** Music from a page: the moving road covers the page, which goes on playing under it. */
+		LISTEN
 	}
 
 	private CinemaPolicy() {
@@ -41,7 +42,13 @@ final class CinemaPolicy {
 
 	/** @param pageFilm a film fills the open web page without the site's own full screen */
 	static Stage stage(boolean videoMode, boolean pageFilm, int fragmentId) {
+		return stage(videoMode, pageFilm, false, fragmentId);
+	}
+
+	/** @param listening the road was drawn over the open music page */
+	static Stage stage(boolean videoMode, boolean pageFilm, boolean listening, int fragmentId) {
 		if (fragmentId == R.id.dashboard_fragment) return Stage.HOME;
+		if (listening && !videoMode && (fragmentId == R.id.web_browser_fragment)) return Stage.LISTEN;
 		boolean film = pageFilm && (fragmentId == R.id.web_browser_fragment);
 		return (videoMode || film) ? Stage.WATCH : Stage.BROWSE;
 	}
@@ -57,7 +64,7 @@ final class CinemaPolicy {
 	static boolean isDeadEnd(Stage stage, int fragmentId, int playbackState) {
 		if (!isLibraryPage(fragmentId)) return false;
 		return switch (stage) {
-			case HOME -> false;
+			case HOME, LISTEN -> false;
 			case BROWSE -> true;
 			case WATCH -> (playbackState == PlaybackStateCompat.STATE_NONE) ||
 					(playbackState == PlaybackStateCompat.STATE_STOPPED) ||
@@ -82,8 +89,28 @@ final class CinemaPolicy {
 
 	/** No list over the driving cover. */
 	static boolean mayShowMenu(Stage stage, boolean covered, @Nullable Source source) {
-		return !covered && (source != null) && (stage != Stage.BROWSE) && !source.isWeb();
+		return !covered && (source != null) && (stage != Stage.BROWSE) && (stage != Stage.LISTEN) &&
+				!source.isWeb();
 	}
+
+	/** A page of the web is on the screen or right under the road. */
+	static boolean isPage(Stage stage) {
+		return (stage == Stage.BROWSE) || (stage == Stage.LISTEN);
+	}
+
+	/**
+	 * The road takes the place of the music page by itself.
+	 *
+	 * @param untouched how long nobody touched the page
+	 * @param playing   how long the music has been playing
+	 */
+	static boolean coversMusic(Stage stage, boolean inputActive, long untouched, long playing) {
+		return (stage == Stage.BROWSE) && !inputActive && (untouched >= MUSIC_UNTOUCHED) &&
+				(playing >= MUSIC_PLAYING);
+	}
+
+	static final long MUSIC_UNTOUCHED = 8000L;
+	static final long MUSIC_PLAYING = 3000L;
 
 	/** The idle screen lists channels or stations, whichever was asked for last. */
 	static Source homeSource(@Nullable Source wanted) {
@@ -127,8 +154,18 @@ final class CinemaPolicy {
 		return Math.min(MENU_MAX_WIDTH_DP, Math.round(screenWidthDp * 0.46F));
 	}
 
-	static boolean showsLabel(int screenWidthDp, boolean selected) {
-		return selected || (screenWidthDp >= LABELS_MIN_WIDTH_DP);
+	enum Labels {
+		/** Every key has its word. */
+		ALL,
+		/** Words only where they are needed: the chosen key and keys without the icon of their app. */
+		SOME,
+		/** As above, and the keys move closer together. */
+		TIGHT
+	}
+
+	/** @param all width of the row with every word, {@code some} with the needed ones only */
+	static Labels labels(int room, int all, int some) {
+		return (all <= room) ? Labels.ALL : (some <= room) ? Labels.SOME : Labels.TIGHT;
 	}
 
 	/** Black or white, whichever reads better on the colour. */

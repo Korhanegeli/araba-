@@ -37,15 +37,15 @@ public class DashboardRuntimeRegressionContractTest {
 		assertFalse(dashboard.contains("recentPanel, recentTitle, List.of(recentItems[0]));"));
 	}
 
-	/** Owner's decision: TV, YouTube, Netflix and Prime Video, one setup button, nothing else. */
+	/** Owner's decision: six tiles, one setup button, one quiet line, nothing else. */
 	@Test
-	public void homeListsTheFourTilesOnly() throws Exception {
+	public void homeListsTheSixTilesOnly() throws Exception {
 		String builder = source(
 				"fermata/src/main/java/me/aap/fermata/ui/fragment/DashboardModelBuilder.java");
 		String rebuild = builder.substring(builder.indexOf("void rebuild("),
 				builder.indexOf("private static boolean isLeading("));
 		assertTrue(rebuild.contains("if (!isLeading(item)) continue;"));
-		assertTrue(rebuild.contains("HomeLaunchers.services(ctx).subList(0, 2)"));
+		assertTrue(rebuild.contains("HomeLaunchers.services(ctx).subList(0, 4)"));
 		for (String gone : new String[]{"HomeLaunchers.map", "HomeLaunchers.home", "HomeLaunchers.work",
 				"HomeLaunchers.child", "favoritesShelf", "recentShelf", "DashboardCard.group",
 				"getWebShortcutItems"}) {

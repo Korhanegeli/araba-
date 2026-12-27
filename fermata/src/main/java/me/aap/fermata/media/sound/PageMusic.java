@@ -1,0 +1,151 @@
+package me.aap.fermata.media.sound;
+
+import android.os.SystemClock;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/**
+ * The song that a music page plays on the car screen. The page belongs to the web module; the road
+ * screen, the keys and the voice commands only see this. All of it lives on the main thread and is
+ * forgotten with the page.
+ */
+public final class PageMusic {
+	/** The open page. */
+	public interface Page {
+		void play();
+
+		void pause();
+
+		/** @param on whether somebody looks at the levels of the sound */
+		void watchLevels(boolean on);
+	}
+
+	/**
+	 * @param seconds length of the song, 0 when it is not known
+	 * @param spot    how far it was at {@code at}, in seconds
+	 */
+	public record Song(@NonNull String title, @NonNull String by, int seconds, int spot, long at) {
+	}
+
+	/** Levels older than this are not the sound of now. */
+	private static final long FRESH_MILLIS = 400;
+	@Nullable private static Page page;
+	@Nullable private static Song song;
+	@NonNull private static String cover = "";
+	@Nullable private static String[] tone;
+	private static boolean playing;
+	private static final float[] levels = new float[SoundBands.COUNT];
+	private static long levelsAt;
+	private static boolean watched;
+	private static long firstWantedAt;
+
+	private PageMusic() {
+	}
+
+	public static void open(@NonNull Page p) {
+		if (page == p) return;
+		clear();
+		page = p;
+		p.watchLevels(watched);
+	}
+
+	public static void close(@NonNull Page p) {
+		if (page != p) return;
+		page = null;
+		clear();
+	}
+
+	private static void clear() {
+		song = null;
+		cover = "";
+		tone = null;
+		playing = false;
+		levelsAt = 0;
+	}
+
+	public static void update(@NonNull Page p, @Nullable Song s, boolean isPlaying) {
+		if (page != p) return;
+		song = s;
+		playing = isPlaying;
+	}
+
+	/** @param picture the cover as a data address, empty for none; {@code colors} two of its colours */
+	public static void cover(@NonNull Page p, @NonNull String picture, @Nullable String[] colors) {
+		if (page != p) return;
+		cover = picture;
+		tone = colors;
+	}
+
+	public static void levels(@NonNull Page p, @NonNull String hex) {
+		if ((page != p) || (hex.length() < 2 * SoundBands.COUNT)) return;
+		for (int i = 0; i < SoundBands.COUNT; i++) {
+			int high = Character.digit(hex.charAt(2 * i), 16);
+			int low = Character.digit(hex.charAt(2 * i + 1), 16);
+			if ((high < 0) || (low < 0)) return;
+			levels[i] = (16 * high + low) / 255F;
+		}
+		levelsAt = SystemClock.elapsedRealtime();
+	}
+
+	public static void setWatched(boolean on) {
+		if (watched == on) return;
+		watched = on;
+		if (page != null) page.watchLevels(on);
+	}
+
+	public static boolean isWatched() {
+		return watched;
+	}
+
+	/** @return false while the page does not tell what is heard */
+	public static boolean read(float[] out) {
+		if (!playing || (SystemClock.elapsedRealtime() - levelsAt > FRESH_MILLIS)) return false;
+		System.arraycopy(levels, 0, out, 0, SoundBands.COUNT);
+		return true;
+	}
+
+	/** The next page of answers plays its first song by itself: somebody asked for it by voice. */
+	public static void playFirstAnswer() {
+		firstWantedAt = SystemClock.elapsedRealtime();
+	}
+
+	/** True once for a page that opens soon after {@link #playFirstAnswer}. */
+	public static boolean takeFirstAnswer() {
+		boolean wanted = (firstWantedAt != 0) && (SystemClock.elapsedRealtime() - firstWantedAt < 40_000L);
+		firstWantedAt = 0;
+		return wanted;
+	}
+
+	/** A music page is open, whether or not it plays. */
+	public static boolean isOpen() {
+		return page != null;
+	}
+
+	public static boolean isPlaying() {
+		return playing;
+	}
+
+	public static void play() {
+		if (page != null) page.play();
+	}
+
+	public static void pause() {
+		if (page != null) page.pause();
+	}
+
+	@Nullable
+	public static Song song() {
+		return song;
+	}
+
+	@NonNull
+	public static String cover() {
+		return cover;
+	}
+
+	@Nullable
+	public static String[] tone() {
+		return tone;
+	}
+}

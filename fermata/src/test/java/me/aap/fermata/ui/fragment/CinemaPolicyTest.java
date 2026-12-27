@@ -104,9 +104,38 @@ public class CinemaPolicyTest {
 	public void sizesFitSmallAndWideCarScreens() {
 		assertEquals(368, CinemaPolicy.menuWidthDp(800));
 		assertEquals(400, CinemaPolicy.menuWidthDp(1920));
-		assertTrue(CinemaPolicy.showsLabel(860, false));
-		assertFalse(CinemaPolicy.showsLabel(533, false));
-		assertTrue(CinemaPolicy.showsLabel(533, true));
+		assertEquals(CinemaPolicy.Labels.ALL, CinemaPolicy.labels(1200, 1100, 700));
+		assertEquals(CinemaPolicy.Labels.SOME, CinemaPolicy.labels(800, 1100, 700));
+		assertEquals(CinemaPolicy.Labels.TIGHT, CinemaPolicy.labels(600, 1100, 700));
+	}
+
+	@Test
+	public void theRoadCoversTheMusicPage() {
+		assertEquals(Stage.LISTEN, CinemaPolicy.stage(false, false, true, R.id.web_browser_fragment));
+		assertEquals(Stage.HOME, CinemaPolicy.stage(false, false, true, R.id.dashboard_fragment));
+		assertEquals(Stage.BROWSE, CinemaPolicy.stage(false, false, true, R.id.youtube_fragment));
+		assertEquals(Stage.WATCH, CinemaPolicy.stage(true, false, true, R.id.web_browser_fragment));
+		assertTrue(CinemaPolicy.mayHide(Stage.LISTEN, false));
+		assertFalse(CinemaPolicy.mayShowMenu(Stage.LISTEN, false, Source.TV));
+		assertTrue(CinemaPolicy.isPage(Stage.LISTEN));
+		assertFalse(CinemaPolicy.isDeadEnd(Stage.LISTEN, R.id.web_browser_fragment, PlaybackStateCompat.STATE_STOPPED));
+	}
+
+	@Test
+	public void theMusicPageIsLeftAloneWhileItIsUsed() {
+		long rest = CinemaPolicy.MUSIC_UNTOUCHED;
+		assertTrue(CinemaPolicy.coversMusic(Stage.BROWSE, false, rest, 5000));
+		assertFalse(CinemaPolicy.coversMusic(Stage.BROWSE, false, rest - 1, 5000));
+		assertFalse(CinemaPolicy.coversMusic(Stage.BROWSE, false, rest, 500));
+		assertFalse(CinemaPolicy.coversMusic(Stage.BROWSE, true, rest, 5000));
+		assertFalse(CinemaPolicy.coversMusic(Stage.HOME, false, rest, 5000));
+	}
+
+	@Test
+	public void theMostOpenedChannelsComeFirst() {
+		java.util.Map<String, Integer> n = java.util.Map.of("a", 1, "b", 5, "c", 9, "d", 2, "e", 3, "f", 4);
+		assertEquals(java.util.List.of("c", "b", "f", "e"), CinemaUsage.top(n));
+		assertTrue(CinemaUsage.top(java.util.Map.of("a", 1)).isEmpty());
 	}
 
 	@Test

@@ -27,7 +27,8 @@ final class DashboardModelBuilder {
 	}
 
 	/**
-	 * The home is TV, YouTube, Netflix and Prime Video, nothing else (owner's decision, 26 Dec 2026).
+	 * The home is TV, YouTube, Netflix, Prime Video, TV+ and beIN CONNECT, nothing else (owner's
+	 * decision, 26 and 28 Dec 2026).
 	 * The other tiles and shelves stay in the code but are not listed here, see CLAUDE.md.
 	 */
 	void rebuild(List<DashboardCard> cards, @Nullable DashboardCard smartTopCard) {
@@ -37,7 +38,7 @@ final class DashboardModelBuilder {
 			DashboardCard card = DashboardCard.item(item);
 			cards.add(automotive ? card.withTitle(emphasizeAddonTitle(card.title)) : card);
 		}
-		for (HomeLaunchers.Launcher launcher : HomeLaunchers.services(ctx).subList(0, 2)) {
+		for (HomeLaunchers.Launcher launcher : HomeLaunchers.services(ctx).subList(0, 4)) {
 			cards.add(DashboardCard.launcher(launcher));
 		}
 		if (smartTopVisible && (smartTopCard != null)) cards.add(smartTopCard);

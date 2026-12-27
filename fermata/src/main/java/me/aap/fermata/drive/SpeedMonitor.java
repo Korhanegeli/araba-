@@ -24,11 +24,13 @@ import me.aap.utils.log.Log;
 
 /**
  * Motion of the car from GPS. Positions are never stored; rounded to about ten kilometres one is used
- * for the weather of the road screen.
+ * for the weather of the road screen and for places nearby. {@link TripLog} adds up the way of the day.
  */
 final class SpeedMonitor implements LocationListener {
 	/** Outlives stop and start, so leaving the screen in a tunnel does not unlock. */
 	private final MotionTracker motion = new MotionTracker();
+	private final TripLog trip = new TripLog();
+	@Nullable private Context app;
 	private boolean running;
 	/** The previous accurate fix. */
 	@Nullable private Location last;
@@ -46,6 +48,7 @@ final class SpeedMonitor implements LocationListener {
 			lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this,
 					Looper.getMainLooper());
 			running = true;
+			app = ctx.getApplicationContext();
 			motion.started(SystemClock.elapsedRealtime());
 			DriveLocationService.start(ctx);
 		} catch (SecurityException | IllegalArgumentException ex) {
@@ -60,6 +63,7 @@ final class SpeedMonitor implements LocationListener {
 		if (lm != null) lm.removeUpdates(this);
 		DriveLocationService.stop(ctx);
 		motion.stopped(SystemClock.elapsedRealtime());
+		trip.stop(ctx);
 		last = null;
 	}
 
@@ -92,12 +96,18 @@ final class SpeedMonitor implements LocationListener {
 				location.hasSpeedAccuracy();
 		boolean wasDriving = motion.video.isMoving();
 		boolean wasMoving = motion.games.isMoving();
-		boolean accurate = motion.fix(location.getElapsedRealtimeNanos() / 1_000_000L,
+		long time = location.getElapsedRealtimeNanos() / 1_000_000L;
+		float way = (last == null) ? Float.NaN : last.distanceTo(location);
+		boolean accurate = motion.fix(time,
 				location.hasAccuracy() ? location.getAccuracy() : Float.NaN,
 				location.hasSpeed() ? location.getSpeed() : Float.NaN,
 				speedError ? location.getSpeedAccuracyMetersPerSecond() : Float.NaN,
-				(last == null) ? Float.NaN : last.distanceTo(location));
+				way);
 		if (accurate) last = location;
+		// Only the car's own drive: the phone in a pocket or on a bus is nobody's trip.
+		if (accurate && (app != null) && DriveGuard.isCarScreenActive()) {
+			trip.fix(app, time, way, motion.kmh(SystemClock.elapsedRealtime()) >= ParkedPolicy.MOVING_KMH);
+		}
 		// Only the state is logged, never the position or the speed.
 		if (wasDriving != motion.video.isMoving()) record("video", motion.video.isMoving());
 		if (wasMoving != motion.games.isMoving()) record("games", motion.games.isMoving());

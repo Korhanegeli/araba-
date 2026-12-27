@@ -35,12 +35,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import me.aap.fermata.R;
-import me.aap.fermata.addon.AddonInfo;
-import me.aap.fermata.addon.AddonManager;
-import me.aap.fermata.addon.AddonState;
-import me.aap.fermata.addon.FermataAddon;
-import me.aap.fermata.addon.MediaLibAddon;
-import me.aap.fermata.media.lib.DefaultMediaLib;
 import me.aap.fermata.media.lib.BrowsableItemBase;
 import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Favorites;
@@ -55,8 +49,8 @@ import me.aap.utils.async.FutureSupplier;
 import me.aap.utils.vfs.VirtualResource;
 
 /**
- * The list that floats over the picture: the channels, the radio stations or the videos of the open
- * YouTube page. It only chooses; playing and hiding belong to {@link CinemaOverlay}.
+ * The list that floats over the picture: the channels, the radio stations, the videos of the open
+ * YouTube page or the places to drive to. It only chooses; playing and hiding belong to {@link CinemaOverlay}.
  */
 final class CinemaMenu extends LinearLayout {
 	interface Host {
@@ -65,6 +59,10 @@ final class CinemaMenu extends LinearLayout {
 		void onVideoChosen(CinemaPage page, String id);
 
 		void onPageChosen(CinemaPage page);
+	}
+
+	/** A row that does something of its own, such as a place to drive to. */
+	record Choice(CharSequence title, @Nullable CharSequence detail, int icon, Runnable action) {
 	}
 
 	private static final String PREFS = "boreal_cinema";
@@ -193,6 +191,20 @@ final class CinemaMenu extends LinearLayout {
 		});
 	}
 
+	/** Where to? */
+	void showPlaces(List<Choice> places) {
+		request++;
+		source = Source.MAP;
+		page = null;
+		root = folder = null;
+		rows.clear();
+		for (Choice c : places) rows.add(new Row(c));
+		adapter.notifyDataSetChanged();
+		header(false);
+		show(null, false);
+		list.scrollToPosition(0);
+	}
+
 	/** Forgets the list, so that the next opening loads it again. */
 	void clear() {
 		request++;
@@ -216,19 +228,9 @@ final class CinemaMenu extends LinearLayout {
 	}
 
 	private void loadRoot(int id) {
-		AddonManager mgr = AddonManager.get();
-		AddonInfo info = mgr.getAddonInfo((source == Source.RADIO) ? R.id.radio_fragment :
-				R.id.tv_fragment);
-		if ((info == null) || (mgr.getAddonState(info) == AddonState.DISABLED)) {
-			show(empty(), false);
-			return;
-		}
-		FutureSupplier<FermataAddon> addon = mgr.getOrInstallAddon(info.className);
-		addon.main().onCompletion((a, err) -> {
+		CinemaCatalog.root(activity, source, top -> {
 			if (id != request) return;
-			Item item = (a instanceof MediaLibAddon library) ?
-					library.getRootItem((DefaultMediaLib) activity.getLib()) : null;
-			if (item instanceof BrowsableItem b) openLast(id, b);
+			if (top != null) openLast(id, top);
 			else show(R.string.cinema_failed, false);
 		});
 	}
@@ -287,8 +289,29 @@ final class CinemaMenu extends LinearLayout {
 				prefs().edit().putString(source.name(), f.getId()).apply();
 			}
 		}
-		if (!(f instanceof Favorites)) addFavorites(id);
-		else scrollToPlaying();
+		if (!(f instanceof Favorites)) {
+			if (!items.isEmpty()) addHabits(id, CinemaUsage.top(activity.getContext(), source), 0);
+			addFavorites(id);
+		} else {
+			scrollToPlaying();
+		}
+	}
+
+	/** What is opened most comes first, in every channel list. */
+	private void addHabits(int id, List<String> top, int next) {
+		if ((id != request) || (next >= top.size())) return;
+		activity.getLib().getItem(top.get(next)).main().onCompletion((item, err) -> {
+			if (id != request) return;
+			if ((item instanceof PlayableItem p) && isOfThisList(p)) {
+				int at = 0;
+				while ((at < rows.size()) && (rows.get(at).item instanceof Favorites)) at++;
+				while ((at < rows.size()) && rows.get(at).habit) at++;
+				rows.add(at, new Row(p));
+				adapter.notifyItemInserted(at);
+				if (list.computeVerticalScrollOffset() < dp(64)) list.scrollToPosition(0);
+			}
+			addHabits(id, top, next + 1);
+		});
 	}
 
 	/** Favourite channels are one touch away from every channel list. */
@@ -336,7 +359,7 @@ final class CinemaMenu extends LinearLayout {
 		return (i instanceof PlayableItem) || (i instanceof BrowsableItem);
 	}
 
-	private static boolean isDefaultRadioSource(@Nullable Item item) {
+	static boolean isDefaultRadioSource(@Nullable Item item) {
 		if (item == null) return false;
 		VirtualResource resource = item.getResource();
 		if (resource == null) return false;
@@ -372,7 +395,8 @@ final class CinemaMenu extends LinearLayout {
 			title.setText((folder instanceof Favorites) ?
 					activity.getContext().getString(R.string.favorites) : folder.getName());
 		} else {
-			title.setText((source == Source.YOUTUBE) ? R.string.cinema_page_videos :
+			title.setText((source == Source.MAP) ? R.string.cinema_where :
+					(source == Source.YOUTUBE) ? R.string.cinema_page_videos :
 					(source == Source.RADIO) ? R.string.cinema_stations : R.string.cinema_channels);
 		}
 	}
@@ -385,7 +409,9 @@ final class CinemaMenu extends LinearLayout {
 	}
 
 	private void choose(Row row) {
-		if (page != null) {
+		if (row.choice != null) {
+			row.choice.action().run();
+		} else if (page != null) {
 			if (row.video == null) host.onPageChosen(page);
 			else host.onVideoChosen(page, row.video);
 		} else if (row.item instanceof PlayableItem p) {
@@ -448,11 +474,29 @@ final class CinemaMenu extends LinearLayout {
 		final CharSequence title;
 		@Nullable final Item item;
 		@Nullable final String video;
+		@Nullable final Choice choice;
+		/** One of the channels that are opened most. */
+		final boolean habit;
 
 		Row(CharSequence title, @Nullable Item item, @Nullable String video) {
+			this(title, item, video, null, false);
+		}
+
+		Row(Choice choice) {
+			this(choice.title(), null, null, choice, false);
+		}
+
+		Row(PlayableItem habit) {
+			this(habit.getName(), habit, null, null, true);
+		}
+
+		private Row(CharSequence title, @Nullable Item item, @Nullable String video,
+				@Nullable Choice choice, boolean habit) {
 			this.title = title;
 			this.item = item;
 			this.video = video;
+			this.choice = choice;
+			this.habit = habit;
 		}
 	}
 
@@ -565,11 +609,17 @@ final class CinemaMenu extends LinearLayout {
 			name.setText(r.title);
 			name.setTextColor(color);
 			detail.setTextColor((color & 0xFFFFFF) | 0xD0000000);
-			detail(playing ? activity.getContext().getString(R.string.cinema_playing) : null);
+			detail(playing ? activity.getContext().getString(R.string.cinema_playing) :
+					r.habit ? activity.getContext().getString(R.string.cinema_habit) :
+							(r.choice != null) ? r.choice.detail() : null);
 			art.setImageTintList(ColorStateList.valueOf(color));
 			art.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
 			art.setPadding(0, 0, 0, 0);
 			art.setBackgroundColor(0);
+			if (r.choice != null) {
+				art.setImageResource(r.choice.icon());
+				return;
+			}
 			if (r.item == null) {
 				Bitmap b = ((page == null) || (r.video == null)) ? null : page.cinemaPicture(r.video);
 				if (b != null) picture(b, true);
@@ -588,7 +638,7 @@ final class CinemaMenu extends LinearLayout {
 			r.item.getMediaDescription().main().onSuccess(d -> {
 				if (row != r) return;
 				if (!TextUtils.isEmpty(d.getTitle())) name.setText(d.getTitle());
-				if (!playing && !isFolder(r.item)) detail(d.getSubtitle());
+				if (!playing && !r.habit && !isFolder(r.item)) detail(d.getSubtitle());
 				if (d.getIconBitmap() != null) picture(d.getIconBitmap(), false);
 				else if (d.getIconUri() != null) logo(r, r.item, d.getIconUri().toString());
 			});

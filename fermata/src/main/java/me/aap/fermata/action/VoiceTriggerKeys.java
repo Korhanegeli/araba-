@@ -51,8 +51,9 @@ public final class VoiceTriggerKeys {
 		return TITLES[index];
 	}
 
+	/** "Next" is on every steering wheel; pressed twice it opens the microphone from the start. */
 	public static Pref<BooleanSupplier> pref(int keyCode) {
-		return Pref.b("VOICE_TRIGGER_KEY_" + keyCode, false);
+		return Pref.b("VOICE_TRIGGER_KEY_" + keyCode, keyCode == KEYCODE_MEDIA_NEXT);
 	}
 
 	/** True for the captured key ({@code binding}) and for every selectable key that is ticked. */

@@ -49,10 +49,8 @@
     <string name="boreal_setup_button">Android Auto kurulumu</string>
     <string name="boreal_setup_missing">Arabada görünmüyor mu?</string>
     <string name="setup_auto_info_button">Android Auto bilgisini aç</string>
-    <string name="setup_accounts_title">Netflix ve Prime’a giriş yapın</string>
-    <string name="setup_accounts_body">Aşağıdaki düğmeler siteleri Boreal’in içinde açar. Kendi hesabınızla bir kez giriş yapın; araba ekranı aynı girişi kullanır.\n\nİzlerken internet harcanır. Telefondaki uygulamaya indirdiğiniz filmler burada görünmez.\n\nBoreal arabada açıldıysa kurulum burada biter. Açılmadıysa ileri gidip elle kurun.</string>
-    <string name="setup_accounts_netflix">Netflix’e gir</string>
-    <string name="setup_accounts_prime">Prime Video’ya gir</string>
+    <string name="setup_accounts_title">Hesaplarına giriş yap</string>
+    <string name="setup_accounts_body">İlk düğme Netflix, Prime Video, TV+, beIN CONNECT ve YouTube Music’i Boreal’in içinde açar. Kullandıklarına kendi hesabınla bir kez giriş yap; araba ekranı aynı girişi kullanır.\n\nİkinci düğme mikrofona izin verir. Arabada konuşabilmek için bir kez gerekli.\n\nİzlerken internet harcanır. Telefondaki uygulamaya indirdiğin filmler burada görünmez.\n\nBoreal arabada açıldıysa kurulum burada biter. Açılmadıysa ileri gidip elle kur.</string>
     <string name="setup_title">Kolay kurulum</string>
     <string name="setup_close">Kapat</string>
     <string name="setup_progress">Adım %1$d / %2$d</string>
@@ -160,6 +158,8 @@
     <string name="boreal_lock_chip">Video %1$d km/s üstü kapalı</string>
     <string name="boreal_chip_in_car">Araçta açık</string>
     <string name="boreal_tile_movies">Film ve dizi</string>
+    <string name="boreal_tile_tvplus">Canlı TV ve film</string>
+    <string name="boreal_tile_bein">Maç ve spor</string>
     <string name="boreal_tile_music">Müzik</string>
     <string name="boreal_tile_routes">Yol tarifi</string>
     <string name="boreal_tile_routes_sub">Ev, iş, kayıtlı yerler</string>

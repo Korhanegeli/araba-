@@ -18,6 +18,7 @@ import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 
+import androidx.annotation.Nullable;
 import androidx.appcompat.widget.AppCompatImageView;
 import androidx.appcompat.widget.LinearLayoutCompat;
 import androidx.constraintlayout.widget.ConstraintLayout;
@@ -31,6 +32,8 @@ import me.aap.fermata.R;
 import me.aap.fermata.media.engine.MediaEngine;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.service.MediaSessionCallback;
+import me.aap.fermata.media.sound.PageMusic;
+import me.aap.fermata.ui.fragment.CinemaOverlay;
 import me.aap.fermata.ui.voice.VoiceEndpointPolicy;
 import me.aap.fermata.ui.voice.VoiceIntent;
 import me.aap.fermata.ui.voice.VoiceIntentParser;
@@ -55,6 +58,12 @@ final class VoiceRecognitionSession implements RecognitionListener,
 	private MediaEngine pausedEngine;
 	private PlayableItem pausedItem;
 	private boolean destroyed;
+	/** Music of a page was stopped for listening. */
+	private boolean pausedPage;
+	/** The car screen decides whether the sound goes on. */
+	private boolean held;
+	/** The car shows what is heard in its own strip, also over the driving cover. */
+	@Nullable private final CinemaOverlay cinema;
 
 	VoiceRecognitionSession(MainActivityDelegate activity, Promise<List<String>> promise,
 			boolean textInput, boolean adaptiveAllowed, boolean selectionMode) {
@@ -63,6 +72,7 @@ final class VoiceRecognitionSession implements RecognitionListener,
 		this.textInput = textInput;
 		this.adaptiveAllowed = adaptiveAllowed;
 		this.selectionMode = selectionMode;
+		cinema = activity.getCinema();
 		recognizer = SpeechRecognizer.createSpeechRecognizer(activity.getContext());
 		recognizer.setRecognitionListener(this);
 		text = new MaterialTextView(activity.getContext());
@@ -80,6 +90,10 @@ final class VoiceRecognitionSession implements RecognitionListener,
 				playbackState = callback.getPlaybackState();
 			} else {
 				clearPausedPlayback();
+				if (PageMusic.isPlaying()) {
+					pausedPage = true;
+					PageMusic.pause();
+				}
 			}
 		} else {
 			clearPausedPlayback();
@@ -97,6 +111,26 @@ final class VoiceRecognitionSession implements RecognitionListener,
 		if (destroyed) return;
 		destroyed = true;
 		controller.cancel(generation);
+		if (!held) resumePaused();
+		recognizer.destroy();
+		promise.cancel();
+		activity.clearVoiceRecognitionSession(this);
+	}
+
+	/** From now on {@link #release} decides, not the end of the recognition. */
+	void hold() {
+		held = true;
+	}
+
+	void release(boolean resume) {
+		if (!held) return;
+		held = false;
+		if (resume) resumePaused();
+		else clearPausedPlayback();
+	}
+
+	private void resumePaused() {
+		if (pausedPage) PageMusic.play();
 		MediaSessionCallback callback = activity.getMediaSessionCallback();
 		PlaybackStateCompat state = callback.getPlaybackState();
 		if ((playbackState != null) && (callback.getEngine() == pausedEngine) &&
@@ -107,9 +141,6 @@ final class VoiceRecognitionSession implements RecognitionListener,
 			}
 		}
 		clearPausedPlayback();
-		recognizer.destroy();
-		promise.cancel();
-		activity.clearVoiceRecognitionSession(this);
 	}
 
 	void applyCommandOutcome(VoiceCommandOutcome outcome) {
@@ -120,6 +151,7 @@ final class VoiceRecognitionSession implements RecognitionListener,
 		playbackState = null;
 		pausedEngine = null;
 		pausedItem = null;
+		pausedPage = false;
 	}
 
 	private boolean isCurrent() {
@@ -131,6 +163,10 @@ final class VoiceRecognitionSession implements RecognitionListener,
 	public void onReadyForSpeech(Bundle params) {
 		if (!isCurrent()) return;
 		controller.onReadyForSpeech(generation);
+		if (cinema != null) {
+			cinema.showListening(null, this::destroy);
+			return;
+		}
 		activity.getContextMenu().show(builder -> {
 			if (!isCurrent()) return;
 			Context context = activity.getContext();
@@ -203,7 +239,8 @@ final class VoiceRecognitionSession implements RecognitionListener,
 		List<String> results = bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
 		if ((results != null) && !results.isEmpty()) {
 			String partial = results.get(0);
-			text.setText(partial);
+			if (cinema != null) cinema.showListening(partial, this::destroy);
+			else text.setText(partial);
 			controller.onPartialResult(generation, partial, isCompletePlaybackCommand(partial));
 		}
 	}
@@ -264,6 +301,14 @@ final class VoiceRecognitionSession implements RecognitionListener,
 	@Override
 	public void onFinalResults(List<String> results) {
 		if (!isCurrent()) return;
+		if (cinema != null) {
+			if (results.isEmpty()) cinema.say(null);
+			else cinema.say(results.get(0));
+			// Nothing is to be read here: the answer of the car screen follows at once.
+			promise.complete(results);
+			destroy();
+			return;
+		}
 		if (!results.isEmpty()) text.setText(results.get(0));
 		long completedGeneration = generation;
 		activity.postDelayed(() -> {
@@ -283,8 +328,17 @@ final class VoiceRecognitionSession implements RecognitionListener,
 				"Speech recognition failed: " + failure;
 		Log.e(message);
 		promise.completeExceptionally(new IOException(message));
-		activity.hideActiveMenu();
+		if (cinema == null) activity.hideActiveMenu();
 		destroy();
+		if (cinema != null) {
+			cinema.say(activity.getContext().getString((providerError ==
+					SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) ? R.string.cinema_no_microphone :
+					((providerError == SpeechRecognizer.ERROR_NETWORK) ||
+							(providerError == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) ||
+							(providerError == SpeechRecognizer.ERROR_SERVER)) ? R.string.cinema_no_network :
+							R.string.cinema_not_heard));
+			return;
+		}
 
 		if ((failure == VoiceRecognitionController.Failure.PROVIDER_ERROR) &&
 				(providerError == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)) {

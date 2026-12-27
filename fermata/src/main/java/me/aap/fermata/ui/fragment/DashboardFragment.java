@@ -38,6 +38,9 @@ import java.util.function.IntPredicate;
 
 import me.aap.fermata.BuildConfig;
 import me.aap.fermata.FermataApplication;
+import me.aap.fermata.drive.TripLog;
+import me.aap.fermata.update.GithubUpdater;
+import me.aap.fermata.update.UpdateActivity;
 import me.aap.fermata.R;
 import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.AddonManager;
@@ -180,9 +183,28 @@ public class DashboardFragment extends MainActivityFragment
 				new Intent(v.getContext(), SetupGuideActivity.class)));
 	}
 
+	/** One quiet line under the button: a new version, else today's drive, else nothing. */
+	private void bindNews(View view) {
+		TextView line = view.findViewById(R.id.boreal_trip);
+		if (line == null) return;
+		MainActivityDelegate activity = MainActivityDelegate.get(view.getContext());
+		Context words = activity.getLocalizedContext(view.getContext());
+		boolean car = activity.getRuntimeHostMode().usesAutomotivePresentation();
+		boolean update = !car && GithubUpdater.isWaiting(view.getContext());
+		String text = car ? null : update ? words.getString(R.string.boreal_update_ready) :
+				TripLog.todayText(view.getContext(), words);
+		line.setVisibility((text == null) ? View.GONE : View.VISIBLE);
+		line.setText(text);
+		line.setClickable(update);
+		line.setOnClickListener(!update ? null : v -> v.getContext().startActivity(
+				new Intent(v.getContext(), UpdateActivity.class)));
+		line.setClickable(update);
+	}
+
 	@Override
 	public void onResume() {
 		super.onResume();
+		if (getView() != null) bindNews(getView());
 		DashboardAdapter adapter = this.adapter;
 		if (adapter != null) adapter.refreshSmartTopCard();
 		requestDashboardTopAfterRefresh();
@@ -194,6 +216,7 @@ public class DashboardFragment extends MainActivityFragment
 		View view = getView();
 		if (view != null) HomePicture.showTop(view, MainActivityDelegate.get(view.getContext()), !hidden);
 		if (!hidden) requestDashboardTopAfterRefresh();
+		if (!hidden && (view != null)) bindNews(view);
 	}
 
 	@Override
@@ -837,8 +860,7 @@ public class DashboardFragment extends MainActivityFragment
 		}
 
 		private static boolean isLarge(HomeLaunchers.Launcher launcher) {
-			return TilePalette.NETFLIX.equals(launcher.palette) ||
-					TilePalette.PRIME.equals(launcher.palette);
+			return BorealTiles.photo(launcher.palette) != 0;
 		}
 
 		/** Music, radio, map, saved places and settings are the small tiles. */

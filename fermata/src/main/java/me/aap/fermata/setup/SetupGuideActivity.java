@@ -21,6 +21,8 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.StreamingServices;
@@ -52,7 +54,7 @@ public class SetupGuideActivity extends AppCompatActivity {
 				R.string.setup_auto_button, 0),
 		CAR(R.string.setup_car_title, R.string.setup_car_body, R.string.setup_auto_info_button, 0),
 		ACCOUNTS(R.string.setup_accounts_title, R.string.setup_accounts_body,
-				R.string.setup_accounts_netflix, R.string.setup_accounts_prime),
+				R.string.setup_accounts_choose, R.string.setup_accounts_mic),
 		DOWNLOAD(R.string.setup_download_title, R.string.setup_download_body,
 				R.string.setup_download_kinginstaller, R.string.setup_download_boreal),
 		PERMISSION(R.string.setup_permission_title, R.string.setup_permission_body,
@@ -204,9 +206,19 @@ public class SetupGuideActivity extends AppCompatActivity {
 			case DEVELOPER, LAUNCHER -> open(new Intent().setClassName(ANDROID_AUTO, AUTO_SETTINGS),
 					autoInfo(), new Intent(Settings.ACTION_SETTINGS));
 			case CAR -> open(autoInfo(), new Intent(Settings.ACTION_SETTINGS));
-			case ACCOUNTS -> StreamingServices.signIn(this, second ? 1 : 0);
+			case ACCOUNTS -> {
+				if (second) requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 1);
+				else chooseService();
+			}
 			case INSTALL -> open(view(SHIZUKU_URL));
 		}
+	}
+
+	/** Every site that wants a sign in; it opens in Boreal, so that the car shares it. */
+	private void chooseService() {
+		new MaterialAlertDialogBuilder(this).setTitle(R.string.setup_accounts_choose)
+				.setItems(StreamingServices.signInNames().toArray(new String[0]),
+						(dialog, which) -> StreamingServices.signIn(this, which)).show();
 	}
 
 	private static Intent autoInfo() {

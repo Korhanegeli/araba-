@@ -1,7 +1,7 @@
 // The app says hour, weather, speed and sound; this page only draws. See RoadView.java.
 {
 	const $ = i => document.getElementById(i), cv = $('cv'), g = cv.getContext('2d'), sky = $('sky'), old = $('old'), og = old.getContext('2d'), host = window.BorealHost || { ready() {}, failed() {} };
-	const want = { land: 'coast', hour: 'day', air: 'clear', speed: 0, known: false, radio: '', live: '', up: 0 };
+	const want = { land: 'coast', hour: 'day', air: 'clear', speed: 0, known: false, up: 0, now: null, tone: null };
 	let wide = 0, high = 0, pw = 1, ph, V = null, scene = '', turn = 0, cross = 0, last = 0, heardAt = 0, running = false, slow = 0, lag = 34, good = 0, raised = 0, quality = 1, asked = 0, shown = false;
 	// ?slow: for a test device without a graphics chip, a few small pictures a second and no giving up
 	const patient = location.search === '?slow', PAUSE = patient ? 600 : 30, LEAST = .36;
@@ -25,8 +25,8 @@
 		// A hitch at the start must not cost the sharp picture for good.
 		else if (quality < 1 && raised < 3 && slow < .02 && ++good > 450) { quality = Math.min(1, quality + .16); good = 0; raised++; size(); }
 		if (now - heardAt > 600) S.heard = null; S.known = want.known ? 1 : 0; S.left = wide / pw * W; S.up += ((want.up + high) / pw * W - S.up) * Math.min(1, dt * 7);
-		step(dt, want.speed, !!want.radio, V); for (const c of TRAFFIC) { c.s -= c.v * dt; if (c.s - S.pos < -8 || c.s - S.pos > 420) c.s = S.pos + 250 + rnd(S.t, c.c) * 150; }
-		g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); draw(g, V); ph.draw(V, S, ox, oy);
+		S.own = want.tone; step(dt, want.speed, !!want.now, V); for (const c of TRAFFIC) { c.s -= c.v * dt; if (c.s - S.pos < -8 || c.s - S.pos > 420) c.s = S.pos + 250 + rnd(S.t, c.c) * 150; }
+		g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); draw(g, V); ph.draw(V, S, ox, oy); card.move();
 		if (cross > 0) { cross = Math.max(0, cross - dt * 1.2); old.style.opacity = soft(0, 1, cross); if (!cross) old.width = old.height = 1; }
 		if (!shown) { shown = true; $('box').classList.add('on'); host.ready(); }
 	};
@@ -40,7 +40,9 @@
 	const tick = () => { cancelAnimationFrame(asked); last = performance.now() - 34; asked = requestAnimationFrame(frame); };
 
 	window.borealRoad = {
-		set(o) { Object.assign(want, o); const n = $('name'); if (want.radio) { n.firstChild.textContent = want.radio; n.lastChild.textContent = want.live; } n.classList.toggle('on', !!want.radio); change(); },
+		set(o) { Object.assign(want, o); change(); },
+		// what plays: { title, by, from, cover, long, spot, tone: [colour, colour] }, or null
+		now(o) { want.now = o; want.tone = o && o.tone || null; card.set(o); },
 		// 24 values as two hexadecimal digits each
 		bands(s) { const h = S.heard || new Float32Array(24); for (let i = 0; i < 24; i++) h[i] = parseInt(s.substr(i * 2, 2), 16) / 255; S.heard = h; heardAt = performance.now(); },
 		run(on) { if (running === on) return; running = on; if (on) tick(); else cancelAnimationFrame(asked); }

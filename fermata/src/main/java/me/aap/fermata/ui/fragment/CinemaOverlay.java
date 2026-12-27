@@ -2,10 +2,14 @@ package me.aap.fermata.ui.fragment;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.support.v4.media.session.PlaybackStateCompat;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -22,27 +26,33 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.ConstraintLayout;
 
-import java.util.EnumMap;
-import java.util.Map;
+import java.util.List;
+import java.util.function.Consumer;
 
 import me.aap.fermata.R;
+import me.aap.fermata.drive.DriveGuard;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.media.service.PlaybackTimelineSnapshot;
+import me.aap.fermata.media.sound.PageMusic;
 import me.aap.fermata.setup.SetupGuideActivity;
 import me.aap.fermata.ui.activity.BorealTheme;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityListener;
+import me.aap.fermata.ui.activity.VoiceCommand;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Source;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Stage;
 import me.aap.fermata.ui.policy.PlaybackTimelinePolicy;
 import me.aap.fermata.ui.road.RoadView;
 import me.aap.fermata.ui.view.BodyLayout;
+import me.aap.fermata.ui.voice.CarSpeech;
 
 /**
  * The whole car interface: a full screen picture, a video or the moving road, with small keys along
  * the bottom and a list on the left. Both step aside and come back on touch. The road is the only
  * picture of its own; the driving cover in {@code drive/} keeps deciding whether a video may be seen.
+ * While a music page plays, the road is drawn over the page. What was said to the microphone and the
+ * answer to it stand in a small strip at the top.
  */
 @SuppressLint("ViewConstructor")
 public final class CinemaOverlay extends FrameLayout
@@ -60,8 +70,11 @@ public final class CinemaOverlay extends FrameLayout
 	private static final long FILL_AFTER = 1200L;
 	/** A wait shorter than this is not worth a sign. */
 	private static final long WAIT_SIGN_AFTER = 700L;
+	/** How long an answer can be read. */
+	private static final long NOTE = 7000L;
 	/** Above the page, below menus; above the driving cover only while that is up. */
 	private static final int Z = 6;
+	private static final int DARK = 0xFF050F0C;
 	private static final int Z_COVERED = 210;
 
 	private final MainActivityDelegate activity;
@@ -72,17 +85,19 @@ public final class CinemaOverlay extends FrameLayout
 	private final TextView position;
 	private final TextView length;
 	private final SeekBar seek;
-	private final ImageView play;
-	private final ImageView back;
+	private final CinemaKeys keys;
 	private final CinemaMenu menu;
+	private final FrameLayout roadLayer;
+	private final TextView note;
+	private final CinemaVoice voice;
 	private final ProgressBar waiting;
 	private final RoadView road;
-	private final Map<Source, LinearLayout> keys = new EnumMap<>(Source.class);
 	private final Runnable hide = this::hideControls;
 	private final Runnable tick = this::tick;
 	private final Runnable leaveEmptyPage = this::leaveEmptyPage;
 	private final Runnable fillScreen = this::fillScreen;
 	private final Runnable showWaiting = this::showWaiting;
+	private final Runnable hideNote = () -> showNote(null, null, 0);
 	private Stage stage = Stage.HOME;
 	private boolean shown = true;
 	private boolean covered;
@@ -97,6 +112,13 @@ public final class CinemaOverlay extends FrameLayout
 	private Source home = Source.TV;
 	private boolean listAsked;
 	private boolean soundChosen;
+	/** The list of places is wanted, over whatever is on the screen. */
+	private boolean places;
+	/** The road covers the music page. */
+	private boolean listening;
+	private long touchedAt;
+	private long musicSince;
+	private long firstVideo;
 
 	/** Adds the car interface to the activity's root view. */
 	@Nullable
@@ -108,10 +130,16 @@ public final class CinemaOverlay extends FrameLayout
 		p.leftToLeft = p.rightToRight = p.topToTop = p.bottomToBottom =
 				ConstraintLayout.LayoutParams.PARENT_ID;
 		// The picture is dark by day and by night, so is everything around it.
-		root.setBackgroundColor(0xFF050F0C);
+		root.setBackgroundColor(DARK);
 		root.addView(overlay, p);
 		if (activity.isCarActivityNotMirror()) {
 			SetupGuideActivity.rememberCarOpened(activity.getContext());
+		} else {
+			// The test device has no microphone: the car preview takes a written sentence.
+			Intent i = activity.getAppActivity().getIntent();
+			String said = (i == null) ? null : i.getStringExtra("boreal_say");
+			if (said != null) overlay.postDelayed(() -> overlay.onHeard(List.of(said), effect -> {
+			}), 4000L);
 		}
 		return overlay;
 	}
@@ -124,6 +152,17 @@ public final class CinemaOverlay extends FrameLayout
 		accent = BorealTheme.current(true).carAccent;
 
 		road = new RoadView(activity, ctx);
+		voice = new CinemaVoice(activity, this);
+		roadLayer = new FrameLayout(ctx);
+		roadLayer.setId(R.id.cinema_road_layer);
+		// Opaque: the page below must not be seen, whatever the road draws.
+		roadLayer.setBackgroundColor(DARK);
+		ImageView still = new ImageView(ctx);
+		still.setScaleType(ImageView.ScaleType.CENTER_CROP);
+		still.setImageResource(R.drawable.cinema_backdrop);
+		roadLayer.addView(still, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+		roadLayer.setVisibility(GONE);
+		addView(roadLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 		// A channel that is still loading must not look like a dead, black screen.
 		waiting = new ProgressBar(ctx);
 		waiting.setId(R.id.cinema_waiting);
@@ -178,42 +217,12 @@ public final class CinemaOverlay extends FrameLayout
 		bar.addView(seekLine, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,
 				LayoutParams.WRAP_CONTENT));
 
-		LinearLayout row = new LinearLayout(ctx);
-		row.setGravity(Gravity.CENTER);
-		back = new ImageView(ctx);
-		back.setId(R.id.cinema_back_key);
-		back.setImageResource(R.drawable.boreal_ic_chevron);
-		back.setRotation(180);
-		back.setImageTintList(ColorStateList.valueOf(0xFFF4F8F6));
-		back.setContentDescription(activity.getContext().getString(R.string.cinema_back));
-		back.setBackground(CinemaMenu.keyBackground(ctx, 0, 20));
-		back.setPadding(dp(14), dp(14), dp(14), dp(14));
-		back.setFocusable(true);
-		back.setOnClickListener(v -> activity.onBackPressed());
-		row.addView(back, new LinearLayout.LayoutParams(dp(52), dp(52)));
-		key(row, Source.TV, activity.getContext().getString(R.string.addon_name_tv),
-				R.drawable.boreal_ic_tv, null);
-		key(row, Source.RADIO, activity.getContext().getString(R.string.addon_name_radio),
-				R.drawable.boreal_ic_radio, null).setId(R.id.cinema_radio_key);
-		key(row, Source.YOUTUBE, "YouTube", R.drawable.boreal_ic_youtube,
-				HomeLaunchers.YOUTUBE_PACKAGE);
-		key(row, Source.NETFLIX, service(Source.NETFLIX).name, R.drawable.boreal_ic_film,
-				service(Source.NETFLIX).packageName);
-		key(row, Source.PRIME, service(Source.PRIME).name, R.drawable.boreal_ic_film,
-				service(Source.PRIME).packageName);
-		play = new ImageView(ctx);
-		play.setImageTintList(ColorStateList.valueOf(0xFF07130E));
-		play.setBackground(CinemaMenu.keyBackground(ctx, 0xFFF4F8F6, 26));
-		play.setPadding(dp(12), dp(12), dp(12), dp(12));
-		play.setFocusable(true);
-		play.setOnClickListener(v -> {
+		keys = new CinemaKeys(ctx, activity.getContext(), accent, this::select, activity::onBackPressed,
+				activity::startGlobalVoiceControl, () -> {
 			activity.getMediaServiceBinder().onPlayPauseButtonClick();
 			hideLater(HIDE_IDLE);
 		});
-		LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(52), dp(52));
-		pp.setMarginStart(dp(6));
-		row.addView(play, pp);
-		bar.addView(row, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(52)));
+		bar.addView(keys, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(52)));
 		LayoutParams bp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
 				Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
 		bp.bottomMargin = dp(10);
@@ -221,6 +230,19 @@ public final class CinemaOverlay extends FrameLayout
 		bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
 			if ((b - t) != (ob - ot)) post(this::place);
 		});
+
+		note = CinemaMenu.text(ctx, 20, Typeface.NORMAL);
+		note.setId(R.id.cinema_note);
+		note.setMaxLines(4);
+		note.setGravity(Gravity.CENTER_VERTICAL);
+		note.setPadding(dp(22), dp(13), dp(24), dp(13));
+		note.setCompoundDrawablePadding(dp(12));
+		note.setBackground(CinemaMenu.panel(ctx, 26));
+		note.setVisibility(GONE);
+		LayoutParams np = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+				Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+		np.setMargins(dp(24), dp(14), dp(24), 0);
+		addView(note, np);
 
 		activity.addBroadcastListener(this,
 				ACTIVITY_DESTROY | FRAGMENT_CHANGED | FRAGMENT_CONTENT_CHANGED | MODE_CHANGED);
@@ -237,7 +259,79 @@ public final class CinemaOverlay extends FrameLayout
 		seek.setProgressTintList(ColorStateList.valueOf(accent));
 		seek.setThumbTintList(ColorStateList.valueOf(accent));
 		menu.setAccent(accent);
+		keys.setAccent(accent);
+		note.setBackground(CinemaMenu.panel(getContext(), 26));
+		note.setPadding(dp(22), dp(13), dp(24), dp(13));
 		update();
+	}
+
+	CinemaVoice voice() {
+		return voice;
+	}
+
+	/**
+	 * Hears a spoken sentence first. {@code effect} is told once whether it was meant for the car screen
+	 * and whether the sound that was paused for listening goes on.
+	 */
+	public void onHeard(List<String> heard, Consumer<VoiceEffect> effect) {
+		voice.run(heard, effect);
+	}
+
+	/** A command that the talking assistant was asked for; false when it is none of the car screen's. */
+	public boolean obey(String command) {
+		CarSpeech.Order o = CarSpeech.understand(command);
+		if ((o == null) || !o.sure()) return false;
+		voice.run(List.of(command), effect -> {
+		});
+		return true;
+	}
+
+	/** @param exact a written address, not a spoken sentence */
+	public void drive(String place, boolean exact) {
+		voice.drive(place, exact);
+	}
+
+	public enum VoiceEffect {
+		/** Not for the car screen: the assistant is asked. */
+		OTHER,
+		/** Done, what played before goes on. */
+		RESUME,
+		/** Done, something else plays now or nothing at all. */
+		REPLACE
+	}
+
+	/** The microphone listens; {@code cancel} runs when the strip is touched. */
+	public void showListening(@Nullable String heard, Runnable cancel) {
+		String text = ((heard == null) || heard.isEmpty()) ?
+				activity.getContext().getString(R.string.cinema_listening) : heard;
+		showNote(text, cancel, 60_000L);
+		Drawable mic = activity.getContext().getDrawable(R.drawable.boreal_ic_mic);
+		if (mic == null) return;
+		mic = mic.mutate();
+		mic.setTint(accent);
+		mic.setBounds(0, 0, dp(28), dp(28));
+		note.setCompoundDrawablesRelative(mic, null, null, null);
+	}
+
+	/** An answer to the driver. */
+	public void say(@Nullable CharSequence text) {
+		showNote(text, null, NOTE);
+	}
+
+	private void showNote(@Nullable CharSequence text, @Nullable Runnable onTouch, long time) {
+		handler.removeCallbacks(hideNote);
+		boolean show = (text != null) && (text.length() > 0);
+		if (show) {
+			note.setText(text);
+			note.setCompoundDrawablesRelative(null, null, null, null);
+			note.setMaxWidth(Math.max(dp(240), Math.round(getWidth() * 0.72F)));
+			handler.postDelayed(hideNote, time);
+		}
+		note.setOnClickListener(v -> {
+			showNote(null, null, 0);
+			if (onTouch != null) onTouch.run();
+		});
+		fade(note, show);
 	}
 
 	/** The moving road, for whoever shows it. */
@@ -245,51 +339,21 @@ public final class CinemaOverlay extends FrameLayout
 		return road;
 	}
 
-	private LinearLayout key(LinearLayout row, Source s, CharSequence label, int icon,
-			@Nullable String brand) {
-		LinearLayout key = button(row, label, icon, () -> select(s));
-		keys.put(s, key);
-		// The official app's own icon, when the app is on the phone.
-		ImageView image = (ImageView) key.getChildAt(0);
-		AppIcons.show(image, brand, () -> image.setImageTintList(null));
-		return key;
-	}
-
-	private LinearLayout button(LinearLayout row, CharSequence label, int icon, Runnable action) {
-		Context ctx = getContext();
-		LinearLayout key = new LinearLayout(ctx);
-		key.setGravity(Gravity.CENTER);
-		key.setPadding(dp(14), 0, dp(14), 0);
-		key.setFocusable(true);
-		key.setContentDescription(label);
-		ImageView image = new ImageView(ctx);
-		image.setImageResource(icon);
-		image.setImageTintList(ColorStateList.valueOf(0xFFF4F8F6));
-		key.addView(image, new LinearLayout.LayoutParams(dp(24), dp(24)));
-		TextView text = CinemaMenu.text(ctx, 16, Typeface.NORMAL);
-		text.setText(label);
-		text.setPadding(dp(9), 0, 0, 0);
-		key.addView(text);
-		key.setOnClickListener(v -> action.run());
-		LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,
-				LayoutParams.MATCH_PARENT);
-		p.setMarginEnd(dp(2));
-		row.addView(key, p);
-		return key;
-	}
-
-	private static StreamingServices.Service service(Source s) {
-		return StreamingServices.ALL.get((s == Source.PRIME) ? 1 : 0);
-	}
-
 	/** A key was pressed: lists open over the picture, pages take the screen. */
-	private void select(Source s) {
+	void select(Source s) {
 		int fragment = activity.getActiveFragmentId();
-		if (s.isLibrary()) {
+		boolean hadPlaces = places;
+		places = false;
+		if (s == Source.MAP) {
+			places = !(hadPlaces && menu.isShown());
+			// Not over the driving cover: its picture is left, the sound goes on.
+			if (places && covered) activity.showDashboard();
+			if (places) menu.showPlaces(voice.places());
+		} else if (s.isLibrary()) {
 			home = s;
 			boolean same = menu.isShown() && (menu.source() == s);
 			menuWanted = !same;
-			listAsked = covered || (stage == Stage.BROWSE);
+			listAsked = covered || CinemaPolicy.isPage(stage);
 			if (listAsked) {
 				// Away from the covered picture; what plays there goes on as sound.
 				if (!covered) pause();
@@ -304,18 +368,47 @@ public final class CinemaOverlay extends FrameLayout
 				if (menuWanted) menu.showPage(page());
 			}
 		} else if ((fragment == R.id.web_browser_fragment) && (web == s)) {
-			// The same key again leaves the full screen for the page.
-			if (stage == Stage.WATCH) activity.onBackPressed();
+			if (stage == Stage.WATCH) {
+				// The same key again leaves the full screen for the page.
+				activity.onBackPressed();
+			} else if (s == Source.MUSIC) {
+				if (stage == Stage.LISTEN) showMusicPage();
+				else if (PageMusic.isPlaying()) listening = true;
+			}
 		} else {
 			web = s;
-			open(() -> StreamingServices.open(activity, service(s)));
+			open(() -> StreamingServices.open(activity, StreamingServices.of(s)));
 		}
 		update();
 		hideLater(idle());
 	}
 
+	/** Looks for a song on YouTube Music and plays the first answer. */
+	void searchMusic(String words) {
+		web = Source.MUSIC;
+		PageMusic.playFirstAnswer();
+		open(() -> StreamingServices.searchMusic(activity, words));
+		update();
+	}
+
+	/** Looks for a video on YouTube. */
+	void searchVideo(String words, boolean play) {
+		firstVideo = play ? SystemClock.elapsedRealtime() : 0;
+		open(() -> activity.routeVoiceCommand("youtube", new VoiceCommand(words, VoiceCommand.ACTION_FIND)));
+		update();
+	}
+
+	/** The answers of a search are there: the driver asked for the video, not for a list. */
+	public boolean takesFirstVideo() {
+		boolean first = (firstVideo != 0) && (SystemClock.elapsedRealtime() - firstVideo < 30_000L);
+		firstVideo = 0;
+		return first;
+	}
+
 	private void open(Runnable page) {
 		pause();
+		listening = places = false;
+		touchedAt = SystemClock.elapsedRealtime();
 		menuWanted = false;
 		activity.setActiveNavItemId(R.id.dashboard_fragment);
 		page.run();
@@ -323,6 +416,7 @@ public final class CinemaOverlay extends FrameLayout
 
 	private void pause() {
 		if (activity.getMediaServiceBinder().isPlaying()) activity.getMediaServiceBinder().pause();
+		if (PageMusic.isPlaying()) PageMusic.pause();
 	}
 
 	@Nullable
@@ -330,8 +424,69 @@ public final class CinemaOverlay extends FrameLayout
 		return (activity.getActiveFragment() instanceof CinemaPage p) ? p : null;
 	}
 
+	void hidePlaces() {
+		if (!places) return;
+		places = false;
+		update();
+	}
+
+	/** The page itself, for choosing another song; not while the picture lock is closed. */
+	private void showMusicPage() {
+		if (DriveGuard.isPictureLocked(activity.getContext())) {
+			say(activity.getContext().getString(R.string.cinema_music_driving));
+			return;
+		}
+		listening = false;
+		touchedAt = SystemClock.elapsedRealtime();
+		update();
+	}
+
+	/** The music page started, stopped or changed its song; also told about every second while it plays. */
+	public void onPageMusic() {
+		long now = SystemClock.elapsedRealtime();
+		if (!PageMusic.isPlaying()) musicSince = 0;
+		else if (musicSince == 0) musicSince = now;
+		boolean cover = (musicSince != 0) && CinemaPolicy.coversMusic(stage, inputActive, now - touchedAt,
+				now - musicSince) && (activity.getActiveFragmentId() == R.id.web_browser_fragment);
+		if (cover) listening = true;
+		if (cover || (listening && !PageMusic.isOpen())) {
+			listening &= PageMusic.isOpen();
+			update();
+		} else if (bar.getVisibility() == VISIBLE) {
+			tick();
+		}
+	}
+
+	/**
+	 * The car drives too fast for a page on the screen: with music on, the road takes its place.
+	 *
+	 * @return whether no part of the page can be seen any more
+	 */
+	public boolean hidePage() {
+		if (activity.getActiveFragmentId() != R.id.web_browser_fragment) return false;
+		if (!listening && PageMusic.isPlaying() && !activity.isVideoMode()) {
+			listening = true;
+			update();
+		}
+		return hidesPage();
+	}
+
+	/** The road covers the open page completely. */
+	public boolean hidesPage() {
+		return listening && (stage == Stage.LISTEN) && (roadLayer.getVisibility() == VISIBLE) &&
+				(activity.getActiveFragmentId() == R.id.web_browser_fragment);
+	}
+
 	@Override
 	public void onItemChosen(PlayableItem item) {
+		play(item);
+	}
+
+	void play(PlayableItem item) {
+		CinemaUsage.opened(activity.getContext(), item.isVideo() ? Source.TV : Source.RADIO, item.getId());
+		places = false;
+		// Music of a page gives the sound to the channel.
+		if (PageMusic.isPlaying()) PageMusic.pause();
 		if (!item.isVideo()) {
 			listen(item);
 			return;
@@ -406,6 +561,15 @@ public final class CinemaOverlay extends FrameLayout
 
 	/** Back from a channel, video or film returns to the list it was chosen from. */
 	public boolean onBack() {
+		if (places && menu.isShown()) {
+			places = false;
+			update();
+			return true;
+		}
+		if (stage == Stage.LISTEN) {
+			showMusicPage();
+			return true;
+		}
 		if (stage != Stage.WATCH) return false;
 		CinemaPage page = page();
 		if (page != null) {
@@ -432,7 +596,7 @@ public final class CinemaOverlay extends FrameLayout
 	}
 
 	private long idle() {
-		return (menuWanted && (stage != Stage.BROWSE)) ? HIDE_LIST : HIDE_IDLE;
+		return places || (menuWanted && (stage != Stage.BROWSE)) ? HIDE_LIST : HIDE_IDLE;
 	}
 
 	private void hideControls() {
@@ -443,7 +607,7 @@ public final class CinemaOverlay extends FrameLayout
 			return;
 		}
 		shown = false;
-		menuWanted = false;
+		menuWanted = places = false;
 		update();
 	}
 
@@ -473,12 +637,16 @@ public final class CinemaOverlay extends FrameLayout
 			return;
 		}
 		int fragment = activity.getActiveFragmentId();
-		if (fragment != R.id.web_browser_fragment) pageFilm = false;
-		Stage now = CinemaPolicy.stage(activity.isVideoMode(), pageFilm, fragment);
+		if (fragment != R.id.web_browser_fragment) pageFilm = listening = false;
+		if (web != Source.MUSIC) listening = false;
+		Stage now = CinemaPolicy.stage(activity.isVideoMode(), pageFilm, listening, fragment);
 		if (now != stage) {
 			Stage before = stage;
 			stage = now;
-			if (now == Stage.WATCH) {
+			if (now == Stage.LISTEN) {
+				road.moveTo(roadLayer, 1, null);
+				hideLater(HIDE_AFTER_START);
+			} else if (now == Stage.WATCH) {
 				hideLater(HIDE_AFTER_START);
 			} else {
 				if (before == Stage.WATCH) handler.removeCallbacks(hide);
@@ -490,16 +658,20 @@ public final class CinemaOverlay extends FrameLayout
 				}
 			}
 		}
+		// At once, never half transparent: the driving guard relies on it.
+		setVisible(roadLayer, stage == Stage.LISTEN);
 		boolean keysShown = (shown || !CinemaPolicy.mayHide(stage, covered)) && !inputActive;
-		Source open = (stage == Stage.HOME) || (menu.source() == null) ? home : menu.source();
-		boolean menuShown = keysShown && menuWanted &&
+		Source open = (stage == Stage.HOME) || (menu.source() == null) || (menu.source() == Source.MAP) ?
+				home : menu.source();
+		boolean listShown = keysShown && !places && menuWanted &&
 				CinemaPolicy.mayShowMenu(stage, covered, open);
-		if (menuShown && (menu.source() != open)) menu.showLibrary(open);
+		if (listShown && (menu.source() != open)) menu.showLibrary(open);
+		boolean menuShown = listShown || (keysShown && places && !covered);
 		fade(menu, menuShown);
 		fade(bar, keysShown);
-		mark(menuShown ? menu.source() : (stage == Stage.HOME) ? (isListening() ? Source.RADIO : null) :
+		keys.select(menuShown ? menu.source() : (stage == Stage.HOME) ? (isListening() ? Source.RADIO : null) :
 				CinemaPolicy.sourceOf(fragment, web));
-		setVisible(back, stage != Stage.HOME);
+		setVisible(keys.back, stage != Stage.HOME);
 		place();
 		if (!isWaiting()) {
 			handler.removeCallbacks(showWaiting);
@@ -556,27 +728,6 @@ public final class CinemaOverlay extends FrameLayout
 		else handler.postDelayed(leaveEmptyPage, EMPTY_PAGE);
 	}
 
-	private void mark(@Nullable Source selected) {
-		int width = Math.round(getWidth() / getResources().getDisplayMetrics().density);
-		if (width == 0) width = getResources().getConfiguration().screenWidthDp;
-		for (Map.Entry<Source, LinearLayout> e : keys.entrySet()) {
-			boolean on = e.getKey() == selected;
-			paint(e.getValue(), on, CinemaPolicy.showsLabel(width, on));
-		}
-	}
-
-	private void paint(LinearLayout key, boolean on, boolean label) {
-		key.setSelected(on);
-		key.setBackground(CinemaMenu.keyBackground(getContext(), on ? accent : 0, 20));
-		int color = on ? CinemaPolicy.textOn(accent) : 0xFFF4F8F6;
-		ImageView icon = (ImageView) key.getChildAt(0);
-		TextView text = (TextView) key.getChildAt(1);
-		// A brand icon has no tint and keeps its colours; ours follow the key.
-		if (icon.getImageTintList() != null) icon.setImageTintList(ColorStateList.valueOf(color));
-		text.setTextColor(color);
-		setVisible(text, label);
-	}
-
 	/** Room for the keys: docked under a page, raised picture over a site's own controls. */
 	private void place() {
 		if (activity.getAppActivity().isDestroyed()) return;
@@ -591,7 +742,9 @@ public final class CinemaOverlay extends FrameLayout
 			menu.setLayoutParams(p);
 		}
 		View frame = activity.getAppActivity().findViewById(R.id.frame_layout);
-		int inset = ((stage == Stage.BROWSE) && !inputActive) ? height : 0;
+		int inset = (CinemaPolicy.isPage(stage) && !inputActive) ? height : 0;
+		// Dark behind the docked keys, also by day.
+		if ((frame != null) && !(frame.getBackground() instanceof ColorDrawable)) frame.setBackgroundColor(DARK);
 		if ((frame != null) && (frame.getPaddingBottom() != inset)) {
 			frame.setPadding(frame.getPaddingLeft(), frame.getPaddingTop(), frame.getPaddingRight(), inset);
 		}
@@ -623,12 +776,12 @@ public final class CinemaOverlay extends FrameLayout
 		FermataServiceUiBinder b = activity.getMediaServiceBinder();
 		boolean known = (activity.getCurrentPlayable() != null) ||
 				(activity.getMediaSessionCallback().getControlOnlyPresentation() != null);
-		setVisible(play, known && ((stage != Stage.HOME) || b.isPlaying() || isListening()));
+		setVisible(keys.play, known && ((stage != Stage.HOME) || b.isPlaying() || isListening()));
 		int icon = b.isPlaying() ? R.drawable.pause : R.drawable.play;
-		if (!Integer.valueOf(icon).equals(play.getTag())) {
-			play.setTag(icon);
-			play.setImageResource(icon);
-			play.setContentDescription(activity.getContext().getString(
+		if (!Integer.valueOf(icon).equals(keys.play.getTag())) {
+			keys.play.setTag(icon);
+			keys.play.setImageResource(icon);
+			keys.play.setContentDescription(activity.getContext().getString(
 					b.isPlaying() ? R.string.pause : R.string.play));
 		}
 		PlaybackTimelineSnapshot t = b.getPlaybackTimelineSnapshot();
@@ -653,7 +806,14 @@ public final class CinemaOverlay extends FrameLayout
 	@Override
 	public boolean dispatchTouchEvent(MotionEvent e) {
 		if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+			touchedAt = SystemClock.elapsedRealtime();
+			if (hit(note, e)) return super.dispatchTouchEvent(e);
 			if (!hit(bar, e) && !hit(menu, e)) {
+				if (places && (stage == Stage.BROWSE)) {
+					places = false;
+					update();
+					return true;
+				}
 				if (CinemaPolicy.mayHide(stage, covered)) {
 					if (shown) {
 						hideControls();
@@ -663,8 +823,8 @@ public final class CinemaOverlay extends FrameLayout
 						showControls(idle());
 					}
 				}
-				// The plain list behind the curtain must not be pressed by accident.
-				return isCurtainDown();
+				// Neither the plain list behind the curtain nor the page under the road is pressed by accident.
+				return isCurtainDown() || (stage == Stage.LISTEN);
 			}
 			hideLater(idle());
 		}

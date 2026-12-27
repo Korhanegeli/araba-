@@ -125,7 +125,14 @@ public final class DriveGuard implements Runnable {
 		return speed.isDriving();
 	}
 
-	/** About where the car is, for the weather only: latitude and longitude, or null. */
+	/** A picture on the car screen would be covered right now. */
+	public static boolean isPictureLocked(Context context) {
+		return DriveSafetyPolicy.evaluate(MainActivityPrefs.get().getBooleanPref(SPEED_LOCK),
+				SpeedMonitor.hasPermission(context.getApplicationContext()), speed.isDriving()) !=
+				DriveSafetyPolicy.Verdict.ALLOW;
+	}
+
+	/** About where the car is, for the weather and for places nearby: latitude and longitude, or null. */
 	@Nullable
 	public static double[] roughPosition() {
 		return speed.roughPosition();
@@ -161,6 +168,9 @@ public final class DriveGuard implements Runnable {
 				DriveSafetyPolicy.evaluate(lock, SpeedMonitor.hasPermission(app), fast);
 		boolean picture = isPictureOnScreen();
 		boolean blocked = picture && (verdict != DriveSafetyPolicy.Verdict.ALLOW);
+		// A music page needs no cover when the road has taken its place completely.
+		if (blocked && phoneImages.isEmpty() && (activity.getCinema() != null) &&
+				activity.getCinema().hidePage()) picture = blocked = false;
 
 		if (!blocked) uncover();
 		else if ((cover == null) || (coverVerdict != verdict)) cover(verdict);
@@ -175,6 +185,8 @@ public final class DriveGuard implements Runnable {
 
 	private boolean isPictureOnScreen() {
 		if (!phoneImages.isEmpty()) return true;
+		CinemaOverlay cinema = activity.getCinema();
+		if ((cinema != null) && cinema.hidesPage()) return false;
 		int fragment = activity.getActiveFragmentId();
 		if ((fragment == R.id.youtube_fragment) || (fragment == R.id.web_browser_fragment)) return true;
 		BodyLayout body = activity.getBody();

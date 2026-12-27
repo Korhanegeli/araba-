@@ -176,6 +176,13 @@ public final class TurkishVoiceUnderstanding {
 		return t;
 	}
 
+	/** The words before the closing verb and the verb itself ("show tv'yi", "aç"), or null. */
+	@Nullable
+	static String[] split(String cleaned) {
+		Matcher m = TRAILING_VERB.matcher(cleaned);
+		return m.find() ? new String[]{cleaned.substring(0, m.start()).trim(), m.group(1)} : null;
+	}
+
 	/** Removes a Turkish case ending from the end of a name: "show tv'yi" → "show tv". */
 	static String stripCase(String text) {
 		String t = text.replaceAll("'[a-zçğıöşü]{1,5}$", "").trim();

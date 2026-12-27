@@ -2,13 +2,25 @@
 const RED = glow('#ff3524', .4), HOT = glow('#ffd9c8', .3), WARM = glow('#ffdca2', .32), WHITE = glow('#f2f8ff', .28), GREEN = glow('#a6ffd0', .3), GOLD = glow('#ffc071', .34), AMBER = glow('#ff9a2e', .34);
 const beamOf = c => layer(24, 256, g => { g.fillStyle = grad(g, 0, 0, 0, 256, [[0, css(c, 0)], [.35, css(c, .35)], [1, css(c, 1)]]); g.beginPath(); g.roundRect(6, 0, 12, 256, 6); g.fill(); g.fillStyle = grad(g, 0, 0, 0, 256, [[0, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,.8)']]); g.fillRect(10, 40, 4, 216); });
 const BEAMS = { forest: [beamOf('#7dffb8'), beamOf('#7de9ff')], coast: [beamOf('#ffc86e'), beamOf('#ff8f6a')], city: [beamOf('#ff9b70'), beamOf('#84ead6')] }; BEAMS.street = BEAMS.city;
-const S = { halt: 1, left: 0, up: 0, heard: null, known: 1, t: 0, sky: 40, pos: 0, v: 0, shown: 0, acc: 0, brake: 1, calm: 0, gauge: 0, go: 0, keys: 0, music: 0, flash: 0, hit: 0, bolt: null, next: 3, bands: new Float32Array(24).fill(.2), bass: .2, cam: 0, dist: 6.5, puffs: [], sprays: [], wipe: 0 };
+// Colours of the music: of the landscape, or two that the app takes from the theme or the cover of the song.
+const TONES = { forest: ['#5dffb0', '#58c8ff'], coast: ['#ffb052', '#ff6f91'], city: ['#ff8a5c', '#5ff0da'], street: ['#ff9d4d', '#c86bff'] }, BEAM2 = {};
+const toneOf = (land, own) => { const c = own || TONES[land], k = c.join(); if (S.toneKey !== k) { S.toneKey = k; S.goal = c.map(h => rgb(h).map(v => (v / 255) ** 1.5)); const K = Object.keys(BEAM2); if (!BEAM2[k]) { if (K.length > 5) delete BEAM2[K[0]]; BEAM2[k] = c.map(h => ({ beam: beamOf(h), glow: glow(h, .34), cap: css(blend(h, '#ffffff', .45)) })); } S.lights = BEAM2[k]; } };
+const S = { slide: 0, near: 0, waves: [], slow: .2, rest: 0, turn: 0, caps: new Float32Array(24), tone: [[1, .5, .3], [.6, .3, 1]], goal: null, lights: null, toneKey: '', own: null, halt: 1, left: 0, up: 0, heard: null, known: 1, t: 0, sky: 40, pos: 0, v: 0, shown: 0, acc: 0, brake: 1, calm: 0, gauge: 0, go: 0, keys: 0, music: 0, flash: 0, hit: 0, bolt: null, next: 3, bands: new Float32Array(24).fill(.2), bass: .2, cam: 0, dist: 6.5, puffs: [], sprays: [], wipe: 0 };
 const BEND = .34, bend = s => BEND * (.0010 * Math.sin(s * .0071) + .0008 * Math.sin(s * .0137 + 1.3)), heading = s => BEND * (-.0010 / .0071 * Math.cos(s * .0071) - .0008 / .0137 * Math.cos(s * .0137 + 1.3));
 const hill = s => 1.15 * Math.sin(s * .0113) + .5 * Math.sin(s * .0231 + 2), slope = s => 1.15 * .0113 * Math.cos(s * .0113) + .5 * .0231 * Math.cos(s * .0231 + 2);
 
+// Every beat sends a ring of light over the road. While the car drives fast there are fewer and softer ones.
+const beats = dt => {
+	const b = S.heard ? (S.heard[0] + S.heard[1] + S.heard[2]) / 3 : S.bass; S.rest -= dt; S.slow += (b - S.slow) * Math.min(1, dt * 3);
+	if (S.music > .3 && b > .34 && b - S.slow > .12 && S.rest < 0) { S.rest = mix(.24, .9, S.calm); S.turn ^= 1; const go = soft(3, 20, S.v); if (RIDE.hold < 0) { RIDE.hold = mix(.36, .92, soft(3, 14, S.v)); danceBeat(go, b); } S.waves.unshift({ d: .4, a: clamp(.5 + b * .7) * mix(1, .8, S.calm), c: S.turn, v: mix(15, 11, S.calm) }); S.waves.length = Math.min(5, S.waves.length); }
+	for (const w of S.waves) { w.d += (w.v + w.d * .9) * dt; w.a -= w.a * dt * 1.15; } S.waves = S.waves.filter(w => w.a > .03 && w.d < 90);
+	ride(dt); S.slide = RIDE.s;
+	for (let i = 0; i < 24; i++) S.caps[i] = Math.min(S.bands[i] + .16, Math.max(S.bands[i], S.caps[i] - dt * .9));
+	if (S.goal) for (let i = 0; i < 2; i++) for (let k = 0; k < 3; k++) S.tone[i][k] += (S.goal[i][k] - S.tone[i][k]) * Math.min(1, dt * 1.6);
+};
 // The lights follow the sound that the app measures (S.heard, 24 values from deep to high).
 const follow = (dt, on) => {
-	S.music += ((on ? 1 : 0) - S.music) * Math.min(1, dt * 2.5); const quiet = 1 - S.calm * .45, h = S.heard;
+	S.music += ((on ? 1 : 0) - S.music) * Math.min(1, dt * 2.5); const quiet = 1 - S.calm * .25, h = S.heard;
 	for (let i = 0; i < 24; i++) { const rest = .2 + .1 * Math.sin(S.t * .5 + i * .55) + .05 * Math.sin(S.t * .9 - i * .3), want = h ? mix(rest, .08 + quiet * h[i], S.music) : rest; S.bands[i] += (want - S.bands[i]) * Math.min(1, dt * (want > S.bands[i] ? mix(26, 6, S.calm) : mix(7, 3, S.calm))); }
 	S.bass = (S.bands[0] + S.bands[1] + S.bands[2]) / 3;
 };
@@ -28,8 +40,8 @@ const step = (dt, v, radio, V) => {
 	const E = V.E, before = S.v; S.t += dt; S.sky += dt * (E.bolt ? 2.6 : E.rain ? 1.8 : 1); S.v += (v - S.v) * Math.min(1, dt * 2.2); if (Math.abs(v - S.v) < .15) S.v = v; if (S.v < .4 && v < 1) S.v = 0;
 	const a = (S.v - before) / Math.max(dt, .001) / 3.6; S.acc += (clamp(a, -6, 4) - S.acc) * Math.min(1, dt * 3); S.shown = S.v; S.pos += S.v / 3.6 * dt;
 	S.brake += ((S.v < 1.5 || a < -.7 ? 1 : 0) - S.brake) * Math.min(1, dt * 9); S.calm += (soft(16, 34, S.v) - S.calm) * Math.min(1, dt * 2); S.gauge += ((radio ? 0 : 1) - S.gauge) * Math.min(1, dt * 3.5);
-	const still = 1 - soft(0, 26, S.v); S.cam += (still * (.62 * Math.sin(S.t * .16) + .12 * Math.sin(S.t * .37)) - S.cam) * Math.min(1, dt * .8); S.dist += (6.45 + S.v * .0066 + S.acc * .13 + still * .12 * Math.sin(S.t * .21) - S.dist) * Math.min(1, dt * 1.6); S.wipe = (S.wipe + dt * (E.rain ? 1.1 * E.rain : E.snow ? .45 : 0)) % 6.283;
-	listen(dt, radio);
+	const still = 1 - soft(0, 26, S.v); S.cam += (still * (.62 * Math.sin(S.t * .16) + .12 * Math.sin(S.t * .37)) - S.cam) * Math.min(1, dt * .8); S.dist += (6.45 - .95 * S.music * (1 - S.calm * .6) + S.v * .0066 + S.acc * .13 + still * .12 * Math.sin(S.t * .21) - S.dist) * Math.min(1, dt * 1.6); S.wipe = (S.wipe + dt * (E.rain ? 1.1 * E.rain : E.snow ? .45 : 0)) % 6.283;
+	toneOf(E.land, S.own); listen(dt, radio); beats(dt);
 	S.hit *= Math.exp(-dt * 5.5); S.flash += (S.hit * .62 * (1 - S.calm * .85) - S.flash) * Math.min(1, dt * 13); S.go += ((S.v > 1.5 && S.known ? 1 : 0) - S.go) * Math.min(1, dt * 3.2); S.halt += ((v < 1 ? 1 : 0) - S.halt) * Math.min(1, dt * 6); if (E.bolt) { S.next -= dt; if (S.next < 0) { S.next = 2.6 + rnd(S.t, 3) * 5; S.hit = 1; const x0 = 120 + rnd(S.t, 4) * 1040, L = [[x0, 0]]; let x = x0, y = 20; while (y < 268) { y += 10 + rnd(y, S.t) * 16; x += (rnd(y, S.t + 1) - .5) * 38; L.push([x, y]); } const B = L[Math.floor(L.length * .4)], K = [B]; let bx = B[0], by = B[1]; for (let i = 0; i < 7; i++) { bx += 8 + rnd(i, S.t) * 20; by += 9 + rnd(i, S.t + 2) * 12; K.push([bx, by]); } S.bolt = { a: 1, L, K }; } } if (S.bolt) { S.bolt.a -= dt * 2.6; if (S.bolt.a < 0) S.bolt = null; }
 	// breath of the exhaust while it is cold, spray of the tyres while it is wet
 	if ((E.snow || E.night || E.fog) && S.v < 12 && rnd(S.t, 9) < dt * 16) S.puffs.push({ x: -.62, y: .3, z: 0, r: .1, a: .5, k: rnd(S.t, 8) }); const wet = E.wet || E.snow; if (wet && S.v > 14) for (const s of [-1, 1]) if (rnd(S.t, 11 + s) < dt * (10 + S.v * .34)) S.sprays.push({ x: s * .72, y: .16, z: 0, r: .18 + rnd(S.t, 5) * .14, a: clamp(S.v / 130, .1, .55) * (E.snow ? .8 : 1), k: rnd(S.t, 6 + s), s });
@@ -88,7 +100,15 @@ const draw = (g, V) => {
 		if (!city && !town && n % 6 === 0) for (const s of coast ? [-1] : [-1, 1]) { const [a, b, p] = at(z, s * (HALF + .8)), im = V.post[lv], h = 1.02 * p, w = h * im.width / im.height; g.drawImage(im, a - w / 2, b - h, w, h); if (lights > .2) { g.save(); g.globalCompositeOperation = 'lighter'; add(g, s > 0 ? GOLD : WHITE, a, b - h * .74, .22 * p + 1.5, .75 * lights * sharp * soft(4, 14, z)); g.restore(); g.globalAlpha = 1; } }
 		if (city && n % 9 === 0) for (const s of [-1, 1]) { const [a, b, p] = at(z, s * (HALF + 1.05)), h = 9.4 * p, w = h * 480 / 920; if (a < -w * 2 || a > W + w * 2) continue; const cut = b - .9 * p; g.save(); g.beginPath(); g.rect(0, 0, W, cut); g.clip(); g.drawImage(V.lamps[s > 0 ? 0 : 1][lv], a - w / 2, b - h, w, h); g.restore(); const lx = a - s * w * .27, ly = b - h * .95; if (lights > .1) { g.save(); g.globalCompositeOperation = 'lighter'; add(g, WARM, lx, ly, 2.0 * p + 4, .85 * lights * (1 - f * .4)); if (E.fog || E.wet || E.snow) { g.globalAlpha = .13 * lights * sharp * soft(13, 34, z); g.fillStyle = grad(g, 0, ly, 0, b, [[0, 'rgba(255,225,170,1)'], [1, 'rgba(255,225,170,0)']]); poly(g, [lx - .2 * p, ly, lx + .2 * p, ly, lx + 2.6 * p, b, lx - 2.6 * p, b]); g.fill(); } if (E.wet) add(g, WARM, lx, b + 1.1 * p, .32 * p, .5 * lights * sharp, 1.9 * p); g.restore(); g.globalAlpha = 1; } }
 		// the lights beside the road rise with the music
-		if (S.music > .02 && n % 2 === 0 && z > 5) for (const s of [-1, 1]) { const m = Math.abs((n / 2) % 24), bd = S.bands[s > 0 ? m : 23 - m], [a, b, p] = at(z, s * (HALF + (coast && s > 0 ? 1.5 : .78)), city ? .92 : coast && s > 0 ? .78 : 0), h = (.12 + bd * 2.5) * p, w = Math.max(2, .3 * p), im = BEAMS[land][n % 4 ? 0 : 1], dark = E.lamps > .3; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = S.music * clamp(1 - f * .8) * mix(.95, .55, S.calm) * (dark ? .8 : .72); g.drawImage(im, a - w / 2, b - h, w, h); add(g, land === 'forest' ? GREEN : land === 'coast' ? GOLD : m % 2 ? GOLD : GREEN, a, b, .5 * p, .55 * S.music * bd * (dark ? 1 : .6), .16 * p); g.restore(); g.globalAlpha = 1; }
+		if (S.music > .02 && z > 5) for (const s of [-1, 1]) {
+			const m = Math.abs(n % 24), i = s > 0 ? m : 23 - m, bd = S.bands[i], L = S.lights[(n >> 1) & 1], wall = coast && s > 0, [a, b, p] = at(z, s * (HALF + (wall ? 1.5 : .78)), city ? .92 : wall ? .78 : 0); if (a < -90 || a > W + 90) continue;
+			const top = mix(4.4, 3.3, S.calm), h = (.10 + bd * top) * p, w = Math.max(2.4, .30 * p), dark = E.lamps > .3, al = S.music * clamp(1 - f * .8) * mix(1, .82, S.calm) * soft(7, 11.5, z);
+			g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * (dark ? .92 : .85); g.drawImage(L.beam, a - w / 2, b - h, w, h); if (!dark) { g.globalCompositeOperation = 'source-over'; g.globalAlpha = al * .5; g.drawImage(L.beam, a - w / 2, b - h, w, h); g.globalCompositeOperation = 'lighter'; }
+			// the mirror picture on the road
+			if (!city && !wall) { g.globalAlpha = al * mix(.16, .5, E.wet); g.setTransform(g.getTransform().translate(0, 2 * b).scale(1, -1)); g.drawImage(L.beam, a - w / 2, b - h * .55, w, h * .55); g.restore(); g.save(); g.globalCompositeOperation = 'lighter'; }
+			add(g, L.glow, a, b, 1.1 * p, .75 * al * bd * (dark ? 1 : .6), .34 * p);
+			const y = b - (.10 + S.caps[i] * top) * p - .10 * p; g.globalAlpha = al * .8 * soft(75, 40, z); g.fillStyle = L.cap; g.fillRect(a - w / 2, y, w, Math.max(1.5, .055 * p)); g.restore(); g.globalAlpha = 1;
+		}
 	}
 	car(g, V); fall(g, V, lift);
 	g.globalAlpha = .3; g.drawImage(VIGN, 0, 0, W, H); g.globalAlpha = 1; if (S.flash > .03) { g.fillStyle = `rgba(190,208,255,${S.flash * .10 * (1 - S.calm * .8)})`; g.fillRect(0, 0, W, H); }
@@ -99,15 +119,31 @@ const VIGN = layer(320, 180, g => { const r = g.createRadialGradient(160, 96, 70
 const UNDER = layer(536, 118, g => { g.filter = 'blur(9px)'; g.fillStyle = 'rgba(8,9,11,.95)'; g.beginPath(); g.ellipse(268, 52, 228, 26, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(8,9,11,.5)'; g.beginPath(); g.ellipse(268, 62, 236, 40, 0, 0, TAU); g.fill(); });
 
 const car = (g, V) => {
-	const E = V.E, t = S.t, C = V.carK, z = S.dist, k = bend(S.pos + 12), jolt = S.v > 1 ? Math.sin(t * 11) * .3 + (noise(S.pos * .6, 6) - .5) * 1.6 : Math.sin(t * 27) * .12, [cx0, cy, p] = at(z, LANE), cx = cx0 - k * 5200 * clamp(S.v / 60), q = p / C.s, im = V.car, w = im.width * q, h = im.height * q, dip = clamp(S.acc * .9, -3.5, 2.6) + jolt, X = cx - C.x * q, Y = cy - C.y * q, u = p / 100, stop = S.brake, tail = V.dark ? .25 + .6 * E.lamps : 0;
+	const E = V.E, t = S.t, C = V.carK, P = V.parts || (V.parts = partsOf(V.car, V.kind)), Q = P.Q, z = S.dist, k = bend(S.pos + 12), [cx0, cy, p] = at(z, LANE + S.slide), cx = cx0 - k * 5200 * clamp(S.v / 60), im = V.car, q = p / C.s, w = im.width * q, h = im.height * q, X = cx - C.x * q, Y = cy - C.y * q, u = p / 100, stop = S.brake, tail = V.dark ? .25 + .6 * E.lamps : 0, R = RIDE;
+	const up = (R.h - R.p * 1.35) * p - (S.v > 1 ? 0 : Math.sin(t * 27) * .10), nod = R.p * 2.1 * p, on = S.music * mix(1, .8, S.calm), neon = S.music > .02 && S.lights;
 	if (V.shadow) { const s = V.shadowK; g.globalAlpha = s.a; g.drawImage(V.shadow, cx + s.x * p, cy + s.y * p, s.w * p, s.h * p); g.globalAlpha = 1; }
-	g.globalAlpha = E.wet ? .72 : V.shadow ? .5 : .9; g.drawImage(UNDER, cx - 1.26 * p, cy - .27 * p, 2.52 * p, .555 * p); g.globalAlpha = 1;
-	if (E.wet) { const b = Math.round(C.y * 1.06), m = V.mir || (V.mir = layer(im.width, Math.round(C.s * .95), (c, a, d) => { c.filter = 'blur(3px)'; c.scale(1, -1); c.drawImage(im, 0, -b); c.setTransform(1, 0, 0, 1, 0, 0); c.filter = 'none'; c.globalCompositeOperation = 'destination-in'; c.fillStyle = grad(c, 0, 0, 0, d, [[0, 'rgba(0,0,0,.50)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(0, 0, a, d); })); g.drawImage(m, X, Y + b * q, w, m.height * q * 1.12); }
+	g.globalAlpha = (E.wet ? .72 : V.shadow ? .5 : .9) * (1 - .45 * S.music) * clamp(1 - R.h * 2.2); g.drawImage(UNDER, cx - 1.26 * p, cy - .27 * p, 2.52 * p, .555 * p); g.globalAlpha = 1;
+	if (E.wet) { const b = Math.round(C.y * 1.06), m = V.mir || (V.mir = layer(im.width, Math.round(C.s * .95), (c, a, d) => { c.filter = 'blur(3px)'; c.scale(1, -1); c.drawImage(im, 0, -b); c.setTransform(1, 0, 0, 1, 0, 0); c.filter = 'none'; c.globalCompositeOperation = 'destination-in'; c.fillStyle = grad(c, 0, 0, 0, d, [[0, 'rgba(0,0,0,.50)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(0, 0, a, d); })); g.save(); g.translate(cx, cy); g.rotate(-R.r); g.translate(-cx, -cy); g.drawImage(m, X, Y + b * q + up, w, m.height * q * 1.12); g.restore(); }
 	for (const e of S.puffs) { const r = e.r * p; g.globalAlpha = e.a * .5; g.drawImage(V.spray, cx + e.x * p - r, cy - e.y * p - r - e.z * 34, r * 2, r * 2); } g.globalAlpha = 1;
-	g.save(); g.translate(cx, cy); g.rotate(clamp(-k * 6 * clamp(S.v / 60), -.014, .014)); g.translate(-cx, -cy); const y = Y + dip * .5; g.drawImage(im, X, y, w, h);
-	if (V.dark) { g.globalAlpha = Math.max(tail, stop); if (g.globalAlpha > .02) g.drawImage(V.glow, X, y, w, h); } g.globalCompositeOperation = 'lighter'; if (stop > .02) { g.globalAlpha = stop * (V.glow === PICS.tail ? .30 : .85); g.drawImage(V.glow, X, y, w, h); } g.globalAlpha = 1;
-	const ly = y + C.ly * q, L = Math.max(E.lamps, .2); for (const s of [-1, 1]) { add(g, RED, cx + s * C.lx * q, ly, (28 + 24 * stop) * u, (.16 + .36 * stop) * mix(.5, 1, L)); if (stop > .1) add(g, HOT, cx + s * C.lx * .97 * q, ly, 12 * u, .22 * stop); } if (stop > .1) add(g, RED, cx, y + C.top * q, 34 * u, .32 * stop, 7 * u);
-	add(g, RED, cx, cy + 22 * u, 150 * u, (.05 + .15 * stop) * (E.wet ? 1.4 : 1) * mix(.6, 1.3, L), 30 * u); if (E.wet) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const n = noise(t * 2.2 + i * 3.1 + S.pos * .8, 21 + s) - .5; add(g, RED, cx + (s * 88 + n * 9) * u, cy + (16 + i * 19) * u, (17 + i * 3) * u, (.20 + .24 * stop) * (1 - i * .13) * (.7 + n), 15 * u); } g.restore(); g.globalAlpha = 1;
+	if (neon) { const n = on * (E.lamps > .3 ? 1 : .6), b = S.bass; g.save(); g.globalCompositeOperation = 'lighter'; add(g, S.lights[0].glow, cx, cy - .02 * p, 1.75 * p, n * (.30 + .7 * b), .30 * p); for (const s of [-1, 1]) add(g, S.lights[s > 0 ? 1 : 0].glow, cx + s * .95 * p, cy - .04 * p, .62 * p, n * (.35 + .65 * b), .17 * p); g.restore(); g.globalAlpha = 1; }
+	g.save(); g.translate(cx, cy); g.rotate(clamp(-k * 6 * clamp(S.v / 60), -.014, .014)); g.translate(-cx, -cy);
+	// wheels, axle and springs stay on the road
+	const mm = p / Q.m, px = v => cx + (v - Q.w / 2) * mm, py = v => cy + (v - Q.base) * mm, roll = cy - .50 * p, show = clamp(S.music * 3);
+	if (show) { g.globalAlpha = show; g.drawImage(P.floor, X, Y, w, h); for (const v of Q.spring) { const x = px(v), y0 = py(Q.axle + Q.m * .01), y1 = py(Q.axle - Q.m * .33) - up + (x - cx) * Math.sin(R.r), sw = .125 * p; g.drawImage(COIL, x - sw / 2, y1, sw, y0 - y1); } g.globalAlpha = 1; }
+	g.drawImage(P.wheels, X, Y, w, h);
+	const rim = neon ? clamp(on * (.25 + .85 * S.bass) * (E.lamps > .3 ? 1 : .5)) : 0; if (neon && V.rimKey !== S.toneKey) { V.rimKey = S.toneKey; const c = (S.own || TONES[E.land]).slice().reverse(); V.rim = [rimOf(P.wheels, Q, c, true), rimOf(P.body, Q, c)]; }
+	if (rim) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = rim * .7; g.drawImage(V.rim[0], X, Y, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+	// the body above them
+	g.translate(cx, roll - up); g.rotate(R.r); g.translate(-cx, -roll); const cut = Q.cut * P.k, f = clamp(1 + nod / (Q.roof * mm), .55, 1.5), H1 = im.height;
+	g.drawImage(P.mirrors, X, Y - nod * .3, w, h); g.drawImage(P.body, 0, 0, im.width, cut, X, Y + cut * q * (1 - f), w, cut * q * f + .5); g.drawImage(P.body, 0, cut, im.width, H1 - cut, X, Y + cut * q, w, (H1 - cut) * q);
+	if (rim) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = rim * clamp(1 - R.h * 3, .5, 1); g.drawImage(V.rim[1], X, Y, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+	const y = Y; if (V.dark) { g.globalAlpha = Math.max(tail, stop); if (g.globalAlpha > .02) g.drawImage(V.glow, X, y, w, h); } g.globalCompositeOperation = 'lighter'; if (stop > .02) { g.globalAlpha = stop * (V.glow === PICS.tail ? .30 : .85) * (1 - .6 * S.music); g.drawImage(V.glow, X, y, w, h); } g.globalAlpha = 1;
+	const ly = y + C.ly * q, L = Math.max(E.lamps, .2);
+	// the light strip at the back runs from the middle to both ends like a level meter
+	if (neon && S.v < 3) { const a = C.lx * q * 1.12, r = a * clamp(.10 + 1.05 * S.bass); g.save(); g.beginPath(); g.rect(cx - r, ly - .16 * p, r * 2, .32 * p); g.clip(); g.globalAlpha = .95 * S.music; g.drawImage(V.glow, X, y, w, h); add(g, HOT, cx, ly - .035 * p, r * 1.1, .55 * S.music, .055 * p); g.restore(); for (const s of [-1, 1]) add(g, HOT, cx + s * r, ly - .035 * p, .10 * p, .7 * S.music * S.bass); }
+	for (const s of [-1, 1]) { add(g, RED, cx + s * C.lx * q, ly, (28 + 24 * stop) * u, (.16 + .36 * stop) * mix(.5, 1, L)); if (stop > .1) add(g, HOT, cx + s * C.lx * .97 * q, ly, 12 * u, .22 * stop); } if (stop > .1) add(g, RED, cx, y + C.top * q, 34 * u, .32 * stop, 7 * u);
+	g.restore();
+	g.save(); g.globalCompositeOperation = 'lighter'; add(g, RED, cx, cy + 22 * u, 150 * u, (.05 + .15 * stop) * (E.wet ? 1.4 : 1) * mix(.6, 1.3, L), 30 * u); if (E.wet) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const n = noise(t * 2.2 + i * 3.1 + S.pos * .8, 21 + s) - .5; add(g, RED, cx + (s * 88 + n * 9) * u, cy + (16 + i * 19) * u, (17 + i * 3) * u, (.20 + .24 * stop) * (1 - i * .13) * (.7 + n), 15 * u); } g.restore(); g.globalAlpha = 1;
 	for (const e of S.sprays) { const r = e.r * p; g.globalAlpha = e.a * .6; g.drawImage(V.spray, cx + e.x * p - r, cy - e.y * p - r * .8 - e.z * 26, r * 2, r * 1.6); } g.globalAlpha = 1;
 };
 

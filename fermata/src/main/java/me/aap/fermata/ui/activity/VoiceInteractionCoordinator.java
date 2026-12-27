@@ -25,6 +25,7 @@ import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.FermataAddon;
 import me.aap.fermata.addon.VoiceSearchAddon;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.ui.fragment.CinemaOverlay;
 import me.aap.fermata.ui.fragment.MainActivityFragment;
 import me.aap.fermata.ui.voice.VoiceIntent;
 import me.aap.fermata.ui.voice.VoiceIntentParser;
@@ -54,6 +55,13 @@ final class VoiceInteractionCoordinator {
 	}
 
 	private boolean runLiveCommand(String text) {
+		CinemaOverlay cinema = activity.getCinema();
+		if (cinema != null) {
+			if (cinema.obey(text) || assistant.runSilently(text)) return true;
+			VoiceIntent intent = VoiceIntentParser.parse(text, Locale.forLanguageTag("tr"));
+			return (intent != null) && (intent.getKind() == VoiceIntent.Kind.VOLUME) &&
+					getCommandHandler().handle(text);
+		}
 		return assistant.runSilently(text) || getCommandHandler().handle(text);
 	}
 
@@ -156,6 +164,12 @@ final class VoiceInteractionCoordinator {
 		}
 		String resultTarget = null;
 		resultTarget = options.get(0).getVoiceTarget();
+		if (!transaction.isActive() && (activity.getCinema() != null) &&
+				activity.getCinema().takesFirstVideo()) {
+			voiceSession.beginSelection(options, System.currentTimeMillis());
+			activity.post(() -> resolveSelection("1"));
+			return;
+		}
 		if (transaction.isActive() && !transaction.beginClarification(requestId, resultTarget)) return;
 		voiceSession.beginSelection(options, System.currentTimeMillis());
 		if (!transaction.isActive()) return;
@@ -335,6 +349,11 @@ final class VoiceInteractionCoordinator {
 			// While a list choice is pending, the words belong to that choice.
 			boolean converse = global && !transaction.isClarifying();
 			List<String> results = converse ? assistant.prepare(heard) : heard;
+			CinemaOverlay cinema = activity.getCinema();
+			if (converse && (cinema != null) && !results.isEmpty() && !assistant.expectsAnswer()) {
+				onHeardInCar(cinema, results, requestId);
+				return;
+			}
 			if (converse && assistant.intercept(results, false)) {
 				if (transaction.isCurrent(requestId)) {
 					transaction.cancel();
@@ -372,6 +391,36 @@ final class VoiceInteractionCoordinator {
 		});
 	}
 
+	/** On the car screen its own commands come first, then the assistant, which can also be asked things. */
+	private void onHeardInCar(CinemaOverlay cinema, List<String> results, long requestId) {
+		VoiceRecognitionSession session = speechListener;
+		if (session != null) session.hold();
+		cinema.onHeard(results, effect -> {
+			if (transaction.isCurrent(requestId)) {
+				transaction.cancel();
+				transactionTimeout.cancel();
+			}
+			if (effect != CinemaOverlay.VoiceEffect.OTHER) {
+				if (session != null) session.release(effect == CinemaOverlay.VoiceEffect.RESUME);
+				return;
+			}
+			if (assistant.intercept(results, false)) {
+				if (session != null) session.release(true);
+				return;
+			}
+			VoiceIntent intent = VoiceIntentParser.parse(results.get(0),
+					Locale.forLanguageTag(activity.getPrefs().getVoiceControlLang(activity)));
+			// Volume and the like; the plain lists of the phone never open on the car screen.
+			boolean plain = (intent != null) && ((intent.getKind() == VoiceIntent.Kind.VOLUME) ||
+					(intent.getKind() == VoiceIntent.Kind.SETTING) ||
+					(intent.getKind() == VoiceIntent.Kind.PLAYBACK));
+			VoiceCommandOutcome outcome = plain ? getCommandHandler().handleWithOutcome(results, 0L) :
+					VoiceCommandOutcome.unhandled();
+			if (session != null) session.release(!outcome.shouldKeepPaused());
+			assistant.onOutcome(results, plain ? intent : null, outcome, false);
+		});
+	}
+
 	private FutureSupplier<List<String>> startSpeechRecognizer(@Nullable String locale,
 			boolean textInput, boolean adaptiveAllowed) {
 		FutureSupplier<int[]> check = SpeechRecognitionSupport.checkRecordAudioPermission(activity);
@@ -380,7 +429,11 @@ final class VoiceInteractionCoordinator {
 			return failed(new IllegalStateException("Audio recording permission is not granted"));
 		}).onFailure(error -> {
 			if (!isCancellation(error)) Log.e(error, "Failed to request RECORD_AUDIO permission");
-			showAlert(activity.getContext(), R.string.err_no_audio_record_perm);
+			if (activity.getCinema() != null) {
+				activity.getCinema().say(activity.getContext().getString(R.string.cinema_no_microphone));
+			} else {
+				showAlert(activity.getContext(), R.string.err_no_audio_record_perm);
+			}
 		}).then(ignored -> SpeechRecognitionSupport.requireRecognitionService(activity.getContext()))
 				.then(ignored -> {
 					if (speechListener != null) speechListener.destroy();

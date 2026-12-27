@@ -63,7 +63,13 @@ public final class GithubUpdater {
         JSONObject manifest = json(UpdateManifest.assetUrl(release, UpdateManifest.MANIFEST_ASSET));
         UpdateManifest update = UpdateManifest.parse(release, manifest, context.getPackageName(), Build.VERSION.SDK_INT);
         prefs(context).edit().putLong("last_check", System.currentTimeMillis()).apply();
+        prefs(context).edit().putInt("newest_version", update.versionCode()).apply();
         return update.versionCode() > BuildConfig.VERSION_CODE ? update : null;
+    }
+
+    /** The last check found a version that is newer than this one. */
+    public static boolean isWaiting(Context context) {
+        return prefs(context).getInt("newest_version", 0) > BuildConfig.VERSION_CODE;
     }
 
     /** A successful check is repeated after an hour, a failed one (offline) after ten minutes. */

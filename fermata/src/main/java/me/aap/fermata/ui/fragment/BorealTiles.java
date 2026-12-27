@@ -115,6 +115,8 @@ final class BorealTiles {
 			case TilePalette.YOUTUBE -> R.drawable.tile_youtube;
 			case TilePalette.NETFLIX -> R.drawable.tile_netflix;
 			case TilePalette.PRIME -> R.drawable.tile_prime;
+			case TilePalette.TVPLUS -> R.drawable.tile_tvplus;
+			case TilePalette.BEIN -> R.drawable.tile_bein;
 			default -> 0;
 		};
 	}

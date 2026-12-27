@@ -23,6 +23,7 @@ import java.util.function.BooleanSupplier;
 import me.aap.fermata.BuildConfig;
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
+import me.aap.fermata.media.engine.PictureLimit;
 import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.AddonRegistry;
@@ -342,7 +343,22 @@ public class SettingsFragment extends MainActivityFragment
 			o.values = new int[]{R.string.road_scenery_auto, R.string.road_scenery_street,
 					R.string.road_scenery_bridge, R.string.road_scenery_coast, R.string.road_scenery_forest};
 		});
+		top.addBooleanPref(o -> {
+			o.store = MainActivityPrefs.get();
+			o.pref = PictureLimit.LOW_DATA;
+			o.title = R.string.boreal_low_data;
+			o.subtitle = R.string.boreal_low_data_sub;
+		});
+		AssistantPrefsBuilder.addShort(a, top);
 		DrivePrefsBuilder.add(a, top);
+		if (!isCar) {
+			top.addButton(o -> {
+				o.title = R.string.boreal_update;
+				o.subtitle = R.string.boreal_update_sub;
+				o.onClick = () -> a.getContext().startActivity(new android.content.Intent(
+						a.getContext(), me.aap.fermata.update.UpdateActivity.class));
+			});
+		}
 
 		// Hidden from here on.
 		sub1 = set.subSet(o -> o.title = R.string.interface_prefs);

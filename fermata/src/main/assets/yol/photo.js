@@ -1,7 +1,7 @@
 // The scene made of photographs: a far picture that stays, a road that runs, a sea that lives.
 const PHOTO_SRC = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform vec2 res, shift; uniform float posw, line, t, pos, speed, snowy, yh, wet, rain, D, night, flash, music, calm, lamps, mist, gain, bolt; uniform vec3 tint, haze, wtint; uniform vec2 sun; uniform vec4 at; uniform float band[24]; uniform sampler2D plate, ground, light, mask, curve, field, wall, sides;
+uniform vec2 res, shift; uniform float posw, line, t, pos, speed, snowy, yh, wet, rain, D, night, flash, music, calm, lamps, mist, gain, bolt, bass, zc, uc; uniform vec3 tint, haze, wtint, ca, cb; uniform vec3 wave[5]; uniform vec2 sun; uniform vec4 at; uniform float band[24]; uniform sampler2D plate, ground, light, mask, curve, field, wall, sides;
 out vec4 Out;
 const float HZ0 = 318., F = 930., CAM = 2.05, HALF = 3.9, LANE = 1.9;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -18,6 +18,12 @@ vec3 sky(vec2 px){
 	else if (LAND == 2 && m.b > .01) { // windows of the towers: with music each tower fills up and falls again
 		float id = floor(p.x / 31.), lv = level(fract(id * .381)), h = (HZ0 - p.y) / 190., on = smoothstep(lv * 1.15 + .10, lv * 1.15 + .02, h); c *= mix(1., mix(mix(.6, .26, night), 1.3, on), m.b * music); }
 	c += m.g * vec3(.92, .97, 1.) * (.55 + .45 * sin(t * (1.2 + 3. * hash(floor(p / 6.))) + 40. * hash(floor(p / 6.) + 3.))) * (1. - d * .0) * .62;
+	if (music > .01) {
+		vec2 o = vec2(640., 330.) - p; float r = length(o), an = atan(o.x, max(o.y, .001)); vec3 li = vec3(0.);
+		for (int i = 0; i < 7; i++) { float k = float(i) - 3., v = band[i * 3 + 1], w = .030 + .018 * v, a = an - k * .36 - .10 * sin(t * (.34 + .05 * k) + k * 2.1); li += mix(ca, cb, mod(float(i), 2.)) * exp(-a * a / (w * w)) * v * v; }
+		c += li * music * smoothstep(10., 70., r) * exp(-r / mix(260., 420., bass)) * mix(.34, 1.05, max(night, lamps * .6)) * (1. - calm * .35);
+		c += mix(ca, cb, .5) * exp(-r / 150.) * bass * music * mix(.10, .34, night) * (1. - calm * .5);
+	}
 	c += vec3(.5, .58, .72) * flash * (.10 + .30 * d); c *= tint; float up = clamp(p.y / 318., 0., 1.); return mix(c, haze, mist * mix(.72, 1., smoothstep(.2, 1., up)) * (mist > .5 ? 1. : smoothstep(.35, 1., up)));
 }
 // Water: the picture itself, carried towards the viewer in two turns that melt into each other, and moved by small waves.
@@ -53,9 +59,9 @@ vec4 houses(vec2 px, float blur){
 	float px1 = 1280. / res.x, along = min(z * z / (F * 6.7) * px1 + speed * .011, 14.) / 59.; vec2 T = vec2(max(h, .02) / 26., f), dx = vec2(z / F / 26. * px1 * .8 * blur, 0.), dy = vec2(0., along);
 	vec4 c = vec4(0.); for (int k = 0; k < 5; k++) c += textureGrad(wall, T + dy * ((float(k) + hash(gl_FragCoord.xy + float(k))) / 5. - .5), dx, dy / 4. * blur); c /= 5.; vec3 o = c.rgb;
 	float h1 = hash(vec2(id, 3.)), h2 = hash(vec2(id, 8.)), g = dot(o, vec3(.33)), lit = smoothstep(.10, .34, o.r - o.b) * smoothstep(.42, .72, g), shop = step(h, 3.2);
-	if (h > 3.15 && h < 3.95) { vec3 k = signOf(hash(vec2(id, 21.)) * 7.99); o = mix(o, k * (.35 + g * 2.1), .82); } o *= mix(paintOf(id), vec3(1.), max(lit, shop * .7));
+	if (h > 3.15 && h < 3.95) { vec3 k = signOf(hash(vec2(id, 21.)) * 7.99); o = mix(o, k * (.35 + g * 2.1), .82); if (music > .01) o += mix(ca, cb, step(.5, h1)) * pow(band[int(mod(id * 5., 24.))], 1.5) * music * mix(.35, .95, max(night, lamps * .7)) * (1. - calm * .5); } o *= mix(paintOf(id), vec3(1.), max(lit, shop * .7));
 	// lamps behind the windows: every house its own evening, with music the floors light up like a scale
-	if (night > .5 || lamps > .3) { float lv = level(fract(id * .381)), on = smoothstep(lv * 21. + 3.2, lv * 21. + 1., h); o = mix(o, o * mix(vec3(1.), vec3(.86, 1.02, 1.45), step(.62, h2) * shop), lit); o *= mix(1., mix(1., .16, step(.80, h1)), shop * lit); float k = mix(mix(.30, 1.45, on), .72 + .7 * band[int(mod(id, 6.))], shop); o *= mix(1., k, lit * music * (1. - calm * .5)); o += o * lit * .35 * mix(.4, 1., night); }
+	if (night > .5 || lamps > .3) { float lv = level(fract(id * .381)), on = smoothstep(lv * 21. + 3.2, lv * 21. + 1., h); o = mix(o, o * mix(vec3(1.), vec3(.86, 1.02, 1.45), step(.62, h2) * shop), lit); o *= mix(1., mix(1., .16, step(.80, h1)), shop * lit); float k = mix(mix(.16, 1.75, on), .72 + .7 * band[int(mod(id, 6.))], shop); o = mix(o, o * (.35 + 1.5 * mix(ca, cb, step(.5, h1))), on * lit * (1. - shop) * music * .45); o *= mix(1., k, lit * music * (1. - calm * .5)); o += o * lit * .35 * mix(.4, 1., night); }
 	o *= (side == 0 ? sun.x : sun.y) * mix(.80, 1., smoothstep(0., 2.2, h)) * (1. + vec3(1., .78, .48) * lamps * mix(.10, .55, night) * exp(-pow((h - 4.) / 5., 2.)) * exp(-pow((fract((pos + z) / 36. + .5) - .5) * 36. / 9., 2.)) * (1. - lit)); if (wet > .1) o *= .86;
 	return vec4(airOf(o, z), 1.);
 }
@@ -83,10 +89,18 @@ vec3 floor1(vec2 px){
 		
 		c = mix(c, r * vec3(.94, .97, 1.), clamp(fr * wet * mix(.42, 1.05, pud) * mix(.5, 1., road), 0., .9));
 	}
-	vec3 add = vec3(0.); float beam = lamps * smoothstep(7.4, 12.5, z) * exp(-z / 26.) * exp(-pow((u - LANE) / (1.05 + z * .062), 2.)); add += vec3(1., .93, .80) * beam * mix(.5, 4.6, night);
+	vec3 add = vec3(0.); float beam = lamps * smoothstep(7.4, 12.5, z) * exp(-z / 26.) * exp(-pow((u - uc) / (1.05 + z * .062), 2.)); add += vec3(1., .93, .80) * beam * mix(.5, 4.6, night);
 	if (LAND >= 2 && lamps > .2) { float ds = (fract(s / 36. + .5) - .5) * 36., p2 = exp(-ds * ds / 46.) * (exp(-pow((u - 2.7) / 2.6, 2.)) + exp(-pow((u + 2.7) / 2.6, 2.))); add += vec3(1., .78, .48) * p2 * lamps * mix(.25, 1.7, night); }
-	if (music > .01) { float m = band[int(mod(floor(s / 8.), 24.))]; vec3 ac = LAND == 0 ? vec3(.35, 1., .62) : LAND == 1 ? vec3(1., .66, .32) : LAND == 3 ? vec3(1., .72, .42) : vec3(.5, .95, .85); add += ac * exp(-pow((au - HALF - .8) / 1.1, 2.)) * m * music * mix(.7, 2.6, night) * (1. - calm * .6); }
-	return veil(c * (1. + add), z);
+	vec3 neon = vec3(0.);
+	if (music > .01) {
+		float rd = smoothstep(HALF + .9, HALF - .3, au), dim = 1. - calm * .30, dk = mix(.42, 1., max(night, lamps * .75)), m = band[int(mod(floor(s / 8.), 24.))];
+		neon += mix(ca, cb, mod(floor(s / 8.), 2.)) * exp(-pow((au - HALF - .8) / 1.2, 2.)) * m * m * mix(.42, .85, max(night, lamps * .75));
+		vec2 q = vec2((u - uc) * .92, z - zc - 1.6); float far2 = length(q);
+		for (int i = 0; i < 5; i++) { float w = .30 + wave[i].x * .055, e = far2 - wave[i].x; neon += mix(ca, cb, wave[i].z) * (exp(-e * e / (w * w)) + .35 * exp(-max(-e, 0.) / (w * 5.)) * step(e, 0.)) * wave[i].y * rd; }
+		vec2 b = max(abs(vec2(u - uc, z - zc - 1.9)) - vec2(.78, 1.9), 0.); neon += mix(ca, cb, .25) * exp(-dot(b, b) / .32) * (.30 + 1.5 * bass * bass) * .9;
+		neon *= music * dim * dk;
+	}
+	return veil(c * (1. + add) + neon * (.12 + 1.6 * dot(c, vec3(.33))) , z);
 }
 // The concrete wall on both sides of the bridge.
 #if LAND == 2
@@ -103,6 +117,7 @@ void main(){ vec2 px = vec2(gl_FragCoord.x / res.x * 1280., (1. - gl_FragCoord.y
 	{ vec4 w = houses(px, 1.); c = mix(c, w.rgb, w.a); }
 #endif
 	 Out = vec4(c + (hash(gl_FragCoord.xy + fract(t)) - .5) / 90., 1.); }`;
+const WAVES = new Float32Array(15);
 const LANDS_NO = { forest: 0, coast: 1, city: 2, street: 3 };
 class Photo {
 	constructor(canvas) {
@@ -129,6 +144,6 @@ class Photo {
 		if (V.land === 'city' || V.land === 'street') { this.side.fill(0); for (const k of [0, 1]) { const U = (k ? 1 : -1) * (V.land === 'city' ? 4.65 : 8.6); let x0 = null, i0 = 0; for (let i = K; i >= 0; i--) { const z = Z[i], X = W / 2 + (PX[i] - LANE - s.cam + U) * F / z, iz = 1 / z; if (x0 !== null) { const a = Math.min(x0, X), b = Math.max(x0, X); for (let c = Math.max(0, Math.ceil(a / 4)); c <= Math.min(319, Math.floor(b / 4)); c++) this.side[c * 2 + k] = mix(i0, iz, (c * 4 - x0) / (X - x0 || 1)); } x0 = X; i0 = iz; } } put(1, this.side, 320); }
 		this.bind(1, E.plate + '_plate'); this.bind(2, E.key + '_ground'); this.bind(3, E.plate + '_light'); this.bind(4, E.plate + '_mask'); this.bind(5, V.land === 'city' ? null : E.key + '_field'); this.bind(6, V.land === 'city' ? 'city_wall' : E.wall ? E.wall.pic : null);
 		const G = GROUNDS[E.key], f = { posw: s.pos % 11800, line: G.line || 3.52, t: s.sky, pos: s.pos % 1260, speed: s.v / 3.6, yh, wet: E.wet, rain: E.rain, D: E.D, night: E.night, flash: s.flash, music: s.music, calm: s.calm, lamps: E.lamps, mist: E.mist, snowy: 1 - E.snow, gain: E.gain, bolt: E.bolt }; for (const i in f) gl.uniform1f(u[i], f[i]);
-		gl.uniform2f(u.res, this.cv.width, this.cv.height); gl.uniform2f(u.shift, x, y); gl.uniform4f(u.at, G.u0, G.u1, G.L, 1); gl.uniform3f(u.tint, ...E.tint); if (E.wall) { gl.uniform3f(u.wtint, ...E.wall.m); gl.uniform2f(u.sun, ...E.wall.sun); } gl.uniform3f(u.haze, ...E.haze.map(v => v / 255)); gl.uniform1fv(u.band, s.bands); gl.drawArrays(gl.TRIANGLES, 0, 3);
+		gl.uniform2f(u.res, this.cv.width, this.cv.height); gl.uniform2f(u.shift, x, y); gl.uniform4f(u.at, G.u0, G.u1, G.L, 1); gl.uniform3f(u.tint, ...E.tint); if (E.wall) { gl.uniform3f(u.wtint, ...E.wall.m); gl.uniform2f(u.sun, ...E.wall.sun); } gl.uniform3f(u.haze, ...E.haze.map(v => v / 255)); gl.uniform1fv(u.band, s.bands); gl.uniform1f(u.bass, s.bass); gl.uniform1f(u.zc, s.dist); gl.uniform1f(u.uc, LANE + s.slide); gl.uniform3f(u.ca, ...s.tone[0]); gl.uniform3f(u.cb, ...s.tone[1]); for (let i = 0; i < 5; i++) { const w = s.waves[i]; WAVES.set(w ? [w.d, w.a, w.c] : [-50, 0, 0], i * 3); } gl.uniform3fv(u.wave, WAVES); gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 }

@@ -48,6 +48,8 @@ import me.aap.fermata.assistant.VoskModelStore;
 import me.aap.fermata.assistant.VoskWakeListener;
 import me.aap.fermata.assistant.WakeWord;
 import me.aap.fermata.assistant.Weather;
+import me.aap.fermata.route.CarRoutes;
+import me.aap.fermata.ui.fragment.CinemaOverlay;
 import me.aap.fermata.ui.voice.VoiceCommandOutcome;
 import me.aap.fermata.ui.voice.VoiceIntent;
 import me.aap.utils.log.Log;
@@ -162,6 +164,13 @@ final class AssistantController {
 		return out;
 	}
 
+	/** The next words belong to a question of the assistant, not to the car screen. */
+	boolean expectsAnswer() {
+		long now = System.currentTimeMillis();
+		return isActive() && (((quiz != null) && quiz.isActive(now)) || (now < childUntil) ||
+				((pending != null) && (now < pendingUntil)));
+	}
+
 	/** Handles conversation phrases that are not app commands. Returns true when consumed. */
 	boolean intercept(List<String> results, boolean typed) {
 		if (!isActive()) return false;
@@ -228,7 +237,7 @@ final class AssistantController {
 		if (c == null) return false;
 		switch (c.type) {
 			case NAVIGATE:
-				return CarIntents.navigate(c.text);
+				return drive(c.text, false) || CarIntents.navigate(c.text);
 			case NAVIGATE_HOME:
 				return navigateSaved(CarMemory.get(CarMemory.HOME));
 			case NAVIGATE_WORK:
@@ -297,8 +306,16 @@ final class AssistantController {
 		if (activity.getMediaSessionCallback().isPlaying()) activity.getMediaSessionCallback().onPause();
 	}
 
-	private static boolean navigateSaved(String address) {
-		return !address.isEmpty() && CarIntents.navigate(address);
+	private boolean navigateSaved(String address) {
+		return !address.isEmpty() && (drive(address, true) || CarIntents.navigate(address));
+	}
+
+	/** On the car screen the route starts in the map of Android Auto, not on the phone. */
+	private boolean drive(String place, boolean exact) {
+		CinemaOverlay cinema = activity.getCinema();
+		if ((cinema == null) || place.isEmpty() || !CarRoutes.isPossible()) return false;
+		cinema.drive(place, exact);
+		return true;
 	}
 
 	private boolean run(CarCommand c, boolean typed) {
@@ -316,8 +333,10 @@ final class AssistantController {
 			case QUIZ -> startQuiz(typed);
 			case CAR_CONTROL -> reply("Kusura bakma, klima, cam, kapı gibi araç donanımlarını " +
 					"kontrol edemiyorum.", typed, 0);
-			case NAVIGATE -> launch(c.text.isEmpty() ? "Haritayı açıyorum." :
-					c.text + " için yol tarifi açıyorum.", () -> CarIntents.navigate(c.text), typed);
+			case NAVIGATE -> {
+				if (!drive(c.text, false)) launch(c.text.isEmpty() ? "Haritayı açıyorum." :
+						c.text + " için yol tarifi açıyorum.", () -> CarIntents.navigate(c.text), typed);
+			}
 			case NAVIGATE_HOME -> goTo(CarMemory.get(CarMemory.HOME), "ev", typed);
 			case NAVIGATE_WORK -> goTo(CarMemory.get(CarMemory.WORK), "iş", typed);
 			case NEARBY -> launch("Yakındaki " + c.text + " için haritada arıyorum.",
@@ -425,7 +444,7 @@ final class AssistantController {
 		if (address.isEmpty()) {
 			reply("Önce adresi kaydetmeliyim. \"" + what + " adresim, ardından adres, kaydet\" " +
 					"diyebilirsin.", typed, 0);
-		} else {
+		} else if (!drive(address, true)) {
 			launch("Yol tarifini açıyorum.", () -> CarIntents.navigate(address), typed);
 		}
 	}
@@ -491,7 +510,13 @@ final class AssistantController {
 		}
 		String key = aiKey();
 		if (key.isEmpty()) {
-			reply(replies().notUnderstood(), typed, ConversationPolicy.MAX_OFFLINE_FOLLOW_UPS);
+			boolean question = results.get(0).trim().split("\\s+").length > 2;
+			if (question && (activity.getCinema() != null)) {
+				reply("Bunu cevaplamam için telefonda, Arayüz sayfasından Gemini anahtarını eklemen gerekiyor.",
+						typed, 0);
+			} else {
+				reply(replies().notUnderstood(), typed, ConversationPolicy.MAX_OFFLINE_FOLLOW_UPS);
+			}
 		} else {
 			ask(key, results.get(0), typed);
 		}
@@ -570,7 +595,8 @@ final class AssistantController {
 			return;
 		}
 		if (!hasMicrophone()) {
-			UiUtils.showAlert(activity.getContext(), R.string.err_no_audio_record_perm);
+			if (activity.getCinema() != null) toast(activity.getContext().getString(R.string.cinema_no_microphone));
+			else UiUtils.showAlert(activity.getContext(), R.string.err_no_audio_record_perm);
 			return;
 		}
 		stopWake();
@@ -579,6 +605,7 @@ final class AssistantController {
 		if (wasPlaying) activity.getMediaSessionCallback().onPause();
 		boolean[] commandRun = new boolean[1];
 		MaterialTextView view = new MaterialTextView(activity.getContext());
+		CinemaOverlay cinema = activity.getCinema();
 		view.setText(R.string.assistant_live_connecting);
 		view.setGravity(Gravity.CENTER);
 		int pad = UiUtils.toIntPx(activity.getContext(), 24);
@@ -600,12 +627,12 @@ final class AssistantController {
 					new GeminiLive.Listener() {
 						@Override
 						public void onLiveReady() {
-							view.setText(R.string.assistant_live_listening);
+							showLive(cinema, view, activity.getContext().getString(R.string.assistant_live_listening));
 						}
 
 						@Override
 						public void onLiveTranscript(String text) {
-							if (!text.isEmpty()) view.setText(text);
+							if (!text.isEmpty()) showLive(cinema, view, text);
 						}
 
 						@Override
@@ -619,12 +646,26 @@ final class AssistantController {
 						public void onLiveEnded(@Nullable String error) {
 							if (live != session[0]) return;
 							live = null;
-							activity.hideActiveMenu();
-							if (error != null) UiUtils.showInfo(activity.getContext(), error);
+							if (cinema != null) {
+								cinema.say(error);
+							} else {
+								activity.hideActiveMenu();
+								if (error != null) UiUtils.showInfo(activity.getContext(), error);
+							}
 							resume.run();
 						}
 					});
 			live = session[0];
+			if (cinema != null) {
+				// The strip of the car screen ends the talk when it is touched.
+				endLive = () -> {
+					if (live != session[0]) return;
+					stopLive();
+					resume.run();
+				};
+				showLive(cinema, view, activity.getContext().getString(R.string.assistant_live_connecting));
+				return;
+			}
 			activity.getContextMenu().show(builder -> {
 				builder.setView(view);
 				view.setOnClickListener(v -> activity.hideActiveMenu());
@@ -638,9 +679,17 @@ final class AssistantController {
 			Log.e("Failed to start the live session: ", ex.getClass().getSimpleName());
 			recordFailure("live", ex);
 			stopLive();
-			UiUtils.showInfo(activity.getContext(), "Canlı sohbet başlatılamadı.");
+			if (cinema != null) cinema.say("Canlı sohbet başlatılamadı.");
+			else UiUtils.showInfo(activity.getContext(), "Canlı sohbet başlatılamadı.");
 			resume.run();
 		}
+	}
+
+	@Nullable private Runnable endLive;
+
+	private void showLive(@Nullable CinemaOverlay cinema, MaterialTextView view, String text) {
+		if (cinema != null) cinema.showListening(text, endLive);
+		else view.setText(text);
 	}
 
 	private void stopLive() {
@@ -747,6 +796,11 @@ final class AssistantController {
 	}
 
 	private void toast(String text) {
+		// A toast of the car screen would appear on the phone.
+		if (activity.getCinema() != null) {
+			activity.getCinema().say(text);
+			return;
+		}
 		Toast.makeText(activity.getContext(), text, Toast.LENGTH_LONG).show();
 	}
 

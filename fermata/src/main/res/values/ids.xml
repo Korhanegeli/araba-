@@ -191,4 +191,11 @@
     <item name="cinema_menu" type="id" />
     <item name="cinema_menu_title" type="id" />
     <item name="cinema_menu_list" type="id" />
+    <item name="cinema_music_key" type="id" />
+    <item name="cinema_map_key" type="id" />
+    <item name="cinema_voice_key" type="id" />
+    <item name="cinema_road_layer" type="id" />
+    <item name="cinema_note" type="id" />
+    <item name="boreal_trip" type="id" />
+    <item name="boreal_update_line" type="id" />
 </resources>

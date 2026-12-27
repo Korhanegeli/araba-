@@ -54,7 +54,8 @@ def find(tree, ident=None, text=None):
     for n in tree:
         if ident and n.get('resource-id', '').split('/')[-1] == ident:
             return n
-        if text and n.get('text') in text:
+        # Keys without room for their word still have it as a description.
+        if text and (n.get('text') in text or n.get('content-desc') in text):
             return n
     return None
 
@@ -403,6 +404,47 @@ def car_screen():
     phone_window()
 
 
+def spoken():
+    """What the microphone would hear, written into the start of the preview."""
+    adb('shell', 'pm', 'grant', PKG, 'android.permission.RECORD_AUDIO')
+
+    def shown(text):
+        return any(text in (n.get('text') or '') for n in nodes())
+
+    start('--es', 'boreal_road', 'off', '--es', 'boreal_say', "'Kral FM aç'")
+    deadline = time.time() + 60
+    while time.time() < deadline and not is_playing():
+        time.sleep(1)
+    show('30-said-station')
+    assert is_playing(), 'the spoken station does not play'
+    start('--es', 'boreal_road', 'off', '--es', 'boreal_say', "'haberlere geç'")
+    must_move('said-news', 60)
+    car_wait('said-news-key', ident='cinema_back_key')
+    show('31-said-news')
+    # No Android Auto here, so the route has to end with a plain answer and not with a crash.
+    start('--es', 'boreal_road', 'off', '--es', 'boreal_say', "'Kızılaya git'")
+    wait_shown('said-route', 'cinema_note', True, 20)
+    show('32-said-route')
+    alive('spoken route')
+    start('--es', 'boreal_road', 'off')
+    car_tap('car-map-key', lambda: shown('Kızılay') or find(nodes(), text=labels(
+        'cinema_strings.xml', 'cinema_where')) is not None, 3, ident='cinema_map_key')
+    show('33-car-places')
+    tap(car_wait('car-voice-key', ident='cinema_voice_key'))
+    time.sleep(2)
+    show('34-car-microphone')
+    alive('microphone')
+    tap(car_wait('car-music-key', ident='cinema_music_key'))
+    time.sleep(30)
+    show('35-car-music')
+    alive('music page')
+    start('--es', 'boreal_road', 'off', '--es', 'boreal_say', "'Tarkan çal'")
+    time.sleep(35)
+    show('36-said-music')
+    alive('spoken music')
+    phone_window()
+
+
 def netflix():
     """The official site (no app here: browser), on the phone and in the car."""
     adb('shell', 'svc', 'wifi', 'enable')
@@ -653,9 +695,9 @@ def main():
     tap(wait_for('setup-close', ident='setup_close'))
 
     wait_for('home-again', ident='boreal_setup')
-    # The home is the setup button and four tiles; the older tiles and buttons are not shown.
-    for tile in ({'TV'}, {'YouTube', 'Youtube'}, {'Netflix'}, {'Prime Video'}):
-        wait_for(f'tile-{min(tile)}', text=tile)
+    # The home is the setup button and six tiles; the older tiles and buttons are not shown.
+    for tile in ({'TV'}, {'YouTube', 'Youtube'}, {'Netflix'}, {'Prime Video'}, {'TV+'}, {'beIN CONNECT'}):
+        wait_for(f'tile-{min(tile)}', text=tile, scroll=True)
     tree = nodes()
     gone = {'Spotify', 'YouTube Music'} | labels('games_strings.xml', 'games_title')
     for key in ('child_mode', 'boreal_tile_map', 'boreal_tile_home_go', 'boreal_tile_work_go'):
@@ -668,7 +710,9 @@ def main():
     tap(wait_for('interface-button', text=labels('strings.xml', 'interface_prefs')))
     wait_for('interface-page', text=labels('cinema_strings.xml', 'road_scenery'))
     wait_for('interface-themes', text=labels('cinema_strings.xml', 'boreal_theme_steppe'))
-    wait_for('interface-drive', text=labels('boreal_strings.xml', 'drive_settings'))
+    show('04-interface-top')
+    wait_for('interface-assistant', text=labels('cinema_strings.xml', 'boreal_assistant'), scroll=True)
+    wait_for('interface-drive', text=labels('boreal_strings.xml', 'drive_settings'), scroll=True)
     tree = nodes()
     hidden = set()
     for key in ('addons', 'theme', 'lang', 'playback_settings', 'diagnostics', 'text_icon_size', 'other'):
@@ -676,6 +720,16 @@ def main():
     assert find(tree, text=hidden) is None, 'a hidden setting is shown'
     show('04-interface')
     alive('interface page')
+    tap(wait_for('interface-assistant-open', text=labels('cinema_strings.xml', 'boreal_assistant'), scroll=True))
+    wait_for('assistant-key', text=labels('cinema_strings.xml', 'boreal_ai_get'))
+    show('04-assistant')
+    adb('shell', 'input', 'keyevent', 'BACK')
+    tap(wait_for('interface-update', text=labels('cinema_strings.xml', 'boreal_update'), scroll=True))
+    wait_for('update-page', ident='update_status')
+    time.sleep(6)
+    show('04-update')
+    alive('update page')
+    tap(wait_for('update-close', ident='update_close'))
     adb('shell', 'input', 'keyevent', 'BACK')
     wait_for('home-after-interface', ident='boreal_setup')
     shot('04-plain-home')
@@ -726,6 +780,7 @@ def main():
     alive('relaunch')
 
     car_screen()
+    spoken()
 
     launch()
     wait_for('phone-after-car', ident='boreal_setup', scroll=True)

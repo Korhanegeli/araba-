@@ -42,6 +42,25 @@ public final class StreamingServices {
 	private StreamingServices() {
 	}
 
+	/** The service behind a key of the car screen. */
+	static Service of(CinemaPolicy.Source s) {
+		return switch (s) {
+			case NETFLIX -> ALL.get(0);
+			case PRIME -> ALL.get(1);
+			case BEIN -> ALL.get(2);
+			case TVPLUS -> ALL.get(3);
+			case MUSIC -> MUSIC.get(0);
+			default -> throw new IllegalArgumentException(s.name());
+		};
+	}
+
+	/** YouTube Music with the answers to a search; {@link me.aap.fermata.media.sound.PageMusic} plays the first. */
+	static void searchMusic(MainActivityDelegate activity, String words) {
+		DemTvActions.openWeb(activity, MUSIC_SEARCH + android.net.Uri.encode(words));
+	}
+
+	public static final String MUSIC_SEARCH = "https://music.youtube.com/search?q=";
+
 	static void open(MainActivityDelegate activity, Service service) {
 		if (service.appFirst && !activity.isCarActivity() &&
 				!activity.getRuntimeHostMode().usesAutomotivePresentation()) {
@@ -65,6 +84,21 @@ public final class StreamingServices {
 	/** Extra of the phone activity: index of the service whose site opens inside Boreal. */
 	private static final String EXTRA_SIGN_IN = "boreal_sign_in";
 
+	/** The sites that need a sign in, in the order of {@link #signIn}. */
+	public static List<String> signInNames() {
+		return List.of(ALL.get(0).name, ALL.get(1).name, ALL.get(3).name, ALL.get(2).name,
+				MUSIC.get(0).name);
+	}
+
+	private static Service signInService(int index) {
+		return switch (index) {
+			case 0, 1 -> ALL.get(index);
+			case 2 -> ALL.get(3);
+			case 3 -> ALL.get(2);
+			default -> MUSIC.get(0);
+		};
+	}
+
 	/** Phone: opens the site in Boreal itself, so that the car screen shares the sign in. */
 	public static void signIn(Context ctx, int service) {
 		ctx.startActivity(new Intent(ctx, MainActivity.class).putExtra(EXTRA_SIGN_IN, service)
@@ -75,8 +109,8 @@ public final class StreamingServices {
 	/** @return true if the intent came from {@link #signIn} and its page was opened */
 	public static boolean handleSignIn(MainActivityDelegate activity, Intent intent) {
 		int service = intent.getIntExtra(EXTRA_SIGN_IN, -1);
-		if ((service < 0) || (service >= ALL.size())) return false;
-		DemTvActions.openWeb(activity, ALL.get(service).url);
+		if ((service < 0) || (service >= signInNames().size())) return false;
+		DemTvActions.openWeb(activity, signInService(service).url);
 		return true;
 	}
 
@@ -94,7 +128,7 @@ public final class StreamingServices {
 	}
 
 	/**
-	 * Netflix and Prime Video show films in a browser only in their computer version; the phone
+	 * These sites show films and play songs in a browser only in their computer version; the phone
 	 * version just offers the app. It is the "desktop site" switch of every phone browser.
 	 */
 	public static boolean usesComputerVersion(@Nullable String url) {
@@ -102,7 +136,7 @@ public final class StreamingServices {
 		try {
 			String host = URI.create(url).getHost();
 			Service s = (host == null) ? null : serviceOfHost(host.toLowerCase(Locale.ROOT));
-			return (s != null) && ALL.subList(0, 2).contains(s);
+			return (s != null) && (ALL.contains(s) || (s == MUSIC.get(0)));
 		} catch (IllegalArgumentException ex) {
 			return false;
 		}

@@ -49,9 +49,9 @@ final class HomeLaunchers {
 	private HomeLaunchers() {
 	}
 
-	/** Netflix, Prime Video, YouTube Music and Spotify, in home order. */
+	/** Netflix, Prime Video, TV+, beIN CONNECT, then YouTube Music and Spotify, in home order. */
 	static List<Launcher> services(Context ctx) {
-		List<Launcher> list = new ArrayList<>(4);
+		List<Launcher> list = new ArrayList<>(6);
 		String movies = ctx.getString(R.string.boreal_tile_movies);
 		String music = ctx.getString(R.string.boreal_tile_music);
 		StreamingServices.Service netflix = StreamingServices.ALL.get(0);
@@ -62,6 +62,12 @@ final class HomeLaunchers {
 				R.drawable.boreal_ic_film, netflix));
 		list.add(new Launcher(Kind.SERVICE, TilePalette.PRIME, prime.name, movies,
 				R.drawable.boreal_ic_film, prime));
+		StreamingServices.Service tvPlus = StreamingServices.of(CinemaPolicy.Source.TVPLUS);
+		StreamingServices.Service bein = StreamingServices.of(CinemaPolicy.Source.BEIN);
+		list.add(new Launcher(Kind.SERVICE, TilePalette.TVPLUS, tvPlus.name,
+				ctx.getString(R.string.boreal_tile_tvplus), R.drawable.boreal_ic_tv, tvPlus));
+		list.add(new Launcher(Kind.SERVICE, TilePalette.BEIN, bein.name,
+				ctx.getString(R.string.boreal_tile_bein), R.drawable.boreal_ic_film, bein));
 		list.add(new Launcher(Kind.SERVICE, TilePalette.YT_MUSIC, ytMusic.name, music,
 				R.drawable.boreal_ic_music, ytMusic));
 		list.add(new Launcher(Kind.SERVICE, TilePalette.SPOTIFY, spotify.name, music,

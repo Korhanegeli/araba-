@@ -49,10 +49,8 @@
     <string name="boreal_setup_button">Android Auto setup</string>
     <string name="boreal_setup_missing">Not shown in the car?</string>
     <string name="setup_auto_info_button">Open Android Auto info</string>
-    <string name="setup_accounts_title">Sign in to Netflix and Prime</string>
-    <string name="setup_accounts_body">The buttons below open the sites inside Boreal. Sign in once with your own account; the car screen uses the same sign in.\n\nWatching uses mobile data. Films downloaded in the phone apps do not appear here.\n\nIf Boreal opened in the car, you are done. If not, go on and install by hand.</string>
-    <string name="setup_accounts_netflix">Sign in to Netflix</string>
-    <string name="setup_accounts_prime">Sign in to Prime Video</string>
+    <string name="setup_accounts_title">Sign in to your accounts</string>
+    <string name="setup_accounts_body">The first button opens Netflix, Prime Video, TV+, beIN CONNECT and YouTube Music inside Boreal. Sign in once to the ones you use; the car screen uses the same sign in.\n\nThe second button allows the microphone, needed once so that you can speak in the car.\n\nWatching uses mobile data. Films downloaded in the phone apps do not appear here.\n\nIf Boreal opened in the car, you are done. If not, go on and install by hand.</string>
     <string name="setup_title">Easy setup</string>
     <string name="setup_close">Close</string>
     <string name="setup_progress">Step %1$d of %2$d</string>
@@ -160,6 +158,8 @@
     <string name="boreal_lock_chip">Video off above %1$d km/h</string>
     <string name="boreal_chip_in_car">In the car</string>
     <string name="boreal_tile_movies">Films and series</string>
+    <string name="boreal_tile_tvplus">Live TV and films</string>
+    <string name="boreal_tile_bein">Football and sport</string>
     <string name="boreal_tile_music">Music</string>
     <string name="boreal_tile_routes">Directions</string>
     <string name="boreal_tile_routes_sub">Home, work, saved places</string>

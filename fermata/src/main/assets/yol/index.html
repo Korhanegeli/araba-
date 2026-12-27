@@ -9,16 +9,31 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:Roboto,sans-serif;col
 #pic{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max(100vw,177.78vh);height:max(100vh,56.25vw)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #old{opacity:0}
-#name{position:absolute;left:0;top:0;padding:2.6vh 3vw 7vh;max-width:62vw;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse 75% 80% at 0 0,#03100d99,#03100d00);text-shadow:0 .1em .8em #00141099}
-#name.on{opacity:1}
-#name b{display:block;font-size:min(7.6vh,5vw);line-height:1.15;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#name span{font-size:min(3vh,2vw);color:#e4f4ec}
+#now{position:absolute;left:0;top:0;display:flex;align-items:center;gap:1.7vw;padding:3.6vh 9vw 10vh 3vw;max-width:64vw;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse 82% 88% at 0 0,#020c0acc,#020c0a00);text-shadow:0 .1em .7em #000a08cc}
+#now.on{opacity:1}
+#now i{position:relative;flex:none;width:9vh;height:9vh}
+#now canvas{position:absolute;inset:0;width:100%;height:100%}
+#now img{display:none;width:100%;height:100%;object-fit:cover;border-radius:1.8vh;box-shadow:0 1vh 4vh #0009}
+#now.pic i{width:19vh;height:19vh}
+#now.pic img{display:block}
+#now.pic canvas{inset:auto 1.2vh 1.2vh auto;width:5vh;height:4.4vh;filter:drop-shadow(0 0 .8vh #000)}
+#now div{min-width:0}
+#now b,#now u{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-decoration:none}
+#now b{font-size:min(7vh,4.6vw);line-height:1.18}
+#now u{font-size:min(4vh,2.6vw);line-height:1.35;color:#eef6f2}
+#now u:empty{display:none}
+#now s{display:block;text-decoration:none;font-size:min(3vh,2vw);line-height:1.5;color:#c9dbd3}
+#now em{display:none;position:relative;height:.7vh;margin-top:1vh;border-radius:1vh;background:#fff4;overflow:hidden;width:30vw}
+#now em span{position:absolute;inset:0;background:#fff;transform-origin:0 0;border-radius:1vh}
+#now tt{display:none;width:30vw;justify-content:space-between;font:500 min(2.5vh,1.7vw) Roboto,sans-serif;margin-top:.5vh;color:#dfece6}
+#now.song em{display:block}#now.song tt{display:flex}
+#now q{quotes:none}#now q::before,#now q::after{content:none}#now p{margin:0}
 </style></head><body>
-<div id="box"><div id="pic"><canvas id="sky"></canvas><canvas id="cv"></canvas><canvas id="old"></canvas></div><div id="name"><b></b><span></span></div></div>
+<div id="box"><div id="pic"><canvas id="sky"></canvas><canvas id="cv"></canvas><canvas id="old"></canvas></div><div id="now"><i><img alt=""><canvas width="90" height="90"></canvas></i><div><s></s><b></b><u></u><em><span></span></em><tt><q></q><p></p></tt></div></div></div>
 <script>
 onerror = (m, f, l) => { if (window.BorealHost) BorealHost.failed(m + ' ' + l); };
 // Older WebViews
 if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(Array.isArray(r) ? r[0] : r || 0, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
 </script>
-<script src="lands.js"></script><script src="core.js"></script><script src="photo.js"></script><script src="scene.js"></script><script src="gauges.js"></script><script src="app.js"></script>
+<script src="lands.js"></script><script src="core.js"></script><script src="photo.js"></script><script src="ride.js"></script><script src="scene.js"></script><script src="gauges.js"></script><script src="card.js"></script><script src="app.js"></script>
 </body></html>

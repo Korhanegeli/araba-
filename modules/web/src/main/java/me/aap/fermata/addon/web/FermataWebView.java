@@ -126,6 +126,7 @@ public class FermataWebView extends WebView
 	private final WebUrlDestination mirroredDestination = new WebUrlDestination();
 	private boolean mirroredPage;
 	private GenericWebAudioBridge genericAudioBridge;
+	@Nullable private MusicPage musicPage;
 
 	public FermataWebView(Context context) {
 		this(context, null);
@@ -180,6 +181,10 @@ public class FermataWebView extends WebView
 		if (getClass() == FermataWebView.class) {
 			genericAudioBridge = new GenericWebAudioBridge(this);
 			genericAudioBridge.install();
+			if (usesAutomotivePresentation()) {
+				musicPage = new MusicPage(this);
+				musicPage.install();
+			}
 		}
 
 		setDesktopMode(addon, false);
@@ -320,6 +325,7 @@ public class FermataWebView extends WebView
 
 	void onAutomotiveShutdown() {
 		if (genericAudioBridge != null) genericAudioBridge.close();
+		if (musicPage != null) musicPage.close();
 		FermataChromeClient chrome = getWebChromeClient();
 		if ((chrome != null) && chrome.isFullScreen()) chrome.exitFullScreen();
 		stopLoading();
@@ -337,6 +343,7 @@ public class FermataWebView extends WebView
 	void onAutomotiveSessionStarted() {
 		resumeTimers();
 		onResume();
+		if (musicPage != null) musicPage.reopen();
 	}
 
 	@Override
@@ -375,6 +382,7 @@ public class FermataWebView extends WebView
 				genericAudioBridge.close();
 				genericAudioBridge = null;
 			}
+			if (musicPage != null) musicPage.close();
 			getAddon().getPreferenceStore().removeBroadcastListener(this);
 		}
 	}
@@ -591,6 +599,7 @@ public class FermataWebView extends WebView
 
 	boolean recoverRenderProcess() {
 		mirroredDestination.cancel();
+		if (musicPage != null) musicPage.close();
 		Log.e("WebView renderer process is gone. Recreating WebView.");
 
 		if (!(getParent() instanceof ViewGroup parent)) {

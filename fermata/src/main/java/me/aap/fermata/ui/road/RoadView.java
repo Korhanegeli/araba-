@@ -22,6 +22,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -34,6 +35,8 @@ import me.aap.fermata.BuildConfig;
 import me.aap.fermata.R;
 import me.aap.fermata.drive.DriveGuard;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.media.sound.PageMusic;
+import me.aap.fermata.media.sound.SongTitle;
 import me.aap.fermata.media.sound.SoundBands;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
@@ -44,7 +47,8 @@ import me.aap.utils.pref.PreferenceStore.Pref;
 
 /**
  * The moving road: the picture of the car screen while no video is shown. The car goes as fast as
- * the real one, sky and hour are those outside, and with the radio on the lights follow the sound.
+ * the real one, sky and hour are those outside, and with the radio or a music page on the car dances,
+ * the lights follow the sound and the song is named in the corner.
  * It is drawn by a page inside the app ({@code assets/yol}) that never loads anything from the
  * internet. Transparent until its first picture, so the host keeps a still picture under it.
  */
@@ -78,10 +82,12 @@ public final class RoadView extends FrameLayout {
 	@Nullable private WebView web;
 	@Nullable private Runnable onDrawn;
 	@Nullable private String sent;
+	@Nullable private String sentSong;
 	private boolean loaded;
 	private boolean drawn;
 	private boolean visible;
-	private boolean radio;
+	private boolean sound;
+	private boolean page;
 	private int failures;
 	private final RoadPolicy.Land land;
 	private long lastTick;
@@ -136,7 +142,7 @@ public final class RoadView extends FrameLayout {
 		} else {
 			DriveGuard.unwatchSpeed(this, app);
 			handler.removeCallbacks(tick);
-			setRadio(false);
+			listen(false, false);
 			run();
 			if (web != null) web.onPause();
 			handler.postDelayed(release, RELEASE_AFTER);
@@ -147,7 +153,7 @@ public final class RoadView extends FrameLayout {
 	public void destroy() {
 		if (visible) DriveGuard.unwatchSpeed(this, activity.getContext().getApplicationContext());
 		visible = false;
-		setRadio(false);
+		listen(false, false);
 		handler.removeCallbacksAndMessages(null);
 		release();
 	}
@@ -159,7 +165,7 @@ public final class RoadView extends FrameLayout {
 		if (old != null) remember(0);
 		handler.removeCallbacks(proven);
 		loaded = drawn = false;
-		sent = null;
+		sent = sentSong = null;
 		if (old == null) return;
 		removeView(old);
 		old.destroy();
@@ -242,7 +248,7 @@ public final class RoadView extends FrameLayout {
 		send();
 	}
 
-	/** Speed, sky, hour and station; the page is only told what changed. */
+	/** Speed, sky, hour and song; the page is only told what changed. */
 	private void send() {
 		long now = SystemClock.elapsedRealtime();
 		long time = System.currentTimeMillis();
@@ -254,9 +260,7 @@ public final class RoadView extends FrameLayout {
 		if ((place != null) && weather.isOld(time)) weather.ask(place[0], place[1], time);
 		double latitude = (place == null) ? RoadPolicy.HOME_LATITUDE : place[0];
 		double longitude = (place == null) ? RoadPolicy.HOME_LONGITUDE : place[1];
-		PlayableItem item = activity.getCurrentPlayable();
-		boolean on = (item != null) && !item.isVideo() && activity.getMediaServiceBinder().isPlaying();
-		setRadio(on);
+		sendSong(now);
 		if (!loaded || (web == null)) return;
 
 		String air = weather.air(time);
@@ -267,8 +271,6 @@ public final class RoadView extends FrameLayout {
 			o.put("air", air);
 			o.put("speed", Math.round(kmh * 10) / 10.0);
 			o.put("known", speed.isKnown());
-			o.put("radio", on ? item.getName() : "");
-			o.put("live", (on && item.isStream()) ? activity.getContext().getString(R.string.cinema_live_radio) : "");
 			o.put("up", Math.round(raised / getResources().getDisplayMetrics().density));
 		} catch (JSONException ex) {
 			return;
@@ -279,17 +281,55 @@ public final class RoadView extends FrameLayout {
 		web.evaluateJavascript("borealRoad.set(" + text + ")", null);
 	}
 
-	private void setRadio(boolean on) {
-		if (radio == on) return;
-		radio = on;
-		SoundBands.get().setWatched(on);
+	/** The song in the corner of the road; nothing there while no music plays. */
+	private void sendSong(long now) {
+		PageMusic.Song p = PageMusic.isPlaying() ? PageMusic.song() : null;
+		PlayableItem item = activity.getCurrentPlayable();
+		boolean radio = (p == null) && (item != null) && !item.isVideo() &&
+				activity.getMediaServiceBinder().isPlaying();
+		listen((p != null) || radio, p != null);
+		if (!loaded || (web == null)) return;
+		// The page counts the seconds itself: it is told again only when song, place or cover changed.
+		String key = (p != null) ? p + " " + PageMusic.cover().hashCode() :
+				radio ? item.getName() + SongTitle.get() : "";
+		if (key.equals(sentSong)) return;
+		sentSong = key;
+		JSONObject o = null;
+		try {
+			if (p != null) {
+				o = song(p.title(), p.by(), "YouTube Müzik").put("cover", PageMusic.cover()).put("long", p.seconds())
+						.put("spot", p.spot() + Math.max(0, now - p.at()) / 1000);
+				if (PageMusic.tone() != null) o.put("tone", new JSONArray(PageMusic.tone()));
+			} else if (radio) {
+				String live = item.isStream() ? activity.getContext().getString(R.string.cinema_live_radio) : "";
+				SongTitle.Song s = SongTitle.get();
+				o = (s == null) ? song(item.getName(), "", live) : song(s.title(), s.by(),
+						live.isEmpty() ? item.getName() : item.getName() + " · " + live);
+			}
+		} catch (JSONException ex) {
+			return;
+		}
+		web.evaluateJavascript("borealRoad.now(" + o + ")", null);
+	}
+
+	private static JSONObject song(String title, String by, String from) throws JSONException {
+		return new JSONObject().put("title", title).put("by", by).put("from", from).put("long", 0);
+	}
+
+	private void listen(boolean on, boolean toPage) {
+		if ((sound == on) && (page == toPage)) return;
+		sound = on;
+		page = toPage;
+		SoundBands.get().setWatched(on && !toPage);
+		PageMusic.setWatched(on && toPage);
 		handler.removeCallbacks(soundTick);
 		if (on) soundTick();
 	}
 
 	private void soundTick() {
 		handler.postDelayed(soundTick, SOUND_TICK);
-		if (!loaded || (web == null) || !SoundBands.get().read(System.nanoTime(), bands)) return;
+		if (!loaded || (web == null)) return;
+		if (!(page ? PageMusic.read(bands) : SoundBands.get().read(System.nanoTime(), bands))) return;
 		script.setLength(0);
 		script.append("borealRoad.bands('");
 		for (float v : bands) {
@@ -311,7 +351,7 @@ public final class RoadView extends FrameLayout {
 		public void loaded() {
 			post(() -> {
 				loaded = true;
-				sent = null;
+				sent = sentSong = null;
 				send();
 				RoadView.this.run();
 			});

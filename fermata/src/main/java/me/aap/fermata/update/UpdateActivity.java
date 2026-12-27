@@ -1,6 +1,5 @@
 package me.aap.fermata.update;
 
-import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -8,12 +7,10 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.widget.LinearLayout;
+import android.widget.Button;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.switchmaterial.SwitchMaterial;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -28,8 +25,8 @@ import me.aap.fermata.R;
 public final class UpdateActivity extends AppCompatActivity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private TextView status;
-    private MaterialButton install;
-    private MaterialButton check;
+    private Button install;
+    private Button check;
     private UpdateManifest available;
     private File verifiedApk;
     private boolean waitingPermission;
@@ -41,67 +38,31 @@ public final class UpdateActivity extends AppCompatActivity {
     @Override public void onCreate(Bundle saved) {
         me.aap.fermata.ui.activity.MainActivityDelegate.setTheme(this, false);
         super.onCreate(saved);
-        setTitle(R.string.github_updates);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int padding = (int) (24 * getResources().getDisplayMetrics().density);
-        content.setPadding(padding, padding, padding, padding);
-        content.setBackgroundResource(R.drawable.app_background);
-        TextView title = new TextView(this);
-        title.setText(R.string.github_updates);
-        title.setTextSize(26);
-        content.addView(title);
-        TextView current = new TextView(this);
-        current.setText(getString(R.string.github_update_version, BuildConfig.VERSION_NAME));
-        content.addView(current);
-        TextView help = new TextView(this);
-        help.setText(R.string.github_updates_help);
-        content.addView(help);
-        SwitchMaterial automatic = new SwitchMaterial(this);
-        automatic.setText(R.string.github_updates_auto);
-        automatic.setChecked(GithubUpdater.prefs(this).getBoolean("enabled", true));
-        automatic.setOnCheckedChangeListener((button, enabled) -> {
-            GithubUpdater.prefs(this).edit().putBoolean("enabled", enabled).apply();
-            GithubUpdater.schedule(this);
-            if (enabled) requestNoticePermission();
+        setTitle(R.string.boreal_update);
+        setContentView(R.layout.boreal_update);
+        android.view.View root = findViewById(R.id.update_root);
+        int side = root.getPaddingLeft();
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            var bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() |
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(side + bars.left, bars.top, side + bars.right, side + bars.bottom);
+            return insets;
         });
-        content.addView(automatic);
-        MaterialButton notifications = new MaterialButton(this);
-        notifications.setText(R.string.github_updates_notifications);
-        notifications.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
-        content.addView(notifications);
-        status = new TextView(this);
-        status.setPadding(0, padding, 0, padding);
-        content.addView(status);
-        check = new MaterialButton(this);
-        check.setText(R.string.github_updates_check);
+        ((TextView) findViewById(R.id.update_current)).setText(getString(R.string.github_update_version,
+                BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"));
+        status = findViewById(R.id.update_status);
+        check = findViewById(R.id.update_check);
         check.setOnClickListener(v -> check());
-        content.addView(check);
-        install = new MaterialButton(this);
-        install.setText(R.string.github_updates_install);
-        install.setEnabled(false);
+        install = findViewById(R.id.update_install);
         install.setOnClickListener(v -> { if (verifiedApk != null) installVerified(); else download(); });
-        content.addView(install);
-        MaterialButton close = new MaterialButton(this);
-        close.setText(R.string.github_updates_close);
-        close.setOnClickListener(v -> finish());
-        content.addView(close);
-        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.addView(content);
-        setContentView(scroll);
-        if (automatic.isChecked()) requestNoticePermission();
+        findViewById(R.id.update_close).setOnClickListener(v -> finish());
         check();
-    }
-
-    private void requestNoticePermission() {
-        GithubUpdater.requestNoticePermission(this);
     }
 
     private void check() {
         available = null;
         verifiedApk = null;
-        install.setEnabled(false);
+        show(false);
         check.setEnabled(false);
         status.setText(R.string.github_updates_checking);
         executor.submit(() -> {
@@ -110,12 +71,20 @@ public final class UpdateActivity extends AppCompatActivity {
                 ui(() -> {
                     available = update;
                     status.setText(update == null ? getString(R.string.github_updates_latest) :
-                            getString(R.string.github_update_version, update.versionName()));
-                    install.setEnabled(update != null);
-                    check.setEnabled(true);
+                            getString(R.string.github_update_available) + "\n" + getString(
+                                    R.string.github_update_version, update.versionName() + " (" + update.versionCode() + ")"));
+                    show(update != null);
                 });
             } catch (Exception error) { failed(); }
         });
+    }
+
+    /** One button at a time: install what was found, or look again. */
+    private void show(boolean found) {
+        install.setVisibility(found ? android.view.View.VISIBLE : android.view.View.GONE);
+        check.setVisibility(found ? android.view.View.GONE : android.view.View.VISIBLE);
+        install.setEnabled(true);
+        check.setEnabled(true);
     }
 
     private void download() {
@@ -185,11 +154,11 @@ public final class UpdateActivity extends AppCompatActivity {
         if (waitingPermission) {
             waitingPermission = false;
             if (getPackageManager().canRequestPackageInstalls()) installVerified();
-            else { status.setText(R.string.github_updates_permission); check.setEnabled(true); install.setEnabled(true); }
+            else { status.setText(R.string.github_updates_permission); show(true); }
         }
     }
     private void failed() {
-        ui(() -> { status.setText(R.string.github_updates_error); check.setEnabled(true); install.setEnabled(available != null); });
+        ui(() -> { status.setText(R.string.github_updates_error); show(available != null); });
     }
     private void ui(Runnable action) {
         runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) action.run(); });

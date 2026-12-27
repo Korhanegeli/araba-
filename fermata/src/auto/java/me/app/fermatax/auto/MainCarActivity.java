@@ -85,6 +85,7 @@ public class MainCarActivity extends CarActivity implements FermataActivity, Car
 			new DirectAppStartupCoordinator<>(FermataMediaServiceConnection::isConnected,
 					FermataMediaServiceConnection::disconnect);
 	private static MainCarActivity currentInstance;
+
 	private InlineMirrorView inlineMirror;
 	@SuppressWarnings("unchecked")
 	@NonNull
@@ -143,6 +144,7 @@ public class MainCarActivity extends CarActivity implements FermataActivity, Car
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
 		currentInstance = this;
+		me.aap.fermata.route.CarRoutes.setStarter(new CarRouteStarter());
 		MainActivityDelegate.setTheme(this, true);
 		super.onCreate(savedInstanceState);
 		initCarActivity(this);
@@ -345,6 +347,11 @@ public class MainCarActivity extends CarActivity implements FermataActivity, Car
 
 	static FermataMediaServiceConnection takeServiceForShutdown() {
 		return STARTUP.shutdown();
+	}
+
+	@androidx.annotation.Nullable
+	static MainCarActivity current() {
+		return currentInstance;
 	}
 
 	static void finishForAutoDisconnect() {
