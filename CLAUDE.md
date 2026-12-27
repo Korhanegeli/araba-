@@ -52,6 +52,10 @@
   video left for the TV and plays it. Netflix and Prime Video keep the place in the account.
 - "Boreal Medya" stays in the APK (listing, steering keys, player card) although the owner has no use
   for it: he can hide it in Android Auto's launcher settings. Do no work on it.
+- Installing (owner's phone runs Xiaomi HyperOS): opened from the file manager, the phone's own installer
+  refused both the earlier file of 27 Dec 2026 and build 100 with "Paket geçersiz görünüyor" although file, signature and
+  manifest are fine (only the version code differs between 94 and 100); cause unknown. He installs with
+  KingInstaller, which Android Auto's list needs anyway: always say so together with the APK link.
 - Channels: `tv/turkiye.m3u` on branch `boreal` (read by the app once a day, so fix dead addresses
   there, no new APK needed): only the broadcasters' own free streams. Seeded as the first TV list.
   The same file is packed into the APK (`sourceSets.main.assets`, `BundledChannels`) and used at once
