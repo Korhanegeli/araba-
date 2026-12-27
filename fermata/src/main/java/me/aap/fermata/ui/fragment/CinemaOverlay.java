@@ -50,6 +50,8 @@ public final class CinemaOverlay extends FrameLayout
 	private static final long TICK = 1000L;
 	/** A list page without a player goes back to the picture, for example after a dead channel. */
 	private static final long EMPTY_PAGE = 2500L;
+	/** A YouTube video that plays inside its page takes the whole screen after this pause. */
+	private static final long FILL_AFTER = 1200L;
 	/** Above the page, below menus; above the driving cover only while that is up. */
 	private static final int Z = 6;
 	private static final int Z_COVERED = 210;
@@ -69,6 +71,7 @@ public final class CinemaOverlay extends FrameLayout
 	private final Runnable hide = this::hideControls;
 	private final Runnable tick = this::tick;
 	private final Runnable leaveEmptyPage = this::leaveEmptyPage;
+	private final Runnable fillScreen = this::fillScreen;
 	private Stage stage = Stage.HOME;
 	private boolean shown = true;
 	private boolean covered;
@@ -76,6 +79,7 @@ public final class CinemaOverlay extends FrameLayout
 	private boolean seeking;
 	private boolean pageFilm;
 	private boolean menuWanted = true;
+	private boolean fillPending;
 	@Nullable private Source web;
 
 	/** Adds the car interface to the activity's root view. */
@@ -153,6 +157,7 @@ public final class CinemaOverlay extends FrameLayout
 		LinearLayout row = new LinearLayout(ctx);
 		row.setGravity(Gravity.CENTER);
 		back = new ImageView(ctx);
+		back.setId(R.id.cinema_back_key);
 		back.setImageResource(R.drawable.boreal_ic_chevron);
 		back.setRotation(180);
 		back.setImageTintList(ColorStateList.valueOf(0xFFF4F8F6));
@@ -294,7 +299,7 @@ public final class CinemaOverlay extends FrameLayout
 			if (!same) activity.getBody().playItem(item);
 		} else {
 			if (stage == Stage.WATCH) pause();
-			DashboardPlayableNavigator.playAndGoToPlayable(activity, item);
+			DashboardPlayableNavigator.playFullScreen(activity, item);
 		}
 		hideLater(HIDE_AFTER_START);
 	}
@@ -308,7 +313,7 @@ public final class CinemaOverlay extends FrameLayout
 	@Override
 	public void onPageChosen(CinemaPage page) {
 		menuWanted = false;
-		page.browseCinemaPage();
+		page.leaveCinemaVideo();
 		update();
 	}
 
@@ -334,11 +339,22 @@ public final class CinemaOverlay extends FrameLayout
 		update();
 	}
 
-	/** Back from a channel or film returns to the picture and the list. */
+	/** The car shows Boreal again after something else was open. */
+	public void onHostForegrounded() {
+		handler.removeCallbacks(updateSoon);
+		handler.post(updateSoon);
+		if (stage == Stage.WATCH) showControls(HIDE_IDLE);
+	}
+
+	/** Back from a channel, video or film returns to the list it was chosen from. */
 	public boolean onBack() {
-		if ((stage != Stage.WATCH) || !(activity.getActiveFragment() instanceof MediaLibFragment)) {
-			return false;
+		if (stage != Stage.WATCH) return false;
+		CinemaPage page = page();
+		if (page != null) {
+			onPageChosen(page);
+			return true;
 		}
+		if (!(activity.getActiveFragment() instanceof MediaLibFragment)) return false;
 		pause();
 		menuWanted = true;
 		activity.showDashboard();
@@ -407,19 +423,41 @@ public final class CinemaOverlay extends FrameLayout
 		fade(bar, keysShown);
 		mark(menuShown ? menu.source() : (stage == Stage.HOME) ? Source.TV :
 				CinemaPolicy.sourceOf(fragment, web));
-		setVisible(back, stage == Stage.BROWSE);
+		setVisible(back, stage != Stage.HOME);
 		place();
 		handler.removeCallbacks(leaveEmptyPage);
-		if ((stage == Stage.BROWSE) && CinemaPolicy.isLibraryPage(fragment)) {
+		if (CinemaPolicy.isDeadEnd(stage, fragment, playbackState())) {
 			handler.postDelayed(leaveEmptyPage, EMPTY_PAGE);
+		}
+		if (!fillPending && wantsFullScreen()) {
+			fillPending = true;
+			handler.postDelayed(fillScreen, FILL_AFTER);
 		}
 		handler.removeCallbacks(tick);
 		if (keysShown) tick();
 	}
 
+	/** On the car screen a playing video is always the full picture, never a part of its page. */
+	private boolean wantsFullScreen() {
+		return (stage == Stage.BROWSE) && !inputActive && (page() != null) &&
+				activity.getMediaServiceBinder().isPlaying();
+	}
+
+	private void fillScreen() {
+		fillPending = false;
+		if (activity.getAppActivity().isDestroyed() || !wantsFullScreen()) return;
+		if (page().fillCinemaScreen()) return;
+		fillPending = true;
+		handler.postDelayed(fillScreen, 2 * FILL_AFTER);
+	}
+
+	private int playbackState() {
+		return activity.getMediaSessionCallback().getPlaybackState().getState();
+	}
+
 	private void leaveEmptyPage() {
-		if ((stage != Stage.BROWSE) || !CinemaPolicy.isLibraryPage(activity.getActiveFragmentId())) return;
-		int st = activity.getMediaSessionCallback().getPlaybackState().getState();
+		int st = playbackState();
+		if (!CinemaPolicy.isDeadEnd(stage, activity.getActiveFragmentId(), st)) return;
 		boolean idle = (st == PlaybackStateCompat.STATE_NONE) || (st == PlaybackStateCompat.STATE_ERROR) ||
 				(st == PlaybackStateCompat.STATE_STOPPED) || (st == PlaybackStateCompat.STATE_PAUSED);
 		// A radio station has no picture of its own: it goes on under the idle screen.

@@ -91,6 +91,32 @@ def is_shown(ident):
     return 'V' in states
 
 
+def moves(seconds):
+    """Whether the picture on the screen changes, as it does while a channel really plays."""
+    from io import BytesIO
+    from PIL import Image, ImageChops, ImageStat
+
+    def grab():
+        image = Image.open(BytesIO(adb('exec-out', 'screencap', '-p', binary=True))).convert('L')
+        return image.crop((80, 80, image.width - 20, image.height - 100)).resize((160, 90))
+
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        first = grab()
+        time.sleep(2)
+        if ImageStat.Stat(ImageChops.difference(first, grab())).mean[0] > 0.4:
+            return True
+    return False
+
+
+def must_move(step, seconds):
+    if moves(seconds):
+        return
+    show('failure-' + step)
+    dump_log()
+    raise SystemExit(f'{step}: the channel does not go on')
+
+
 def wait_shown(step, ident, wanted, seconds=30):
     deadline = time.time() + seconds
     while time.time() < deadline:
@@ -140,9 +166,30 @@ def car_screen():
     show('13-car-full-screen')
     adb('shell', 'input', 'tap', '900', '300')
     wait_shown('car-touch', 'cinema_bar', True, 5)
+    wait_shown('car-back-key', 'cinema_back_key', True, 5)
     show('14-car-keys')
     alive('car video')
     wait_shown('car-hide-again', 'cinema_bar', False)
+    if moves(40):
+        # Something else is opened and Boreal comes back: the channel must still have its picture.
+        adb('shell', 'input', 'keyevent', 'HOME')
+        time.sleep(8)
+        adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
+            '--ez', 'boreal_car_preview', 'true')
+        must_move('car-return', 40)
+        show('14-car-return')
+        # A tunnel: no connection for a while, then the same channel goes on by itself.
+        adb('shell', 'svc', 'wifi', 'disable')
+        adb('shell', 'svc', 'data', 'disable')
+        time.sleep(75)
+        show('14-car-tunnel')
+        adb('shell', 'svc', 'wifi', 'enable')
+        adb('shell', 'svc', 'data', 'enable')
+        must_move('car-after-tunnel', 90)
+        show('14-car-after-tunnel')
+        alive('car return and tunnel')
+    else:
+        print('WARNING: the station does not answer from here; coming back and tunnel not checked')
     adb('shell', 'input', 'keyevent', 'BACK')
     wait_shown('car-back', 'cinema_menu', True)
 

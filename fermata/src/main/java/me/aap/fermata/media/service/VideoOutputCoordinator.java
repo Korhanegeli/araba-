@@ -84,6 +84,9 @@ public final class VideoOutputCoordinator {
 
 	public RuntimeHostMode getHost() { return requestedHost; }
 
+	/** The car screen is in front again: its picture may have come back before that was known. */
+	public void refresh() { reconcile(); }
+
 	void remove(VideoView view) {
 		boolean removed = targets.removeIf(target -> target.view == view);
 		if (!removed) return;

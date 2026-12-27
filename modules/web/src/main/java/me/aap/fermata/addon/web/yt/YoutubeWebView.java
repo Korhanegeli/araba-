@@ -17,6 +17,7 @@ import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -336,6 +337,26 @@ public class YoutubeWebView extends FermataWebView {
 	public boolean onTouchEvent(MotionEvent event) {
 		handlePlaybackTap(event);
 		return super.onTouchEvent(event);
+	}
+
+	static boolean isVideoPage(@Nullable String url) {
+		return YoutubeFullscreenGate.isYoutubeVideoKey(YoutubeFullscreenGate.playbackKey(url, null));
+	}
+
+	/** Stops the video and shows the last page that is not a video itself. */
+	void leaveVideoPage() {
+		if (!isVideoPage(getUrl())) return;
+		MediaSessionCallback cb = MainActivityDelegate.get(getContext()).getMediaSessionCallback();
+		if ((cb.getEngine() instanceof YoutubeMediaEngine) ||
+				(cb.getEngine() instanceof YoutubeSessionEngine)) cb.onStop();
+		android.webkit.WebBackForwardList pages = copyBackForwardList();
+		int current = pages.getCurrentIndex();
+		for (int i = current - 1; i >= 0; i--) {
+			if (isVideoPage(pages.getItemAtIndex(i).getUrl())) continue;
+			goBackOrForward(i - current);
+			return;
+		}
+		resetToHome();
 	}
 
 	@Override

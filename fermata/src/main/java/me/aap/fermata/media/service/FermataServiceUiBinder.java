@@ -274,7 +274,9 @@ public class FermataServiceUiBinder extends BasicEventBroadcaster<FermataService
 		boolean sameItem = i.equals(getCurrentItem());
 		boolean sameHost = admission.target() == sessionCallback.getVideoOutputCoordinator().getHost();
 		if (!shouldCreatePlaybackRequest(sameItem, pos, sameHost)) {
-			if (!admission.commit()) return OpenResult.CANCELLED;
+			// Also moves the picture to the screen that asked, should it have lost it.
+			if (!sessionCallback.admitPlaybackHost(admission) || !admission.commit())
+				return OpenResult.CANCELLED;
 			if (sessionCallback.getPlaybackState().getState() == PlaybackStateCompat.STATE_PAUSED) {
 				sessionCallback.onPlay();
 			}

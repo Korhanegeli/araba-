@@ -107,6 +107,10 @@ final class BorealYtScreen implements ViewTreeObserver.OnGlobalLayoutListener {
 		root.getViewTreeObserver().removeOnGlobalLayoutListener(this);
 	}
 
+	boolean isOpen() {
+		return panel.getVisibility() == VISIBLE;
+	}
+
 	/** @return true when a page was open */
 	boolean close() {
 		if (panel.getVisibility() != VISIBLE) return false;

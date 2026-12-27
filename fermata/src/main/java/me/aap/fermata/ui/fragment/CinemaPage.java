@@ -20,6 +20,9 @@ public interface CinemaPage {
 
 	void openCinemaVideo(String id);
 
-	/** Leaves the full screen video for the page itself. */
-	void browseCinemaPage();
+	/** Lets the playing video fill the screen; false when there is none or the page is in use. */
+	boolean fillCinemaScreen();
+
+	/** Ends the full screen video and returns to the page it was chosen on. */
+	void leaveCinemaVideo();
 }

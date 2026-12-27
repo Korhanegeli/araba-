@@ -1,0 +1,55 @@
+package me.aap.fermata.engine.exoplayer;
+
+/**
+ * Keeps a live channel going through tunnels and weak reception: after a failure or a long stall
+ * the same channel is loaded again at its newest picture, instead of ending or changing the player.
+ */
+final class LiveRecovery {
+	/** Longer than any single segment takes on a working connection. */
+	static final long STALL_MILLIS = 15_000L;
+	/** This much smooth playback makes the next failure a new one. */
+	static final long STABLE_MILLIS = 20_000L;
+	private static final int MAX_AFTER_START = 40;
+	private static final int MAX_BEFORE_START = 2;
+	private static final long MAX_DELAY = 5_000L;
+
+	enum Failure {
+		/** The player fell out of the part of the broadcast that is still offered. */
+		BEHIND,
+		/** No answer, connection lost. */
+		NETWORK,
+		/** The station refuses or the stream cannot be played. */
+		OTHER
+	}
+
+	private int attempts;
+	private boolean started;
+	private long playingSince = -1L;
+
+	void reset() {
+		attempts = 0;
+		started = false;
+		playingSince = -1L;
+	}
+
+	void playing(long now) {
+		started = true;
+		if (playingSince < 0L) playingSince = now;
+	}
+
+	void interrupted(long now) {
+		if ((playingSince >= 0L) && ((now - playingSince) >= STABLE_MILLIS)) attempts = 0;
+		playingSince = -1L;
+	}
+
+	/** @return the pause before the next try, or -1 when the failure must be reported */
+	long next(Failure failure) {
+		int max = started ? MAX_AFTER_START : MAX_BEFORE_START;
+		if (!started && (failure == Failure.OTHER)) return -1L;
+		if (failure == Failure.OTHER) max = 3;
+		if (attempts >= max) return -1L;
+		int attempt = attempts++;
+		if ((attempt == 0) && (failure == Failure.BEHIND)) return 0L;
+		return Math.min(MAX_DELAY, 500L << Math.min(attempt, 4));
+	}
+}

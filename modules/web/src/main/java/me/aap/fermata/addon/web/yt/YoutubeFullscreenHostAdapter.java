@@ -47,6 +47,9 @@ final class YoutubeFullscreenHostAdapter implements YoutubeFullscreenCoordinator
 	@Override
 	public boolean requestBrowserFullscreen(long request) {
 		if (getLiveActivity() == null) return false;
+		// The page's own full screen needs a fresh touch and is refused at times; in the car the
+		// video fills the screen at once and every time.
+		if (web.usesAutomotiveHost()) return false;
 		FermataChromeClient chrome = web.getWebChromeClient();
 		if (!(chrome instanceof YoutubeChromeClient youtubeChrome) ||
 				youtubeChrome.isFullScreen()) return false;

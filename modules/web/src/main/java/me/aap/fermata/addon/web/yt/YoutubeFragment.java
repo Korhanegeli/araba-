@@ -397,9 +397,18 @@ public class YoutubeFragment extends WebBrowserFragment
 	}
 
 	@Override
-	public void browseCinemaPage() {
+	public boolean fillCinemaScreen() {
 		YoutubeWebView v = getWebView();
-		if ((v != null) && !v.exitPlaybackFullScreenForBack()) v.leavePlaybackPresentation();
+		return (v != null) && ((boreal == null) || !boreal.isOpen()) &&
+				YoutubeWebView.isVideoPage(v.getUrl()) && v.enterManualFullScreen();
+	}
+
+	@Override
+	public void leaveCinemaVideo() {
+		YoutubeWebView v = getWebView();
+		if (v == null) return;
+		if (!v.exitPlaybackFullScreenForBack()) v.leavePlaybackPresentation();
+		v.leaveVideoPage();
 	}
 
 	private static boolean isYoutubePlaybackActive(MainActivityDelegate activity,

@@ -37,6 +37,13 @@ final class DashboardPlayableNavigator {
 		route(activity, item, null, true);
 	}
 
+	/** Car screen: also a channel that is playing already must end up as the full screen picture. */
+	static void playFullScreen(MainActivityDelegate activity, PlayableItem item) {
+		route(activity, item, resolved -> {
+			if (resolved.isVideo()) enterCurrentVideoFullscreen(activity, item, 0);
+		}, true);
+	}
+
 	static void togglePlayback(MainActivityDelegate activity, PlayableItem item) {
 		activity.getMediaServiceBinder().togglePlayback(item);
 	}
@@ -76,10 +83,15 @@ final class DashboardPlayableNavigator {
 			me.aap.fermata.auto.OpenOnCarMediaRouting.Admission admission) {
 		PlayableItem current = activity.getMediaServiceBinder().getCurrentItem();
 		if ((current == null) || !isSamePlayable(current, item) ||
-				!activity.getMediaServiceBinder().isPlaying() ||
-				activity.getMediaSessionCallback().getVideoOutputCoordinator().getHost() != admission.target()) {
+				!activity.getMediaServiceBinder().isPlaying() || !hasPicture(activity, admission)) {
 			activity.getMediaServiceBinder().playRoutedItem(item, -1, admission);
 		}
+	}
+
+	private static boolean hasPicture(MainActivityDelegate activity,
+			me.aap.fermata.auto.OpenOnCarMediaRouting.Admission admission) {
+		var output = activity.getMediaSessionCallback().getVideoOutputCoordinator();
+		return (output.getHost() == admission.target()) && output.isAdmissionCurrent();
 	}
 
 	private static void onSmartTopTargetOpened(MainActivityDelegate activity, PlayableItem item) {

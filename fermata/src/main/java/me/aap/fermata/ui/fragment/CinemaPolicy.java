@@ -1,5 +1,7 @@
 package me.aap.fermata.ui.fragment;
 
+import android.support.v4.media.session.PlaybackStateCompat;
+
 import androidx.annotation.Nullable;
 
 import java.net.URI;
@@ -43,6 +45,18 @@ final class CinemaPolicy {
 	static boolean isLibraryPage(int fragmentId) {
 		return (fragmentId == R.id.tv_fragment) || (fragmentId == R.id.folders_fragment) ||
 				(fragmentId == R.id.favorites_fragment);
+	}
+
+	/** A list page without a picture, or a picture that ended: the channel list must come back. */
+	static boolean isDeadEnd(Stage stage, int fragmentId, int playbackState) {
+		if (!isLibraryPage(fragmentId)) return false;
+		return switch (stage) {
+			case HOME -> false;
+			case BROWSE -> true;
+			case WATCH -> (playbackState == PlaybackStateCompat.STATE_NONE) ||
+					(playbackState == PlaybackStateCompat.STATE_STOPPED) ||
+					(playbackState == PlaybackStateCompat.STATE_ERROR);
+		};
 	}
 
 	/** While the driving cover is up the keys stay, so that the sound can be changed. */

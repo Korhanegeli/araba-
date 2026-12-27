@@ -2,6 +2,7 @@ package me.aap.fermata.auto;
 
 import static me.aap.utils.async.Completed.completed;
 
+import java.lang.ref.WeakReference;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -17,6 +18,8 @@ public final class AutomotiveNavigationController {
 	private final OpenOnCarMode openOnCarMode = new OpenOnCarMode();
 	private final Set<ReadinessListener> readinessListeners = new LinkedHashSet<>();
 	private Navigator navigator;
+	/** The car screen that was registered last; it may only be paused. */
+	private WeakReference<Navigator> lastNavigator = new WeakReference<>(null);
 	private long registrationGeneration;
 	private long requestGeneration;
 	private boolean readinessAvailable;
@@ -37,10 +40,17 @@ public final class AutomotiveNavigationController {
 		return INSTANCE;
 	}
 
+	/**
+	 * Android Auto pauses the car screen whenever something else is opened, and resumes the same one
+	 * later. Only another car screen starts a new registration: what plays keeps its picture.
+	 */
 	public void register(Navigator navigator) {
 		synchronized (this) {
 			this.navigator = navigator;
-			registrationGeneration++;
+			if (lastNavigator.get() != navigator) {
+				lastNavigator = new WeakReference<>(navigator);
+				registrationGeneration++;
+			}
 			requestGeneration++;
 		}
 		updateReadiness();
@@ -50,7 +60,6 @@ public final class AutomotiveNavigationController {
 		synchronized (this) {
 			if (this.navigator != navigator) return;
 			this.navigator = null;
-			registrationGeneration++;
 			requestGeneration++;
 		}
 		updateReadiness();

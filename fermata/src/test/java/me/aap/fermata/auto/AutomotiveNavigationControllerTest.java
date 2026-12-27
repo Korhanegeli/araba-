@@ -71,6 +71,23 @@ public class AutomotiveNavigationControllerTest {
 		assertFalse(controller.getOpenOnCarMode().isEnabled());
 	}
 
+	/** Opening the map and coming back pauses and resumes the same car screen. */
+	@Test
+	public void pausedCarScreenKeepsItsRegistration() {
+		AutomotiveNavigationController controller =
+				new AutomotiveNavigationController(new AutomotiveConnectionState());
+		AutomotiveNavigationController.Navigator car = (id, current) -> completed(OpenResult.OPENED);
+		controller.register(car);
+		var before = controller.captureSourceToken(1);
+		controller.unregister(car);
+		assertEquals(before.registrationGeneration(),
+				controller.captureSourceToken(1).registrationGeneration());
+		controller.register(car);
+		var after = controller.captureSourceToken(1);
+		assertEquals(before.registrationGeneration(), after.registrationGeneration());
+		assertTrue(after.requestId() > before.requestId());
+	}
+
 	@Test
 	public void openIsAcceptedOnlyByTheRegisteredCarNavigator() {
 		AutomotiveNavigationController controller = new AutomotiveNavigationController();

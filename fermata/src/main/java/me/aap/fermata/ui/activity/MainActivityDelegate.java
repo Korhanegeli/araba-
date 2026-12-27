@@ -480,6 +480,7 @@ public class MainActivityDelegate extends ActivityDelegate
 		hostResumed = true;
 		getMediaSessionCallback().getHardwareInputRouter().onHostResumed(this);
 		me.aap.fermata.drive.DriveGuard.onHostResumed(this);
+		getMediaSessionCallback().getVideoOutputCoordinator().refresh();
 		super.onActivityResume();
 		AsyncOperationController.DiagnosticsObserver.activity(
 				AsyncOperationController.DiagnosticsObserver.ActivityEvent.RESUMED,
@@ -494,6 +495,7 @@ public class MainActivityDelegate extends ActivityDelegate
 	public void onHostForegrounded() {
 		ActivityFragment fragment = getActiveFragment();
 		if (fragment instanceof DashboardFragment dashboard) post(dashboard::showHome);
+		if (cinema != null) cinema.onHostForegrounded();
 	}
 
 	@Override

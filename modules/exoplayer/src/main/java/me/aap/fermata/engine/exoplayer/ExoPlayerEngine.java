@@ -2,11 +2,14 @@ package me.aap.fermata.engine.exoplayer;
 
 import static me.aap.utils.async.Completed.completed;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.SurfaceView;
 
 import androidx.annotation.NonNull;
@@ -72,6 +75,7 @@ import me.aap.utils.log.Log;
 @UnstableApi
 public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener {
 	static final long EXO_PREPARE_TIMEOUT_MS = 30_000L;
+	private static final int CAR_MAX_BITRATE = 5_000_000;
 	private static final DataSource.Factory httpDsFactory;
 
 	static {
@@ -99,6 +103,10 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private final Timeline.Period period = new Timeline.Period();
 	private final ExoPlayer player;
 	private final EnginePrepareWatchdog prepareWatchdog;
+	private final EnginePrepareWatchdog stallWatchdog;
+	private final LiveRecovery recovery = new LiveRecovery();
+	private final Handler handler = new Handler(Looper.getMainLooper());
+	private final Runnable reload = this::reloadLive;
 	private volatile PlayableItem source;
 	private FutureSupplier<RemotePlaybackRequest> remotePrepare;
 	private RemotePlaybackRequest remoteRequest;
@@ -153,9 +161,12 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 			}
 		}).setMediaSourceFactory(msFactory).build();
 		player.addListener(this);
-		Handler handler = new Handler(Looper.getMainLooper());
+		// The phone's screen is usually off in the car; loading must go on all the same.
+		if (ctx.checkSelfPermission(Manifest.permission.WAKE_LOCK) ==
+				PackageManager.PERMISSION_GRANTED) player.setWakeMode(C.WAKE_MODE_NETWORK);
 		prepareWatchdog = new EnginePrepareWatchdog(handler::postDelayed,
 				this::onPrepareTimeout);
+		stallWatchdog = new EnginePrepareWatchdog(handler::postDelayed, this::onStalled);
 	}
 
 	@Override
@@ -170,6 +181,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (this.source == null) stopped(false);
 		else stop();
 		this.source = source;
+		recovery.reset();
 		preparing = true;
 		buffering = false;
 		long generation = ++prepareGeneration;
@@ -278,6 +290,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	@Override
 	public void stop() {
 		prepareWatchdog.cancel();
+		cancelReload();
 		preparing = false;
 		buffering = false;
 		PlayableItem previous = source;
@@ -301,6 +314,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 
 	@Override
 	public void pause() {
+		cancelReload();
 		stopped(true);
 		player.setPlayWhenReady(false);
 	}
@@ -349,6 +363,11 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	@Override
 	public void setPosition(long position) {
 		if (source == null) return;
+		if (isLive()) {
+			// The counter of a live channel names no place in the part that is still offered.
+			player.seekToDefaultPosition();
+			return;
+		}
 		var pos = source.getOffset() + position;
 		player.seekTo(pos);
 		syncSub(true);
@@ -374,6 +393,18 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		super.setVideoView(view);
 		SurfaceView surface = (view == null) ? null : view.getVideoSurface();
 		player.setVideoSurfaceHolder((surface == null) ? null : surface.getHolder());
+		if (view != null) limitPicture(view.isOnCarScreen());
+	}
+
+	/** Some stations offer up to 11 Mbit/s: nothing a car screen shows, but enough to choke 4.5G. */
+	private void limitPicture(boolean car) {
+		int bitrate = car ? CAR_MAX_BITRATE : Integer.MAX_VALUE;
+		var now = player.getTrackSelectionParameters();
+		if (now.maxVideoBitrate == bitrate) return;
+		var next = now.buildUpon().setMaxVideoBitrate(bitrate);
+		if (car) next.setMaxVideoSize(1920, 1080);
+		else next.clearVideoSizeConstraints();
+		player.setTrackSelectionParameters(next.build());
 	}
 
 	@Override
@@ -485,6 +516,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	@Override
 	public void close() {
 		prepareWatchdog.cancel();
+		cancelReload();
 		stop();
 		super.close();
 		player.removeListener(this);
@@ -506,9 +538,13 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public void onPlaybackStateChanged(int playbackState) {
 		if (playbackState == Player.STATE_BUFFERING) {
 			buffering = true;
+			recovery.interrupted(SystemClock.elapsedRealtime());
+			if (isLive() && !preparing) stallWatchdog.arm(LiveRecovery.STALL_MILLIS);
 			listener.onEngineBuffering(this, player.getBufferedPercentage());
 		} else if (playbackState == Player.STATE_READY) {
 			prepareWatchdog.cancel();
+			stallWatchdog.cancel();
+			recovery.playing(SystemClock.elapsedRealtime());
 			if (buffering) {
 				buffering = false;
 				listener.onEngineBufferingCompleted(this);
@@ -547,6 +583,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public void onPlayerError(@NonNull PlaybackException error) {
 		prepareWatchdog.cancel();
 		PlayableItem item = source;
+		if ((item != null) && isLive() && recover(failureOf(error))) return;
 		if ((item == null) || !claimEngineError(prepareGeneration)) return;
 		preparing = false;
 		buffering = false;
@@ -566,6 +603,58 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		recordDiagnostic("prepare_timeout", DiagnosticScope.ESSENTIAL, DiagnosticPriority.ERROR,
 				item, generation, "deadline_exceeded", error.getClass().getSimpleName());
 		listener.onEngineError(this, error);
+	}
+
+	private boolean isLive() {
+		PlayableItem item = source;
+		return (item != null) && item.isLiveStream() && !item.isSeekable();
+	}
+
+	static LiveRecovery.Failure failureOf(PlaybackException error) {
+		int code = error.errorCode;
+		if (code == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) return LiveRecovery.Failure.BEHIND;
+		return switch (code) {
+			case PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+					PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+					PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+					PlaybackException.ERROR_CODE_TIMEOUT -> LiveRecovery.Failure.NETWORK;
+			default -> LiveRecovery.Failure.OTHER;
+		};
+	}
+
+	private boolean recover(LiveRecovery.Failure failure) {
+		stallWatchdog.cancel();
+		recovery.interrupted(SystemClock.elapsedRealtime());
+		long delay = recovery.next(failure);
+		if (delay < 0L) return false;
+		recordDiagnostic("live_reload", DiagnosticScope.ESSENTIAL, DiagnosticPriority.WARN, source,
+				prepareGeneration, failure.name().toLowerCase(java.util.Locale.ROOT), null);
+		handler.removeCallbacks(reload);
+		handler.postDelayed(reload, delay);
+		return true;
+	}
+
+	/** Loads the same channel again; the sound or picture shown before stays until it is there. */
+	private void reloadLive() {
+		if (!isLive()) return;
+		player.stop();
+		player.seekToDefaultPosition();
+		player.prepare();
+		if (preparing) prepareWatchdog.arm(EXO_PREPARE_TIMEOUT_MS);
+		else stallWatchdog.arm(LiveRecovery.STALL_MILLIS);
+	}
+
+	private void onStalled() {
+		if (!isLive() || preparing || (player.getPlaybackState() == Player.STATE_READY)) return;
+		if (!recover(LiveRecovery.Failure.NETWORK)) {
+			onPlayerError(new PlaybackException("Live stream stalled", null,
+					PlaybackException.ERROR_CODE_TIMEOUT));
+		}
+	}
+
+	private void cancelReload() {
+		stallWatchdog.cancel();
+		handler.removeCallbacks(reload);
 	}
 
 	private boolean claimEngineError(long generation) {

@@ -122,6 +122,23 @@ public class OpenOnCarMediaRoutingTest {
 		assertFalse(admission.isCurrent());
 		connection.connectionChanged(false);
 	}
+	/** What plays in the car keeps its picture and its error handling while the map is looked at. */
+	@Test public void admissionSurvivesPauseAndResumeOfTheSameCarScreen() {
+		var connection = new AutomotiveConnectionState();
+		var controller = new AutomotiveNavigationController(connection);
+		connection.connectionChanged(true);
+		AutomotiveNavigationController.Navigator car = (id, guard) -> completed(OpenResult.OPENED);
+		controller.register(car);
+		var admission = new OpenOnCarMediaRouting.Admission(AA_PROJECTION, () -> true,
+				() -> controller.captureSourceToken(0));
+		assertTrue(admission.commit());
+		controller.unregister(car);
+		assertTrue(admission.isCurrent());
+		controller.register(car);
+		assertTrue(admission.isCurrent());
+		assertEquals(admission.hostRegistrationGeneration(),
+				controller.captureSourceToken(0).registrationGeneration());
+	}
 	private static final class Fixture {
 		final AutomotiveConnectionState connection = new AutomotiveConnectionState();
 		final AutomotiveNavigationController controller = new AutomotiveNavigationController(connection);

@@ -536,6 +536,12 @@ public class VideoView extends FrameLayout
 		getActivity().onSuccess(a -> a.getMediaSessionCallback().removeVideoView(this));
 	}
 
+	/** Whether this picture belongs to the car's screen (or its preview) and not to the phone. */
+	public boolean isOnCarScreen() {
+		MainActivityDelegate a = getActivity().peek();
+		return (a != null) && a.getRuntimeHostMode().usesAutomotivePresentation();
+	}
+
 	public boolean isSurfaceCreated() {
 		return createSurface.isDone();
 	}

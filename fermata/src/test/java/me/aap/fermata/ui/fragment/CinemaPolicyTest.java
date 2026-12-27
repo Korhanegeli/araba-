@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.support.v4.media.session.PlaybackStateCompat;
+
 import org.junit.Test;
 
 import me.aap.fermata.R;
@@ -20,6 +22,17 @@ public class CinemaPolicyTest {
 		assertTrue(CinemaPolicy.mayHide(Stage.WATCH, false));
 		assertFalse(CinemaPolicy.mayHide(Stage.HOME, false));
 		assertFalse(CinemaPolicy.mayHide(Stage.BROWSE, false));
+	}
+
+	@Test
+	public void aStoppedChannelNeverLeavesABlackScreen() {
+		assertTrue(CinemaPolicy.isDeadEnd(Stage.WATCH, R.id.tv_fragment, PlaybackStateCompat.STATE_STOPPED));
+		assertTrue(CinemaPolicy.isDeadEnd(Stage.WATCH, R.id.tv_fragment, PlaybackStateCompat.STATE_ERROR));
+		assertFalse(CinemaPolicy.isDeadEnd(Stage.WATCH, R.id.tv_fragment, PlaybackStateCompat.STATE_PLAYING));
+		assertFalse(CinemaPolicy.isDeadEnd(Stage.WATCH, R.id.tv_fragment, PlaybackStateCompat.STATE_PAUSED));
+		assertTrue(CinemaPolicy.isDeadEnd(Stage.BROWSE, R.id.tv_fragment, PlaybackStateCompat.STATE_PLAYING));
+		assertFalse(CinemaPolicy.isDeadEnd(Stage.HOME, R.id.dashboard_fragment, PlaybackStateCompat.STATE_STOPPED));
+		assertFalse(CinemaPolicy.isDeadEnd(Stage.WATCH, R.id.youtube_fragment, PlaybackStateCompat.STATE_STOPPED));
 	}
 
 	@Test
