@@ -74,8 +74,12 @@ jobs:
           set -euo pipefail
           APK="captur-agent/app/build/outputs/apk/debug/app-debug.apk"
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          "$TOOLS/aapt" dump badging "$APK" | grep "package: name='com.korhanegeli.capturdiagnostic.screenreport' versionCode='5' versionName='1.2.0'"
+          "$TOOLS/aapt" dump badging "$APK" | grep "package: name='com.korhanegeli.capturdiagnostic.screenreport' versionCode='6' versionName='1.2.1'"
           MAIN="captur-agent/app/src/main/java/com/korhanegeli/capturdiagnostic/MainActivity.java"
+          MANIFEST="captur-agent/app/src/main/AndroidManifest.xml"
+          grep -q 'android.permission.WRITE_EXTERNAL_STORAGE' "$MANIFEST"
+          grep -q 'REQUEST_STORAGE' "$MAIN"
+          grep -q 'handlePickerUnavailable' "$MAIN"
           ! grep -q 'Intent.ACTION_CREATE_DOCUMENT' "$MAIN"
           ! grep -q 'MediaStore.Downloads.EXTERNAL_CONTENT_URI' "$MAIN"
           grep -q 'buildReportPages' "$MAIN"
@@ -93,14 +97,13 @@ jobs:
       - name: Upload diagnostic APK
         uses: actions/upload-artifact@v4
         with:
-          name: captur-screen-report-1.2.0
+          name: captur-screen-report-1.2.1
           path: captur-agent/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
 
       - name: Android 13 emulator full scan and report pager test
         timeout-minutes: 12
-        continue-on-error: true
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         uses: reactivecircus/android-emulator-runner@v2
