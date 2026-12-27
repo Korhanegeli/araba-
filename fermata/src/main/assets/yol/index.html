@@ -15,5 +15,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #name span{font-size:min(3vh,2vw);color:#e4f4ec}
 </style></head><body>
 <div id="box"><div id="pic"><canvas id="sky"></canvas><canvas id="cv"></canvas><canvas id="old"></canvas></div><div id="name"><b></b><span></span></div></div>
+<script>
+onerror = (m, f, l) => { if (window.BorealHost) BorealHost.failed(m + ' ' + l); };
+// Older WebViews
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(Array.isArray(r) ? r[0] : r || 0, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+</script>
 <script src="lands.js"></script><script src="core.js"></script><script src="photo.js"></script><script src="scene.js"></script><script src="gauges.js"></script><script src="app.js"></script>
 </body></html>

@@ -8,7 +8,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -101,9 +100,8 @@ public class SetupGuideActivity extends AppCompatActivity {
 		});
 		// The picture ends softly in the colour of the page.
 		int page = MediaHubStyle.color(this, android.R.attr.colorBackground, 0xFFFFFFFF);
-		ImageView picture = findViewById(R.id.setup_picture);
-		picture.setForeground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-				new int[]{page & 0xFFFFFF, page & 0xFFFFFF, page & 0xFFFFFF, page | 0xFF000000}));
+		findViewById(R.id.setup_picture_fade).setBackground(new GradientDrawable(
+				GradientDrawable.Orientation.TOP_BOTTOM, new int[]{page & 0xFFFFFF, page | 0xFF000000}));
 		step = clamp((state != null) ? state.getInt(STEP) :
 				getSharedPreferences(PREFS, MODE_PRIVATE).getInt(STEP, 0));
 		findViewById(R.id.setup_close).setOnClickListener(v -> finish());
