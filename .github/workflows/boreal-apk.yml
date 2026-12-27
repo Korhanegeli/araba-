@@ -173,7 +173,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           # Without the host's decoder the video itself is visible in the screenshots.
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -feature -HardwareDecoder
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -feature -HardwareDecoder
           script: python3 -m pip install --quiet --break-system-packages pillow; python3 scripts/boreal_smoke.py out/Boreal-universal.apk emu
       - name: Upload screenshots and log
         if: always()
