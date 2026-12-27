@@ -513,14 +513,10 @@ public class VideoView extends FrameLayout
 		SurfaceView s = getSubtitleSurface();
 		if ((s != null) && !s.getHolder().getSurface().isValid()) return;
 		getActivity().onSuccess(a -> {
-			var host = a.isCarActivityNotMirror() ?
-					me.aap.fermata.ui.policy.RuntimeHostMode.AA_PROJECTION :
-					me.aap.fermata.ui.policy.RuntimeHostMode.PHONE;
-			long lease = (host == me.aap.fermata.ui.policy.RuntimeHostMode.AA_PROJECTION) ?
-					me.aap.fermata.auto.AutomotiveNavigationController.get().captureSourceToken(0)
-							.registrationGeneration() : Long.MIN_VALUE;
+			// Must name the same screen as the request of who plays here: a mirror is not the car's own.
+			var host = a.getRuntimeHostMode();
 			a.getMediaSessionCallback().getVideoOutputCoordinator().add(this,
-					a.isCarActivityNotMirror() ? 0 : 1, host, lease);
+					host.isProjection() ? 0 : 1, host);
 		});
 		if (createSurface instanceof Promise<?> p) {
 			createSurface = completedNull();

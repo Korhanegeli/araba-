@@ -70,8 +70,8 @@
   signs; for a quick look without CI, Gradle also works in the agent sandbox with a Maven mirror and
   the emulator with `ANDROID_I_WANT_MY_TCG=yes` (slow, and its ATD image never shows video).
   `frames()` in the smoke test counts the pictures of a channel that reach the screen. Until 27 Dec 2026
-  the preview showed every channel black, because a mirrored screen was never chosen as output
-  (`VideoOutputCoordinator.select`). YouTube asks CI's addresses to sign in or to solve a captcha: its
+  the preview showed every channel black: its `VideoView` was registered as the car's own screen
+  (it must use `getRuntimeHostMode()`). YouTube asks CI's addresses to sign in or to solve a captcha: its
   playback cannot be checked there; do not work around that. On a fresh emulator Play services update
   themselves once and Android then closes every app that uses them: not a crash of Boreal.
 - Look (phone): dark green themes in `values/theme_{dark,light}.xml`, default follows the system day/night
