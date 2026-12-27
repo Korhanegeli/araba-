@@ -34,11 +34,34 @@ def ui_tree():
 def texts(root):
     return [node.attrib.get("text", "") for node in root.iter("node")]
 
+def dismiss_launcher_anr(root):
+    visible = " ".join(texts(root)).casefold()
+    if "isn't responding" not in visible and "not responding" not in visible:
+        return False
+    for node in root.iter("node"):
+        label = " ".join(node.attrib.get("text", "").split()).casefold()
+        if label == "wait":
+            match = re.fullmatch(
+                r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
+                node.attrib.get("bounds", "")
+            )
+            if match:
+                x1, y1, x2, y2 = map(int, match.groups())
+                subprocess.run(
+                    ["adb", "shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2)],
+                    check=True
+                )
+                time.sleep(3)
+                return True
+    return False
+
 def wait_fragment(fragment, timeout):
     deadline = time.time() + timeout
     last = []
     while time.time() < deadline:
         root = ui_tree()
+        if dismiss_launcher_anr(root):
+            continue
         last = texts(root)
         if any(fragment in value for value in last):
             return root
@@ -53,6 +76,8 @@ def tap_exact(label, timeout=30):
     last_nodes = []
     while time.time() < deadline:
         root = ui_tree()
+        if dismiss_launcher_anr(root):
+            continue
         last_nodes = [
             (node.attrib.get("text", ""), node.attrib.get("content-desc", ""),
              node.attrib.get("bounds", ""), node.attrib.get("clickable", ""))
@@ -64,7 +89,7 @@ def tap_exact(label, timeout=30):
             desc = " ".join(node.attrib.get("content-desc", "").split()).casefold()
             if wanted in text or wanted in desc:
                 match = re.fullmatch(
-                    r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",
+                    r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
                     node.attrib.get("bounds", "")
                 )
                 if match:
