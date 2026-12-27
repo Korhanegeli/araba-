@@ -76,4 +76,5 @@
     <string name="setup_accounts_mic">Allow the microphone</string>
     <string name="boreal_double_next">Double press “next” on the steering wheel to speak</string>
     <string name="boreal_double_next_sub">Pressed once it still goes to the next song or channel</string>
+    <string name="cinema_map_close">End the route in the map: the Map key, then Open the map.</string>
 </resources>

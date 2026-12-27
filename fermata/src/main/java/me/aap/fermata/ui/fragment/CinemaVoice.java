@@ -40,6 +40,12 @@ final class CinemaVoice {
 		catalog = new CinemaCatalog(activity);
 	}
 
+	/** The lists are read while the driver still speaks. */
+	void prepare() {
+		catalog.load(Source.TV, tv -> catalog.load(Source.RADIO, radio -> {
+		}));
+	}
+
 	void run(List<String> heard, Consumer<VoiceEffect> effect) {
 		Order order = null;
 		// The recognizer's guesses, best first: the first sure one counts.
@@ -82,6 +88,15 @@ final class CinemaVoice {
 			case BACK -> {
 				effect.accept(VoiceEffect.RESUME);
 				activity.onBackPressed();
+			}
+			case CLOSE -> {
+				if ("map".equals(o.text())) {
+					effect.accept(VoiceEffect.RESUME);
+					screen.say(text(R.string.cinema_map_close));
+				} else {
+					effect.accept(VoiceEffect.REPLACE);
+					screen.close();
+				}
 			}
 			case YOUTUBE -> {
 				effect.accept(VoiceEffect.REPLACE);

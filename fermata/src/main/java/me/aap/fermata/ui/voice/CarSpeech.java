@@ -24,6 +24,8 @@ public final class CarSpeech {
 		/** A channel or a station, whichever carries the name. */
 		NAME,
 		CHANNEL, STATION, NEXT, PREVIOUS, PAUSE, PLAY, BACK,
+		/** Leaves the open app; the text is its name in {@link #APPS}. */
+		CLOSE,
 		/** Words to look for on YouTube or YouTube Music. */
 		YOUTUBE, MUSIC,
 		ROUTE, HOME, WORK, NEARBY, MAP
@@ -81,7 +83,7 @@ public final class CarSpeech {
 			"(?: (?:bir )?(?:parça|şarkı|müzik|kanal|istasyon|radyo|video|yayın|bölüm)\\S*)?" +
 			"(?: (?:geç|aç|çal|oynat|gel|koy)\\S*(?: \\S+)?)?|" +
 			"(?:bu )?(?:şarkıyı|parçayı|müziği|kanalı|istasyonu|radyoyu|videoyu) (?:değiştir|geç|atla)\\S*|" +
-			"geç|atla|değiştir|ileri|next)$");
+			"(?:bunu |şunu |onu )?(?:geç|atla|değiştir)|ileri|next)$");
 	private static final Pattern PREVIOUS = Pattern.compile("^(?:(?:bir )?(?:önceki|evvelki)" +
 			"(?: (?:parça|şarkı|müzik|kanal|istasyon|radyo|video|yayın|bölüm)\\S*)?" +
 			"(?: (?:geç|aç|çal|oynat|dön|koy)\\S*(?: \\S+)?)?|(?:şarkıyı|parçayı) (?:geri al|başa al)\\S*)$");
@@ -90,7 +92,7 @@ public final class CarSpeech {
 	private static final Pattern PAUSE = Pattern.compile("^(?:" + SOUND + " )?(?:durdur|duraklat|kapat|" +
 			"sustur|beklet)\\S*(?: \\S+)?$|^(?:dur|sus|bekle|stop|pause|kapat)$");
 	private static final Pattern PLAY = Pattern.compile("^(?:" + SOUND + " )?(?:devam(?: et\\S*)?|" +
-			"kaldığı yerden devam(?: et\\S*)?|yeniden başlat|sürdür)$|^(?:oynat|başlat|çal|play)$");
+			"kald[ıi]ğı\\S? yerden devam(?: et\\S*)?|yeniden başlat|sürdür)$|^(?:oynat|başlat|çal|play)$");
 	private static final Pattern BACK = Pattern.compile("^(?:geri|geriye)(?: (?:dön|git|gel|çık)\\S*)?$|^çık$");
 	private static final Pattern NEWS = Pattern.compile("^(?:son dakika )?haber(?:ler)?(?:i|e|leri|lere|lerini)?" +
 			"(?: kanal(?:ı|ını|ına|lar\\S*)?)?$|^son dakika$");
@@ -113,7 +115,7 @@ public final class CarSpeech {
 	private static final Pattern IS_WORK = Pattern.compile("^(?:iş|işe|işim|işime|iş ?yeri(?:me|ne)?|iş adresi(?:me|ne)?)$");
 
 	private static final Pattern ON_YOUTUBE = Pattern.compile(
-			"^(?:(.+?) )?(youtube müzik|youtube music|yutup müzik|youtube|yutup|yutub)'?(?:d[ae]|t[ae])n?(?: (.+?))?$");
+			"^(?:(.+?) )?(youtube müzik|youtube music|yutup müzik|youtube|yutup|yutub)'?(?:d[ae]n?|t[ae]n?|y?[ae])(?: (.+?))?$");
 	private static final Pattern APP_FIRST = Pattern.compile(
 			"^(youtube müzik|youtube music|yutup müzik|youtube|yutup|yutub) (.+)$");
 	private static final Pattern SONG = Pattern.compile(
@@ -123,6 +125,13 @@ public final class CarSpeech {
 	private static final Pattern FM = Pattern.compile("^(.+ fm)(?:'?\\S{0,3})?$");
 	private static final Pattern TV = Pattern.compile(
 			"^(?:tv|televizyon)'?(?:d[ae]|d[ae]n)? (.+)$|^(.+?) kanal(?:ı|ını|ına|ında)$");
+	/** Typing and scanning are other words for looking something up. */
+	private static final Pattern WRITE = Pattern.compile(" (?:yaz|tara|arat|search et)(?:sana|ar mısın|abilir misin|ın|)$");
+	private static final Pattern STOPS = Pattern.compile("^(?:kapat|durdur|sustur|bitir|duraklat|beklet)$");
+	/** Small talk and questions: never the name of a channel. */
+	private static final Pattern QUESTION = Pattern.compile("(?:^|.* )(?:nasıl|nasılsın|nerede|nereye|nereden|kaç|kaçta|ne|neden|" +
+			"niye|niçin|kim|kimdir|hangi|hangisi|nedir|mi|mı|mu|mü|misin|mısın|musun|müsün|anlat|söyle|oku|hesapla|çevir|" +
+			"edelim|konuşalım|teşekkürler|teşekkür|sağol|evet|hayır|tamam|merhaba|selam|günaydın|zaman|sence)(?: .*|$)");
 	/** Never a place, however they are said. */
 	private static final Pattern NOT_A_PLACE = Pattern.compile(
 			"^(?:hava|saat|hoşuma|ileri|geri|başa|sona|uyumaya|yemeğe|şarkı|müzik|video|kanal|sesi?).*");
@@ -135,6 +144,7 @@ public final class CarSpeech {
 		String t = TurkishVoiceUnderstanding.clean(phrase);
 		if (t.isEmpty() || t.contains("kaydet") || t.startsWith("altyazı") || t.startsWith("ses ") ||
 				t.startsWith("sesi") || t.contains("masraf")) return null;
+		t = WRITE.matcher(t).replaceFirst(" ara");
 		if (NEXT.matcher(t).matches()) return Order.of(Kind.NEXT);
 		if (PREVIOUS.matcher(t).matches()) return Order.of(Kind.PREVIOUS);
 		if (PAUSE.matcher(t).matches()) return Order.of(Kind.PAUSE);
@@ -146,7 +156,8 @@ public final class CarSpeech {
 		String verb = (said == null) ? "" : said[1];
 		if (!verb.equals("ara") && !verb.equals("bul")) {
 			String app = app(content);
-			if (app != null) return "map".equals(app) ? Order.of(Kind.MAP) : Order.of(Kind.APP, app);
+			if (app != null) return STOPS.matcher(verb).matches() ? Order.of(Kind.CLOSE, app) :
+					"map".equals(app) ? Order.of(Kind.MAP) : Order.of(Kind.APP, app);
 		}
 		if (NEWS.matcher(content).matches()) return Order.of(Kind.NEWS);
 
@@ -154,7 +165,7 @@ public final class CarSpeech {
 		if (route != null) return route;
 		if (verb.isEmpty()) {
 			// "Kral FM", "TRT 1": just the name; anything longer is a question or small talk.
-			return (t.split(" ").length <= 4) ? new Order(Kind.NAME, name(t), false, "") : null;
+			return (t.split(" ").length <= 4) && !QUESTION.matcher(t).matches() ? new Order(Kind.NAME, name(t), false, "") : null;
 		}
 		Order o = media(content, verb);
 		return (o == null) ? null : new Order(o.kind, o.text, o.sure, verb);
@@ -195,7 +206,13 @@ public final class CarSpeech {
 		String app = app(place);
 		if (app != null) return "map".equals(app) ? Order.of(Kind.MAP) : Order.of(Kind.APP, app);
 		if (NEWS.matcher(place).matches()) return Order.of(Kind.NEWS);
+		place = place.replaceFirst("^(?:aç|başlat|ver) ", "");
 		if ((place.length() < 2) || NOT_A_PLACE.matcher(place).matches()) return null;
+		// "Eczaneye git" means the next one, not a place of that name.
+		if (!place.contains(" ")) {
+			String f = Destination.fold(place);
+			for (String[] k : KINDS) if (f.startsWith(k[0]) && (f.length() <= k[0].length() + 6)) return Order.of(Kind.NEARBY, k[1]);
+		}
 		return Order.of(Kind.ROUTE, place);
 	}
 
@@ -236,6 +253,9 @@ public final class CarSpeech {
 		}
 		if ((m = FM.matcher(content)).matches()) return Order.of(Kind.STATION, m.group(1));
 		if ((m = TV.matcher(content)).matches()) {
+			String number = (m.group(1) == null) ? "" : name("kanal " + m.group(1)).replaceFirst("^kanal ", "");
+			// "TV sekiz" is the channel TV8.
+			if (number.matches("\\d{1,2}(?: buçuk|,5|\\.5)?")) return Order.of(Kind.CHANNEL, "tv" + number);
 			return Order.of(Kind.CHANNEL, name((m.group(1) != null) ? m.group(1) : m.group(2)));
 		}
 		// "annemi ara" is a call and stays with the assistant.

@@ -76,4 +76,5 @@
     <string name="setup_accounts_mic">Mikrofona izin ver</string>
     <string name="boreal_double_next">Direksiyonda “sonraki” tuşuna iki kez basınca dinle</string>
     <string name="boreal_double_next_sub">Bir kez basınca yine sonraki şarkıya veya kanala geçer</string>
+    <string name="cinema_map_close">Yolu haritadan bitirebilirsin: Harita tuşu, sonra Haritayı aç.</string>
 </resources>

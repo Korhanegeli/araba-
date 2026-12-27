@@ -115,6 +115,27 @@ public class CarSpeechTest {
 	}
 
 	@Test
+	public void everydaySpeech() {
+		is("Netflix'i kapat", Kind.CLOSE, "netflix");
+		is("navigasyonu kapat", Kind.CLOSE, "map");
+		is("radyoyu kapat", Kind.PAUSE, "");
+		is("bunu geç", Kind.NEXT, "");
+		is("kaldığın yerden devam et", Kind.PLAY, "");
+		is("YouTube'a Barış Manço yaz", Kind.YOUTUBE, "barış manço");
+		is("TV sekiz aç", Kind.CHANNEL, "tv8");
+		is("tv 8 aç", Kind.CHANNEL, "tv8");
+		is("eczaneye git", Kind.NEARBY, "eczane");
+		is("benzinliğe gidelim", Kind.NEARBY, "benzin istasyonu");
+		is("hastaneye gidelim", Kind.NEARBY, "hastane");
+		is("mamak devlet hastanesine gidelim", Kind.ROUTE, "mamak devlet hastanesine");
+		is("navigasyonu aç Kızılay", Kind.ROUTE, "kızılay");
+		is("Ulus'a gitmek istiyorum", Kind.ROUTE, "ulus'a");
+		assertEquals(95, CarSpeech.fit("tv8", "TV 8"));
+		for (String s : new String[]{"hava nasıl", "saat kaç", "bana bir hikaye anlat", "evet", "hayır",
+				"en iyi kebapçı nerede", "sohbet edelim"}) assertNull(s, CarSpeech.understand(s));
+	}
+
+	@Test
 	public void questionsStayWithTheAssistant() {
 		none("Türkiye'nin en yüksek dağı hangisi");
 		none("yarın Ankara'da hava nasıl");

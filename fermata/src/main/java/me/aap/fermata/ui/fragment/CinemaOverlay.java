@@ -304,6 +304,7 @@ public final class CinemaOverlay extends FrameLayout
 
 	/** The microphone listens; {@code cancel} runs when the strip is touched. */
 	public void showListening(@Nullable String heard, Runnable cancel) {
+		if (heard == null) voice.prepare();
 		String text = ((heard == null) || heard.isEmpty()) ?
 				activity.getContext().getString(R.string.cinema_listening) : heard;
 		showNote(text, cancel, 60_000L);
@@ -424,6 +425,14 @@ public final class CinemaOverlay extends FrameLayout
 	@Nullable
 	private CinemaPage page() {
 		return (activity.getActiveFragment() instanceof CinemaPage p) ? p : null;
+	}
+
+	/** Nothing plays and no page is open any more. */
+	void close() {
+		pause();
+		listening = false;
+		activity.showDashboard();
+		update();
 	}
 
 	void hidePlaces() {
