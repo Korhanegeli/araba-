@@ -20,6 +20,16 @@ public class SettingsMenuContractTest {
 	}
 
 	@Test
+	public void onlyTheRoadAndTheDrivingSafetyAreShown() throws Exception {
+		String source = source("SettingsFragment.java");
+		String shown = source.substring(source.indexOf("top = set.subSet("), source.indexOf("// Hidden from here on."));
+		assertTrue(shown.contains("RoadView.SCENERY"));
+		assertTrue(shown.contains("DrivePrefsBuilder.add(a, top)"));
+		assertFalse(source.substring(source.indexOf("// Hidden from here on.")).contains("top.add"));
+		assertTrue(source.contains("adapter.setPreferenceSet(isHiddenPage(p) ? top : p)"));
+	}
+
+	@Test
 	public void playbackSettingsDoesNotExposeSubtitleSubmenu() throws Exception {
 		String source = source("SettingsFragment.java");
 		int start = source.indexOf("PreferenceSet playback =");

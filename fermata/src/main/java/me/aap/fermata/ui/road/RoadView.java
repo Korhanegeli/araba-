@@ -2,6 +2,7 @@ package me.aap.fermata.ui.road;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Handler;
@@ -34,7 +35,10 @@ import me.aap.fermata.drive.DriveGuard;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.sound.SoundBands;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.utils.function.IntSupplier;
 import me.aap.utils.log.Log;
+import me.aap.utils.pref.PreferenceStore.Pref;
 
 /**
  * The moving road: the picture of the car screen while no video is shown. The car goes as fast as
@@ -44,6 +48,8 @@ import me.aap.utils.log.Log;
  */
 @SuppressLint("ViewConstructor")
 public final class RoadView extends FrameLayout {
+	/** Which road is shown, see {@link RoadPolicy.Land}: by the place, avenue, bridge, coast, forest. */
+	public static final Pref<IntSupplier> SCENERY = Pref.i("BOREAL_ROAD_SCENERY", RoadPolicy.Land.AUTO);
 	private static final String HOST = "appassets.androidplatform.net";
 	private static final String ROOT = "/assets/yol/";
 	private static final long TICK = 500L;
@@ -151,7 +157,7 @@ public final class RoadView extends FrameLayout {
 
 	@SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
 	private void create() {
-		if (failures >= MAX_FAILURES) return;
+		if ((failures >= MAX_FAILURES) || "off".equals(testMode())) return;
 		try {
 			WebView w = new WebView(getContext());
 			WebSettings s = w.getSettings();
@@ -166,16 +172,23 @@ public final class RoadView extends FrameLayout {
 			w.addJavascriptInterface(new Page(w), "BorealHost");
 			web = w;
 			addView(w, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-			// The emulator has no graphics chip; there the preview may ask for a few small pictures only.
-			boolean slow = activity.getAppActivity().getIntent() != null &&
-					activity.getAppActivity().getIntent().getBooleanExtra("boreal_road_slow", false);
-			w.loadUrl("https://" + HOST + ROOT + (slow ? "index.html?slow" : "index.html"));
+			w.loadUrl("https://" + HOST + ROOT + ("slow".equals(testMode()) ? "index.html?slow" : "index.html"));
 		} catch (RuntimeException ex) {
 			// No usable WebView on this phone: the still picture stays.
 			failures = MAX_FAILURES;
 			Log.e(ex, "The road can not be shown");
 			release();
 		}
+	}
+
+	/**
+	 * The emulator has no graphics chip: there the car preview may ask for the still picture ("off") or
+	 * for a few small pictures a second ("slow").
+	 */
+	@Nullable
+	private String testMode() {
+		Intent intent = activity.getAppActivity().getIntent();
+		return (intent == null) ? null : intent.getStringExtra("boreal_road");
 	}
 
 	private void failed(@Nullable String why) {
@@ -220,7 +233,7 @@ public final class RoadView extends FrameLayout {
 		String air = weather.air(time);
 		JSONObject o = new JSONObject();
 		try {
-			o.put("land", land.name(air));
+			o.put("land", land.name(air, MainActivityPrefs.get().getIntPref(SCENERY)));
 			o.put("hour", RoadPolicy.hour(latitude, longitude, time));
 			o.put("air", air);
 			o.put("speed", Math.round(kmh * 10) / 10.0);

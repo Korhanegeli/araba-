@@ -37,6 +37,7 @@ import me.aap.fermata.pref.DiagnosticsPreferences;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityListener;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.fermata.ui.road.RoadView;
 import me.aap.utils.collection.CollectionUtils;
 import me.aap.utils.function.IntSupplier;
 import me.aap.utils.misc.ChangeableCondition;
@@ -52,6 +53,11 @@ import me.aap.utils.pref.PreferenceViewAdapter;
 public class SettingsFragment extends MainActivityFragment
 		implements MainActivityListener, PreferenceStore.Listener {
 	private PreferenceViewAdapter adapter;
+	/**
+	 * The only page that is shown: the road scenery and the driving safety (owner's wish, 27 Dec 2026).
+	 * All other settings stay in the code, keep their values and are not reachable from here.
+	 */
+	@Nullable private PreferenceSet top;
 	private final List<AddonPrefsBuilder> addonPrefsBuilders = new ArrayList<>();
 	private MainActivityDelegate activityDelegate;
 	private boolean viewActive;
@@ -76,7 +82,7 @@ public class SettingsFragment extends MainActivityFragment
 				return (o.ctitle != null) ? o.ctitle : getResources().getString(o.title);
 			}
 		}
-		return getResources().getString(R.string.settings);
+		return getResources().getString(R.string.interface_prefs);
 	}
 
 	@Nullable
@@ -142,10 +148,9 @@ public class SettingsFragment extends MainActivityFragment
 			listView.setLayoutManager(new LinearLayoutManager(getContext()));
 			listView.setAdapter(adapter);
 
-			if (state != null) {
-				PreferenceSet p = adapter.getPreferenceSet().find(state.getInt("id", ID_NULL));
-				if (p != null) adapter.setPreferenceSet(p);
-			}
+			PreferenceSet p = (state == null) ? null :
+					adapter.getPreferenceSet().find(state.getInt("id", ID_NULL));
+			adapter.setPreferenceSet(isHiddenPage(p) ? top : p);
 			openPendingSection();
 		});
 	}
@@ -175,6 +180,7 @@ public class SettingsFragment extends MainActivityFragment
 		audioEffectsProfiles = null;
 		if (adapter != null) adapter.onDestroy();
 		adapter = null;
+		top = null;
 		diagnosticsPreferences = null;
 		if (readinessPrefsBuilder != null) readinessPrefsBuilder.close();
 		readinessPrefsBuilder = null;
@@ -193,10 +199,13 @@ public class SettingsFragment extends MainActivityFragment
 		// The equalizer shortcut is a one-off jump: the next normal visit starts at the root.
 		if (hidden && openedByShortcut && (adapter != null)) {
 			openedByShortcut = false;
-			PreferenceSet root = adapter.getPreferenceSet();
-			while (root.getParent() != null) root = root.getParent();
-			adapter.setPreferenceSet(root);
+			adapter.setPreferenceSet(top);
 		}
+	}
+
+	/** The list of all sections. */
+	private static boolean isHiddenPage(@Nullable PreferenceSet set) {
+		return (set == null) || (set.getParent() == null);
 	}
 
 	@Override
@@ -213,16 +222,17 @@ public class SettingsFragment extends MainActivityFragment
 
 	@Override
 	public boolean isRootPage() {
-		return (adapter == null) || (adapter.getPreferenceSet().getParent() == null);
+		return (adapter == null) || (adapter.getPreferenceSet() == top) ||
+				isHiddenPage(adapter.getPreferenceSet());
 	}
 
 	@Override
 	public boolean onBackPressed() {
 		if (adapter == null) return false;
+		if (isRootPage()) return false;
 		PreferenceSet p = adapter.getPreferenceSet().getParent();
-		if (p == null) return false;
 		discardSelection();
-		adapter.setPreferenceSet(p);
+		adapter.setPreferenceSet(isHiddenPage(p) ? top : p);
 		return true;
 	}
 
@@ -320,6 +330,19 @@ public class SettingsFragment extends MainActivityFragment
 		PreferenceSet set = new PreferenceSet();
 		PreferenceSet sub1;
 
+		top = set.subSet(o -> o.title = R.string.interface_prefs);
+		top.addListPref(o -> {
+			o.store = MainActivityPrefs.get();
+			o.pref = RoadView.SCENERY;
+			o.title = R.string.road_scenery;
+			o.subtitle = R.string.string_format;
+			o.formatSubtitle = true;
+			o.values = new int[]{R.string.road_scenery_auto, R.string.road_scenery_street,
+					R.string.road_scenery_bridge, R.string.road_scenery_coast, R.string.road_scenery_forest};
+		});
+		DrivePrefsBuilder.add(a, top);
+
+		// Hidden from here on.
 		sub1 = set.subSet(o -> o.title = R.string.interface_prefs);
 
 		if (BuildConfig.AUTO && a.isCarActivityNotMirror()) {
@@ -370,7 +393,6 @@ public class SettingsFragment extends MainActivityFragment
         KeyBindingPrefsBuilder.add(sub1);
         WelcomeGreetingPrefsBuilder.add(sub1);
         VoicePrefsBuilder.add(a, sub1);
-        DrivePrefsBuilder.add(a, sub1);
 
 		PreferenceSet playback = set.subSet(o -> o.title = R.string.playback_settings);
 		audioEffectsProfiles = new AudioEffectsProfileRepository(

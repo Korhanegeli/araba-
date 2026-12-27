@@ -12,4 +12,10 @@
     <string name="cinema_stations">Radyolar</string>
     <string name="cinema_empty_radio">Burada radyo yok.</string>
     <string name="cinema_live_radio">Canlı radyo</string>
+    <string name="road_scenery">Yol manzarası</string>
+    <string name="road_scenery_auto">Otomatik: şehirde cadde, uzun yolda sahil ve orman</string>
+    <string name="road_scenery_street">Cadde</string>
+    <string name="road_scenery_bridge">Köprü</string>
+    <string name="road_scenery_coast">Sahil</string>
+    <string name="road_scenery_forest">Orman</string>
 </resources>

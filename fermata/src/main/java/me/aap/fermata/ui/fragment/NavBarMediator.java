@@ -217,7 +217,7 @@ public class NavBarMediator extends PrefNavBarMediator
 			ActivityFragment f = a.getActiveFragment();
 			if (f instanceof MainActivityFragment) ((MainActivityFragment) f).contributeToNavBarMenu(b);
 
-			b.addItem(R.id.settings_fragment, R.drawable.settings, R.string.settings);
+			b.addItem(R.id.settings_fragment, R.drawable.settings, R.string.interface_prefs);
 			b.addItem(R.id.nav_about, R.drawable.about, R.string.about);
 			b.addItem(R.id.nav_exit, R.drawable.exit, R.string.exit);
 

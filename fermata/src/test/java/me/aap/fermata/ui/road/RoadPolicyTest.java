@@ -42,30 +42,43 @@ public class RoadPolicyTest {
 	@Test
 	public void inTownItIsAlwaysTheTown() {
 		RoadPolicy.Land land = new RoadPolicy.Land(0);
-		assertEquals("city", land.name("clear"));
+		assertEquals("street", land.name("clear", 0));
 		// An hour of stop and go, with a short sprint on the ring road.
 		for (int i = 0; i < 60; i++) {
 			drive(land, 45, 40);
 			drive(land, 0, 20);
 			if (i % 10 == 0) drive(land, 98, 30);
-			assertEquals("city", land.name("rain"));
+			assertEquals("street", land.name("rain", 0));
 		}
-		assertEquals("forest", land.name("snow"));
+		assertEquals("forest", land.name("snow", 0));
 	}
 
 	@Test
 	public void outsideCoastAndForestTakeTurns() {
 		RoadPolicy.Land land = new RoadPolicy.Land(0);
 		drive(land, 115, 95);
-		assertEquals("coast", land.name("clear"));
+		assertEquals("coast", land.name("clear", 0));
 		drive(land, 0, 600); // a rest beside the road changes nothing
-		assertEquals("coast", land.name("clear"));
+		assertEquals("coast", land.name("clear", 0));
 		drive(land, 115, 360);
-		assertEquals("forest", land.name("clear"));
+		assertEquals("forest", land.name("clear", 0));
 		drive(land, 50, 60); // a village
-		assertEquals("forest", land.name("clear"));
+		assertEquals("forest", land.name("clear", 0));
 		drive(land, 50, 90);
-		assertEquals("city", land.name("clear"));
+		assertEquals("street", land.name("clear", 0));
+	}
+
+	@Test
+	public void aChosenRoadStays() {
+		RoadPolicy.Land land = new RoadPolicy.Land(0);
+		String[] roads = {"street", "city", "coast", "forest"};
+		for (int i = 0; i < roads.length; i++) assertEquals(roads[i], land.name("clear", i + 1));
+		drive(land, 120, 200);
+		assertEquals("street", land.name("rain", 1));
+		// There is only one winter road.
+		assertEquals("forest", land.name("snow", 1));
+		// An unknown choice of a newer version falls back to the place.
+		assertEquals("coast", land.name("clear", 9));
 	}
 
 	private static void drive(RoadPolicy.Land land, float kmh, int seconds) {
@@ -98,7 +111,7 @@ public class RoadPolicyTest {
 		for (String f : new String[]{"index.html", "app.js", "lands.js", "core.js", "photo.js", "scene.js",
 				"gauges.js"}) assertTrue(f, new File(dir, f).isFile());
 		String[] pictures = new File(dir, "img").list();
-		assertTrue((pictures != null) && (pictures.length == 80));
+		assertTrue((pictures != null) && (pictures.length == 106));
 	}
 
 	private static String hour(String time) {

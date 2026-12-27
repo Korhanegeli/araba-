@@ -1430,7 +1430,7 @@ public class DashboardFragment extends MainActivityFragment
 				ImageButton settings = addButton(tb, R.drawable.settings_gear,
 						DashboardToolBarMediator::onSettingsClick, R.id.dashboard_settings);
 				settings.setBackgroundResource(R.drawable.aa_toolbar_primary_button_bg);
-				settings.setContentDescription(tb.getContext().getString(R.string.settings));
+				settings.setContentDescription(tb.getContext().getString(R.string.interface_prefs));
 			}
 			TopBarController.refresh(activity, f);
 		}

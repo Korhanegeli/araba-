@@ -56,6 +56,9 @@ final class RoadPolicy {
 		static final long TOWN_MILLIS = 2 * 60_000L;
 		/** The landscape outside changes after this much driving. */
 		static final long TURN_MILLIS = 6 * 60_000L;
+		/** The choices of the setting: by the place, or always the same road. */
+		static final int AUTO = 0;
+		private static final String[] FIXED = {"street", "city", "coast", "forest"};
 		private static final String[] OUTSIDE = {"coast", "forest"};
 		private boolean outside;
 		private long hint;
@@ -87,8 +90,10 @@ final class RoadPolicy {
 		}
 
 		/** Snow has its own road through the forest. */
-		String name(String air) {
-			return SNOW.equals(air) ? "forest" : outside ? OUTSIDE[turn] : "city";
+		String name(String air, int choice) {
+			if (SNOW.equals(air)) return "forest";
+			if ((choice > AUTO) && (choice <= FIXED.length)) return FIXED[choice - 1];
+			return outside ? OUTSIDE[turn] : "street";
 		}
 	}
 

@@ -35,7 +35,7 @@
 		if (patient) { quality = LEAST; size(); return true; }
 		const w = sky.width, h = sky.height, one = new Uint8Array(4), shoot = () => { ph.draw(V, S, 0, 0); ph.gl.readPixels(0, 0, 1, 1, ph.gl.RGBA, ph.gl.UNSIGNED_BYTE, one); };
 		sky.width = 160; sky.height = 90; draw(g, V); shoot(); let best = 1e9; for (let i = 0; i < 3; i++) { const a = performance.now(); shoot(); best = Math.min(best, performance.now() - a); } sky.width = w; sky.height = h;
-		const whole = best * w * h / 14400; if (whole * LEAST * LEAST > 130) return false; while (quality > .4 && whole * quality * quality > 40) quality = Math.max(LEAST, quality - .16); size(); return true;
+		const whole = best * w * h / 14400; if (whole * LEAST * LEAST > 80) return false; while (quality > .4 && whole * quality * quality > 40) quality = Math.max(LEAST, quality - .16); size(); return true;
 	};
 	const tick = () => { cancelAnimationFrame(asked); last = performance.now() - 34; asked = requestAnimationFrame(frame); };
 

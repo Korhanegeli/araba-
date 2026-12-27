@@ -7,5 +7,5 @@
     <item
         android:id="@id/settings_fragment"
         android:icon="@drawable/settings"
-        android:title="@string/settings" />
+        android:title="@string/interface_prefs" />
 </menu>

@@ -227,8 +227,6 @@ def road():
     # The list steps aside and the road has the whole screen.
     wait_shown('car-road-alone', 'cinema_bar', False, 60)
     wait_shown('car-road-list', 'cinema_menu', False)
-    time.sleep(5)
-    show('10-car-road')
     print('tones of the road picture:', colours())
     assert colours() > 60, 'the road is not drawn'
     alive('road')
@@ -286,9 +284,13 @@ def car_screen():
     car_wait('car-menu', ident='cinema_menu_title')
     show('10-car-home')
     tree = nodes()
+    wait_shown('car-first-road', 'cinema_bar', False, 60)
+    show('10-car-road')
     for ident in ('persistent_home_button', 'control_panel', 'tool_bar', 'dashboard_list'):
         assert find(tree, ident) is None, f'{ident} is on the car screen'
 
+    # From here on the still picture: drawing the road without a graphics chip takes all the time.
+    start('--es', 'boreal_road', 'off')
     road()
 
     # The ready made channel list.
@@ -331,7 +333,7 @@ def car_screen():
     adb('shell', 'input', 'keyevent', 'HOME')
     time.sleep(8)
     adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
-        '--ez', 'boreal_car_preview', 'true')
+        '--ez', 'boreal_car_preview', 'true', '--es', 'boreal_road', 'off')
     must_move('car-return', 40)
     show('14-car-return')
     # Weak reception: the loaded reserve goes on without a connection.
@@ -374,7 +376,7 @@ def car_screen():
     time.sleep(20)
     show('15-car-youtube')
     alive('car youtube')
-    start()
+    start('--es', 'boreal_road', 'off')
     tap(car_wait('car-netflix', text={'Netflix'}))
     time.sleep(20)
     show('16-car-netflix')
@@ -384,10 +386,10 @@ def car_screen():
     time.sleep(5)
     show('17-car-tv-list')
     adb('shell', 'cmd', 'uimode', 'night', 'no')
-    start()
+    start('--es', 'boreal_road', 'off')
     show('18-car-home-day')
     # The moving road itself. This device has no graphics chip, so a few small pictures a second.
-    start('--ez', 'boreal_road_slow', 'true')
+    start('--es', 'boreal_road', 'slow')
     time.sleep(20)
     car_tap('road-radio-key', lambda: find(nodes(), text={'Kral FM'}) is not None, 1,
             text=labels('strings.xml', 'addon_name_radio'))
@@ -429,7 +431,7 @@ def offline_channels():
     adb('shell', 'wm', 'size', '720x1280')
     adb('shell', 'wm', 'density', '160')
     adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
-        '--ez', 'boreal_car_preview', 'true')
+        '--ez', 'boreal_car_preview', 'true', '--es', 'boreal_road', 'off')
     time.sleep(8)
     car_wait('offline-channel', text={'2. ATV', 'ATV'})
     show('19-car-offline')
@@ -589,6 +591,19 @@ def main():
     for ident in ('phone_header_aa_status', 'tool_bar', 'dashboard_edit', 'boreal_voice', 'boreal_lock_chip'):
         assert find(tree, ident=ident) is None, f'{ident} is shown on the home'
     show('04-phone-home')
+    # The second button opens the few settings that are left.
+    tap(wait_for('interface-button', text=labels('strings.xml', 'interface_prefs')))
+    wait_for('interface-page', text=labels('cinema_strings.xml', 'road_scenery'))
+    wait_for('interface-drive', text=labels('boreal_strings.xml', 'drive_settings'))
+    tree = nodes()
+    hidden = set()
+    for key in ('addons', 'theme', 'lang', 'playback_settings', 'diagnostics', 'text_icon_size', 'other'):
+        hidden |= labels('strings.xml', key)
+    assert find(tree, text=hidden) is None, 'a hidden setting is shown'
+    show('04-interface')
+    alive('interface page')
+    adb('shell', 'input', 'keyevent', 'BACK')
+    wait_for('home-after-interface', ident='boreal_setup')
     shot('04-plain-home')
     alive('plain home')
 

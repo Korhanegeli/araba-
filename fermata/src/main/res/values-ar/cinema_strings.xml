@@ -12,4 +12,10 @@
     <string name="cinema_stations">Stations</string>
     <string name="cinema_empty_radio">No stations here.</string>
     <string name="cinema_live_radio">Live radio</string>
+    <string name="road_scenery">Road scenery</string>
+    <string name="road_scenery_auto">Automatic: avenue in town, coast and forest outside</string>
+    <string name="road_scenery_street">Avenue</string>
+    <string name="road_scenery_bridge">Bridge</string>
+    <string name="road_scenery_coast">Coast</string>
+    <string name="road_scenery_forest">Forest</string>
 </resources>
