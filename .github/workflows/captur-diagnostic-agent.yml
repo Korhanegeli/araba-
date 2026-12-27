@@ -116,6 +116,7 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none
           emulator-boot-timeout: 900
           disable-animations: true
+          disable-linux-hw-accel: false
           script: |
             bash captur-agent/scripts/emulator-smoke.sh
 
@@ -126,6 +127,9 @@ jobs:
           name: captur-emulator-smoke
           path: |
             captur-agent-smoke.png
+            captur-after-systemui-recovery.png
+            captur-scan-completed.png
+            captur-saf-failure.png
             captur-report-page-1.png
             captur-report-page-2.png
           if-no-files-found: ignore
