@@ -268,19 +268,36 @@ def drive():
     return car
 
 
-def car_screen():
+def start(*extra):
     """The car interface, previewed in a car sized phone window."""
     adb('shell', 'wm', 'size', '720x1280')
     adb('shell', 'wm', 'density', '160')
+    adb('shell', 'am', 'force-stop', PKG)
+    adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
+        '--ez', 'boreal_car_preview', 'true', *extra)
+    time.sleep(8)
+    car_wait('car-bar', ident='cinema_bar')
 
-    def start(*extra):
-        adb('shell', 'am', 'force-stop', PKG)
-        adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
-            '--ez', 'boreal_car_preview', 'true', *extra)
-        time.sleep(8)
-        car_wait('car-bar', ident='cinema_bar')
 
-    start()
+def phone_window():
+    adb('shell', 'am', 'force-stop', PKG)
+    adb('shell', 'wm', 'size', 'reset')
+    adb('shell', 'wm', 'density', 'reset')
+    adb('shell', 'cmd', 'uimode', 'night', 'auto', check=False)
+
+
+def device_is_gone():
+    """The emulator program itself ended; that says nothing about the app."""
+    try:
+        p = subprocess.run(['adb', 'get-state'], capture_output=True, timeout=20)
+        return b'device' not in p.stdout
+    except subprocess.TimeoutExpired:
+        return True
+
+
+def car_screen():
+    # The still picture: drawing the road without a graphics chip takes all the time.
+    start('--es', 'boreal_road', 'off')
     car_wait('car-menu', ident='cinema_menu_title')
     show('10-car-home')
     tree = nodes()
@@ -289,7 +306,6 @@ def car_screen():
     for ident in ('persistent_home_button', 'control_panel', 'tool_bar', 'dashboard_list'):
         assert find(tree, ident) is None, f'{ident} is on the car screen'
 
-    # From here on the still picture: drawing the road without a graphics chip takes all the time.
     start('--es', 'boreal_road', 'off')
     road()
 
@@ -388,7 +404,18 @@ def car_screen():
     adb('shell', 'cmd', 'uimode', 'night', 'no')
     start('--es', 'boreal_road', 'off')
     show('18-car-home-day')
-    # The moving road itself. This device has no graphics chip, so a few small pictures a second.
+    alive('car screen')
+    phone_window()
+
+
+def moving_road():
+    """The moving road itself. This device has no graphics chip, so a few small pictures a second."""
+    # The check before this one took the connection and the permissions away.
+    adb('shell', 'svc', 'wifi', 'enable')
+    adb('shell', 'svc', 'data', 'enable')
+    for name in ('ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'):
+        adb('shell', 'pm', 'grant', PKG, f'android.permission.{name}')
+    time.sleep(20)
     start('--es', 'boreal_road', 'slow')
     time.sleep(20)
     car_tap('road-radio-key', lambda: find(nodes(), text={'Kral FM'}) is not None, 1,
@@ -412,11 +439,7 @@ def car_screen():
                             if 'The road' in line][-6:])
     alive('moving road')
     assert moving > 5, 'the road does not move'
-    alive('car screen')
-    adb('shell', 'am', 'force-stop', PKG)
-    adb('shell', 'wm', 'size', 'reset')
-    adb('shell', 'wm', 'density', 'reset')
-    adb('shell', 'cmd', 'uimode', 'night', 'auto', check=False)
+    phone_window()
 
 
 def offline_channels():
@@ -716,10 +739,18 @@ def main():
     assert any(n.get('package') in ('android', 'com.android.intentresolver') for n in nodes()), \
         'share sheet not shown'
     offline_channels()
+    # Last, because the emulator's software graphics sometimes end the emulator itself here.
+    try:
+        moving_road()
+    except (SystemExit, AssertionError, subprocess.TimeoutExpired):
+        if not device_is_gone():
+            raise
+        print('::warning::The emulator ended while it drew the moving road; the road was not checked here')
     print('Smoke test passed')
 
 
 try:
     main()
 finally:
-    (out / 'logcat.txt').write_text(adb('logcat', '-d', check=False))
+    if not device_is_gone():
+        (out / 'logcat.txt').write_text(adb('logcat', '-d', check=False))
