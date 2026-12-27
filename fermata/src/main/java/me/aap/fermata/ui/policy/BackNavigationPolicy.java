@@ -97,7 +97,14 @@ public final class BackNavigationPolicy {
 				else a.showFragment(navId);
 			}
 			case SHOW_PRIMARY_ROOT -> a.showPrimaryRoot();
-			case FINISH -> a.finish();
+			case FINISH -> {
+				// The interface page is left for the home, only the home is left for the phone.
+				if (PhoneRootPolicy.leavesForHome(a.getRuntimeHostMode(), navId)) {
+					a.showPhoneRoot(R.id.dashboard_fragment);
+				} else {
+					a.finish();
+				}
+			}
 			case HANDLED -> {
 			}
 		}

@@ -7,8 +7,12 @@ import static me.aap.fermata.ui.policy.BackNavigationPolicy.BackTarget.NONE;
 import static me.aap.fermata.ui.view.BodyLayout.Mode.BOTH;
 import static me.aap.fermata.ui.view.BodyLayout.Mode.FRAME;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+
+import me.aap.fermata.R;
 
 public class BackNavigationPolicyTest {
 	@Test
@@ -36,6 +40,12 @@ public class BackNavigationPolicyTest {
 				BackNavigationPolicy.resolveActivityBack(true, false, true, true, true));
 		assertEquals(FINISH,
 				BackNavigationPolicy.resolveActivityBack(false, false, false, false, false));
+	}
+
+	@Test
+	public void theInterfacePageIsLeftForTheHome() {
+		assertTrue(PhoneRootPolicy.leavesForHome(RuntimeHostMode.PHONE, R.id.settings_fragment));
+		assertFalse(PhoneRootPolicy.leavesForHome(RuntimeHostMode.PHONE, R.id.dashboard_fragment));
 	}
 
 	@Test

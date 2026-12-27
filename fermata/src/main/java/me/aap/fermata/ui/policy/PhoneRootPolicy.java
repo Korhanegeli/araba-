@@ -31,6 +31,11 @@ public final class PhoneRootPolicy {
 				(fragmentId == R.id.settings_fragment);
 	}
 
+	/** Back on this page shows the home instead of closing the app. */
+	static boolean leavesForHome(RuntimeHostMode mode, int fragmentId) {
+		return usesPhoneRoots(mode) && (fragmentId == R.id.settings_fragment);
+	}
+
 	public static int normalizePhoneRoot(int fragmentId) {
 		return isPhoneRoot(fragmentId) ? fragmentId : R.id.dashboard_fragment;
 	}
