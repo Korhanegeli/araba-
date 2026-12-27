@@ -22,16 +22,17 @@
 - Names: user-visible strings are in `fermata/src/{main,auto}/res/values*`. Boreal additions go in
   `values*/boreal_strings.xml` (every locale needs each key; only en and tr are translated). Left as
   "Mola" on purpose: attribution lines and the dashboard tile for the original Mola website
-  (`mola_mark`). Icons: `dem_mark*`, `dem_icon_bg`, `notification` draw the Boreal "B".
-- **Car screen (`ui/fragment/Cinema*`, approved 26 Dec 2026; replaces the dashboard in the car, the
-  phone keeps the dashboard):** full screen video, and only small keys along the bottom: TV, YouTube,
-  Netflix, Prime Video, play/pause (back key on web pages). `CinemaPolicy` holds the rules (HOME idle
-  picture + channel list, BROWSE page with docked keys, WATCH keys and list hide by themselves and
-  return on touch). `CinemaOverlay` is attached in `MainActivityDelegate.init` whenever
+  (`mola_mark`). Icons: `boreal_icon`, `dem_mark_mono`, `notification` show the Boreal "B".
+- **Car screen (`ui/fragment/Cinema*`, approved 26 and 27 Dec 2026; replaces the dashboard in the car,
+  the phone keeps the dashboard):** full screen video or the moving road, and only small keys along the
+  bottom: TV, Radyo, YouTube, Netflix, Prime Video, play/pause (back key on every stage but HOME).
+  `CinemaPolicy` holds the rules (HOME road + channel or station list, BROWSE page with docked keys,
+  WATCH video; on HOME and WATCH keys and list hide by themselves and return on touch). `CinemaOverlay` is attached in `MainActivityDelegate.init` whenever
   `usesAutomotivePresentation()`; tool bar, player panel, floating and home buttons never show there.
   `CinemaMenu` lists channels (starts in the first group, remembers the last one) or, over a playing
   YouTube video, the page's videos (`CinemaPage`). Under the speed cover the keys stay, the list goes.
-  The owner wants nothing else there: no map, no gauges, no phone videos, no extra tiles.
+  The owner wants nothing else there: no map, no phone videos, no extra tiles, no gauge but the speed on
+  the road (number 6 of his choices: big number and thin line, lower left, only while the car moves).
   Back key (`cinema_back_key`, his wish) left of the keys, on every stage but HOME: leaves the channel,
   video or film for the list it was chosen from. A playing YouTube video always takes the whole screen
   (`CinemaOverlay.fillScreen`, the app's own full screen, never the browser's); back leaves the video
@@ -43,6 +44,23 @@
   `AutomotiveNavigationController`, so all later engine callbacks were rejected. It is raised only for
   a different navigator now; do not tie admissions to pause/resume again. A car screen that is made
   anew takes over what plays in the car (`VideoOutputCoordinator.refresh`), never what the phone plays.
+- **Road screen (`ui/road/`, page and pictures in `assets/yol`, approved 27 Dec 2026):** what the car
+  shows without a video, and behind the speed cover instead of black (`DriveGuard.cover`; the video
+  below stays closed, the lock is unchanged, never loosen it). `RoadView` is a WebView that only serves
+  its own files (`BorealHost`, `borealRoad.set/bands/run` in `app.js`); one per car screen, owned by
+  `CinemaOverlay.road()` and moved between `CinemaHomeFragment` and the cover; paused when hidden, given
+  up after 3 minutes; still picture `cinema_backdrop` until its first picture or if WebGL 2 is missing.
+  The car stands when the real one stands and drives at GPS speed (`DriveGuard.speedKmh`, unknown speed:
+  no number, a tunnel keeps the car going); above 20 km/h the page itself gets calmer. Hour from the
+  sun's height, weather from Open-Meteo (free, no key, position rounded to 0.1 degree, never stored, credit
+  on the About page). Landscapes coast, forest, city change every 6 minutes of driving; snow always shows
+  the forest. Plate "06 BOREAL", no Renault logo, never his real plate. The pictures are the owner's own
+  from Gemini. Not seen in the car yet: smoothness, heat.
+- **Radio:** key "Radyo" lists `tv/radyo.m3u` (packed in the APK, refreshed once a day from `boreal`,
+  `ReadyStations`; a station is known by its name) over the road, a station plays over the road with its
+  name, lights follow its sound (`SoundBands`, fed by `SoundTap` in `ExoPlayerEngine`; the sink is about a
+  second ahead, so values wait until they are heard). Keep `tv/radyo.m3u` equal on `boreal` and the release
+  branch too. The phone home has no radio tile (not asked for).
 - Live TV (`modules/exoplayer`, `LiveRecovery`): stations keep 1 to 45 minutes, so a channel starts
   about 50 s behind the newest picture and loads that reserve (short losses are not seen); after an
   error, a busy server (5xx) or 15 s without any new data the same channel is loaded again for minutes
@@ -82,12 +100,12 @@
   playback cannot be checked there; do not work around that. On a fresh emulator Play services update
   themselves once and Android then closes every app that uses them: not a crash of Boreal.
 - Look (phone): dark green themes in `values/theme_{dark,light}.xml`, default follows the system day/night
-  setting. Emblem: dark green "B" with a cut-out cedar on a pale mist plate (`boreal_emblem`,
-  `dem_mark*`, `dem_icon_bg`, `notification`).
+  setting. Icon (his choice "koyu", 27 Dec 2026): pale "B" with a cut-out cedar on dark green, a picture
+  (`boreal_icon`, `boreal_badge` with round corners; `dem_mark_mono` and `notification` are vectors).
 - **Phone home (owner's decision, 26 Dec 2026, about the old tiles: "Bunları isteyen oldu mu?"):** the name, one setup
   button (`boreal_setup`), four tiles TV, YouTube, Netflix, Prime Video (`DashboardModelBuilder`,
-  `dashboard_featured_item`, gradients in `TilePalette`, 4.5:1 checked, height from
-  `DashboardGridPolicy.tileHeight`) and the bottom menu (home, settings). Do not add anything to it and
+  `dashboard_featured_item`, full photos `tile_*` without icons, gradient of `TilePalette` until they are
+  decoded, height from `DashboardGridPolicy.tileHeight`) and the bottom menu (home, settings). Do not add anything to it and
   tell the owner about every visible screen that a change leaves as it was. Not shown any more, code and
   strings kept: the top strip (`PhonePlaybackCarHeaderController`, "Araçta aç"), the tool bar on the home
   (`TopBarPolicy`), voice button, speed limit chip (the lock itself is unchanged), YouTube Music,

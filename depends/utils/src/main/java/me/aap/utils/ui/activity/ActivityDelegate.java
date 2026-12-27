@@ -544,7 +544,17 @@ public abstract class ActivityDelegate implements EventBroadcaster<ActivityListe
 		AppActivity a = getAppActivity();
 		this.fullScreen = fullScreen;
 		View decor = a.getWindow().getDecorView();
-		decor.setSystemUiVisibility(fullScreen ? FULLSCREEN_FLAGS : SYSTEM_UI_FLAG_VISIBLE);
+		decor.setSystemUiVisibility(fullScreen ? FULLSCREEN_FLAGS :
+				hasLightStatusBar(getContext()) ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : SYSTEM_UI_FLAG_VISIBLE);
+	}
+
+	/** Clearing the flags must not turn the clock white on a pale page. */
+	private static boolean hasLightStatusBar(Context ctx) {
+		android.content.res.TypedArray a = ctx.getTheme()
+				.obtainStyledAttributes(new int[]{android.R.attr.windowLightStatusBar});
+		boolean light = a.getBoolean(0, false);
+		a.recycle();
+		return light;
 	}
 
 	public boolean isFullScreen() {

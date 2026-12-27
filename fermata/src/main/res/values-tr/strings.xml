@@ -24,7 +24,7 @@
     <string name="dashboard_recent_sub">Son oynatılan içerikler</string>
     <string name="dashboard_playlists_sub">Kaydedilmiş kuyruklar ve koleksiyonlar</string>
     <string name="dashboard_menu_sub">Tüm araçlar ve ayarlar</string>
-    <string name="dashboard_tv_sub">Canlı TV ve IPTV</string>
+    <string name="dashboard_tv_sub">Canlı kanallar</string>
     <string name="dashboard_radio_sub">İnternet Radyoları</string>
     <string name="dashboard_youtube_sub">Video izle</string>
     <string name="dashboard_web_sub">Tarayıcı ve Medya</string>
