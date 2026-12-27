@@ -111,10 +111,24 @@ public class CinemaPolicyTest {
 
 	@Test
 	public void coloursStayReadableOnTheDarkPanels() {
-		assertEquals(0xFF7FD3A9, CinemaPolicy.accent(0xFF1F5C45));
-		assertEquals(0xFF76DFC5, CinemaPolicy.accent(0xFF76DFC5));
 		assertEquals(0xFF07130E, CinemaPolicy.textOn(0xFF7FD3A9));
 		assertEquals(0xFFFFFFFF, CinemaPolicy.textOn(0xFFB3261E));
+	}
+
+	@Test
+	public void theChosenKeyReadsInEveryTheme() {
+		for (me.aap.fermata.ui.activity.BorealTheme t : me.aap.fermata.ui.activity.BorealTheme.values()) {
+			// White on these would be too weak: all car accents are bright.
+			assertEquals(t.name(), 0xFF07130E, CinemaPolicy.textOn(t.carAccent));
+		}
+	}
+
+	@Test
+	public void theHomePictureOnlyTakesFreeRoom() {
+		assertEquals(118, HomePicture.spaceDp(384, 800));
+		assertEquals(60, HomePicture.spaceDp(384, 700));
+		assertEquals(0, HomePicture.spaceDp(360, 640));
+		assertEquals(0, HomePicture.spaceDp(800, 1280));
 	}
 
 	@Test

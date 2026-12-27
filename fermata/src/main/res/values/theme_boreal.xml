@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The owner's themes (approved 27 Dec 2026), listed in BorealTheme. Pictures: his own. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The night of the northern lights. -->
+    <style name="AppTheme.Aurora">
+        <item name="android:colorBackground">#05151A</item>
+        <item name="colorPrimaryDark">#05151A</item>
+        <item name="colorPrimary">#05151A</item>
+        <item name="colorOnPrimary">#EAF7F4</item>
+        <item name="android:textColorPrimary">#EAF7F4</item>
+        <item name="android:editTextColor">#EAF7F4</item>
+        <item name="colorSecondary">#0D2B30</item>
+        <item name="colorOnSecondary">#79F0BE</item>
+        <item name="android:textColorSecondary">#A3C6C4</item>
+        <item name="boxStrokeColor">#24555A</item>
+        <item name="alpha">1</item>
+        <item name="colorSecondaryVariant">#154147</item>
+        <item name="android:textColorTertiary">#EAF7F4</item>
+        <item name="colorSurface">#0D2B30</item>
+        <item name="colorOnSurface">#EAF7F4</item>
+        <item name="colorPrimarySurface">#154147</item>
+        <item name="colorOnPrimarySurface">#79F0BE</item>
+        <item name="colorAccent">#79F0BE</item>
+        <item name="rippleColor">#4079F0BE</item>
+        <item name="android:textColorHint">#86A9A7</item>
+        <item name="colorControlNormal">#A3C6C4</item>
+        <item name="colorControlActivated">#79F0BE</item>
+        <item name="borealButton">#E60D2B30</item>
+        <item name="borealButtonLine">#1F6B66</item>
+        <item name="borealPrimary">#1A6E5C</item>
+        <item name="borealTop">#061C20</item>
+        <item name="borealHero">@drawable/theme_aurora</item>
+    </style>
+
+    <!-- The coast at dusk. -->
+    <style name="AppTheme.Sunset">
+        <item name="android:colorBackground">#1C1016</item>
+        <item name="colorPrimaryDark">#1C1016</item>
+        <item name="colorPrimary">#1C1016</item>
+        <item name="colorOnPrimary">#FFF1E6</item>
+        <item name="android:textColorPrimary">#FFF1E6</item>
+        <item name="android:editTextColor">#FFF1E6</item>
+        <item name="colorSecondary">#38202A</item>
+        <item name="colorOnSecondary">#FFB068</item>
+        <item name="android:textColorSecondary">#DDB9AA</item>
+        <item name="boxStrokeColor">#6B4040</item>
+        <item name="alpha">1</item>
+        <item name="colorSecondaryVariant">#502C34</item>
+        <item name="android:textColorTertiary">#FFF1E6</item>
+        <item name="colorSurface">#38202A</item>
+        <item name="colorOnSurface">#FFF1E6</item>
+        <item name="colorPrimarySurface">#502C34</item>
+        <item name="colorOnPrimarySurface">#FFB068</item>
+        <item name="colorAccent">#FFB068</item>
+        <item name="rippleColor">#40FFB068</item>
+        <item name="android:textColorHint">#B7968A</item>
+        <item name="colorControlNormal">#DDB9AA</item>
+        <item name="colorControlActivated">#FFB068</item>
+        <item name="borealButton">#E63B1F2A</item>
+        <item name="borealButtonLine">#8A4E46</item>
+        <item name="borealPrimary">#A34A1E</item>
+        <item name="borealTop">#4A2F38</item>
+        <item name="borealHero">@drawable/theme_sunset</item>
+    </style>
+
+    <!-- The coast by night. -->
+    <style name="AppTheme.Moon">
+        <item name="android:colorBackground">#071220</item>
+        <item name="colorPrimaryDark">#071220</item>
+        <item name="colorPrimary">#071220</item>
+        <item name="colorOnPrimary">#EAF2FC</item>
+        <item name="android:textColorPrimary">#EAF2FC</item>
+        <item name="android:editTextColor">#EAF2FC</item>
+        <item name="colorSecondary">#10263F</item>
+        <item name="colorOnSecondary">#9CCBFF</item>
+        <item name="android:textColorSecondary">#A5BCD6</item>
+        <item name="boxStrokeColor">#2B4F79</item>
+        <item name="alpha">1</item>
+        <item name="colorSecondaryVariant">#1A3A5E</item>
+        <item name="android:textColorTertiary">#EAF2FC</item>
+        <item name="colorSurface">#10263F</item>
+        <item name="colorOnSurface">#EAF2FC</item>
+        <item name="colorPrimarySurface">#1A3A5E</item>
+        <item name="colorOnPrimarySurface">#9CCBFF</item>
+        <item name="colorAccent">#9CCBFF</item>
+        <item name="rippleColor">#409CCBFF</item>
+        <item name="android:textColorHint">#879FBA</item>
+        <item name="colorControlNormal">#A5BCD6</item>
+        <item name="colorControlActivated">#9CCBFF</item>
+        <item name="borealButton">#E610263F</item>
+        <item name="borealButtonLine">#35608F</item>
+        <item name="borealPrimary">#2A5FA5</item>
+        <item name="borealTop">#0A1B30</item>
+        <item name="borealHero">@drawable/theme_moon</item>
+    </style>
+
+    <!-- The lit avenue. -->
+    <style name="AppTheme.Ankara">
+        <item name="android:colorBackground">#15100B</item>
+        <item name="colorPrimaryDark">#15100B</item>
+        <item name="colorPrimary">#15100B</item>
+        <item name="colorOnPrimary">#FFF6E8</item>
+        <item name="android:textColorPrimary">#FFF6E8</item>
+        <item name="android:editTextColor">#FFF6E8</item>
+        <item name="colorSecondary">#2E2217</item>
+        <item name="colorOnSecondary">#FFC66E</item>
+        <item name="android:textColorSecondary">#D6C3A8</item>
+        <item name="boxStrokeColor">#6B5030</item>
+        <item name="alpha">1</item>
+        <item name="colorSecondaryVariant">#463321</item>
+        <item name="android:textColorTertiary">#FFF6E8</item>
+        <item name="colorSurface">#2E2217</item>
+        <item name="colorOnSurface">#FFF6E8</item>
+        <item name="colorPrimarySurface">#463321</item>
+        <item name="colorOnPrimarySurface">#FFC66E</item>
+        <item name="colorAccent">#FFC66E</item>
+        <item name="rippleColor">#40FFC66E</item>
+        <item name="android:textColorHint">#AF9B7F</item>
+        <item name="colorControlNormal">#D6C3A8</item>
+        <item name="colorControlActivated">#FFC66E</item>
+        <item name="borealButton">#E633261A</item>
+        <item name="borealButtonLine">#7E5F36</item>
+        <item name="borealPrimary">#875412</item>
+        <item name="borealTop">#14151F</item>
+        <item name="borealHero">@drawable/theme_ankara</item>
+    </style>
+
+    <!-- Snow in daylight. -->
+    <style name="AppTheme.Winter">
+        <item name="android:colorBackground">#EDF3F7</item>
+        <item name="colorPrimaryDark">#EDF3F7</item>
+        <item name="colorPrimary">#EDF3F7</item>
+        <item name="colorOnPrimary">#1D5F8C</item>
+        <item name="android:textColorPrimary">#10283A</item>
+        <item name="android:editTextColor">#10283A</item>
+        <item name="colorSecondary">#FFFFFF</item>
+        <item name="colorOnSecondary">#1D5F8C</item>
+        <item name="android:textColorSecondary">#4A6478</item>
+        <item name="boxStrokeColor">#A9C3D5</item>
+        <item name="alpha">1</item>
+        <item name="colorSecondaryVariant">#D3E4F0</item>
+        <item name="android:textColorTertiary">#10283A</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#10283A</item>
+        <item name="colorPrimarySurface">#D3E4F0</item>
+        <item name="colorOnPrimarySurface">#1D5F8C</item>
+        <item name="colorAccent">#1D5F8C</item>
+        <item name="rippleColor">#331D5F8C</item>
+        <item name="android:textColorHint">#546A7C</item>
+        <item name="colorControlNormal">#4A6478</item>
+        <item name="colorControlActivated">#1D5F8C</item>
+        <item name="borealButton">#F2FFFFFF</item>
+        <item name="borealButtonLine">#A9C3D5</item>
+        <item name="borealPrimary">#1D5F8C</item>
+        <item name="borealTop">#DDE8F0</item>
+        <item name="borealHero">@drawable/theme_winter</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
+        <item name="android:isLightTheme" tools:targetApi="q">true</item>
+        <item name="popupMenuStyle">@style/AppTheme.Light.PopupMenuStyle</item>
+    </style>
+
+    <!-- The dry coast in daylight. -->
+    <style name="AppTheme.Steppe">
+        <item name="android:colorBackground">#F6F0E6</item>
+        <item name="colorPrimaryDark">#F6F0E6</item>
+        <item name="colorPrimary">#F6F0E6</item>
+        <item name="colorOnPrimary">#9A4A22</item>
+        <item name="android:textColorPrimary">#33261A</item>
+        <item name="android:editTextColor">#33261A</item>
+        <item name="colorSecondary">#FFFFFF</item>
+        <item name="colorOnSecondary">#9A4A22</item>
+        <item name="android:textColorSecondary">#6A5743</item>
+        <item name="boxStrokeColor">#D9C4A6</item>
+        <item name="alpha">1</item>
+        <item name="colorSecondaryVariant">#F0DEC9</item>
+        <item name="android:textColorTertiary">#33261A</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#33261A</item>
+        <item name="colorPrimarySurface">#F0DEC9</item>
+        <item name="colorOnPrimarySurface">#9A4A22</item>
+        <item name="colorAccent">#9A4A22</item>
+        <item name="rippleColor">#339A4A22</item>
+        <item name="android:textColorHint">#7A6650</item>
+        <item name="colorControlNormal">#6A5743</item>
+        <item name="colorControlActivated">#9A4A22</item>
+        <item name="borealButton">#F2FFFFFF</item>
+        <item name="borealButtonLine">#D9C4A6</item>
+        <item name="borealPrimary">#9A4A22</item>
+        <item name="borealTop">#D9E8F2</item>
+        <item name="borealHero">@drawable/theme_steppe</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
+        <item name="android:isLightTheme" tools:targetApi="q">true</item>
+        <item name="popupMenuStyle">@style/AppTheme.Light.PopupMenuStyle</item>
+    </style>
+
+    <!-- Black for bright phone screens, with red. -->
+    <style name="AppTheme.Carbon">
+        <item name="android:colorBackground">#000000</item>
+        <item name="colorPrimaryDark">#000000</item>
+        <item name="colorPrimary">#000000</item>
+        <item name="colorOnPrimary">#F4F5F6</item>
+        <item name="android:textColorPrimary">#F4F5F6</item>
+        <item name="android:editTextColor">#F4F5F6</item>
+        <item name="colorSecondary">#17181A</item>
+        <item name="colorOnSecondary">#FF5A4F</item>
+        <item name="android:textColorSecondary">#A4A7AC</item>
+        <item name="boxStrokeColor">#3A3C40</item>
+        <item name="alpha">1</item>
+        <item name="colorSecondaryVariant">#2A2B2E</item>
+        <item name="android:textColorTertiary">#F4F5F6</item>
+        <item name="colorSurface">#17181A</item>
+        <item name="colorOnSurface">#F4F5F6</item>
+        <item name="colorPrimarySurface">#2A2B2E</item>
+        <item name="colorOnPrimarySurface">#FF5A4F</item>
+        <item name="colorAccent">#FF5A4F</item>
+        <item name="rippleColor">#40FF5A4F</item>
+        <item name="android:textColorHint">#8B8E94</item>
+        <item name="colorControlNormal">#A4A7AC</item>
+        <item name="colorControlActivated">#FF5A4F</item>
+        <item name="borealButton">#FF17181A</item>
+        <item name="borealButtonLine">#3A3C40</item>
+        <item name="borealPrimary">#B92A21</item>
+        <item name="borealTop">#000000</item>
+    </style>
+
+</resources>

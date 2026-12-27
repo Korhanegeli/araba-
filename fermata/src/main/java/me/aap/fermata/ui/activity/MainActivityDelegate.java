@@ -602,7 +602,8 @@ public class MainActivityDelegate extends ActivityDelegate
 			case MainActivityPrefs.THEME_PURPLE -> R.style.AppTheme_Purple;
 			case MainActivityPrefs.THEME_CLASSIC -> R.style.AppTheme_Classic;
 			case MainActivityPrefs.THEME_MATERIAL_YOU -> R.style.AppTheme_MaterialYou;
-			default -> R.style.AppTheme_Dark;
+			case MainActivityPrefs.THEME_DARK -> R.style.AppTheme_Dark;
+			default -> auto ? BorealTheme.current(true).carStyle() : BorealTheme.current(false).style(ctx);
 		};
 		ctx.setTheme(theme);
 		if ((VERSION.SDK_INT >= VERSION_CODES.S) && (ctx instanceof Activity a)) {
@@ -1382,7 +1383,8 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (prefs.contains(MainActivityPrefs.SHOW_SHORTCUT_RAIL)) {
 			NavBarController.refresh(this);
 		} else if (MainActivityPrefs.hasThemePref(this, prefs)) {
-			recreate();
+			if (cinema != null) cinema.onThemeChanged();
+			else recreate();
 		} else if (MainActivityPrefs.hasNavBarPosPref(this, prefs)) {
 			recreate();
 		} else if (MainActivityPrefs.hasTextIconSizePref(this, prefs)) {

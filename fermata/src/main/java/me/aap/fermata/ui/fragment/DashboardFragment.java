@@ -117,6 +117,8 @@ public class DashboardFragment extends MainActivityFragment
 		prefs = activity.getPrefs();
 
 		bindHeaderActions(view, activity, localizedCtx);
+		HomePicture.bind(view, activity);
+		if (!isHidden()) HomePicture.showTop(view, activity, true);
 
 		RecyclerView list = view.findViewById(R.id.dashboard_list);
 		this.list = list;
@@ -163,9 +165,9 @@ public class DashboardFragment extends MainActivityFragment
 	private static void bindHeaderActions(View view, MainActivityDelegate activity, Context ctx) {
 		boolean car = activity.getRuntimeHostMode().usesAutomotivePresentation();
 		TextView status = view.findViewById(R.id.boreal_setup);
-		int color = BorealTiles.statusText(view.getContext());
-		status.setTextColor(color);
-		status.setCompoundDrawableTintList(ColorStateList.valueOf(color));
+		status.setTextColor(BorealTiles.statusText(view.getContext()));
+		status.setCompoundDrawableTintList(ColorStateList.valueOf(
+				MediaHubStyle.color(view.getContext(), android.R.attr.colorAccent, 0xFF7FD3A9)));
 		if (car) {
 			status.setText(ctx.getString(R.string.boreal_chip_in_car));
 			status.setClickable(false);
@@ -189,6 +191,8 @@ public class DashboardFragment extends MainActivityFragment
 	@Override
 	public void onHiddenChanged(boolean hidden) {
 		super.onHiddenChanged(hidden);
+		View view = getView();
+		if (view != null) HomePicture.showTop(view, MainActivityDelegate.get(view.getContext()), !hidden);
 		if (!hidden) requestDashboardTopAfterRefresh();
 	}
 
@@ -209,6 +213,8 @@ public class DashboardFragment extends MainActivityFragment
 
 	@Override
 	public void onDestroyView() {
+		View view = getView();
+		if (view != null) HomePicture.showTop(view, MainActivityDelegate.get(view.getContext()), false);
 		viewportState.invalidate();
 		if (viewportPreDraw != null) {
 			viewportPreDraw.removeListener();

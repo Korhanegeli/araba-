@@ -54,7 +54,7 @@ public class SettingsFragment extends MainActivityFragment
 		implements MainActivityListener, PreferenceStore.Listener {
 	private PreferenceViewAdapter adapter;
 	/**
-	 * The only page that is shown: the road scenery and the driving safety (owner's wish, 27 Dec 2026).
+	 * The only page that is shown: the themes, the road scenery and the driving safety (owner's wish, 27 Dec 2026).
 	 * All other settings stay in the code, keep their values and are not reachable from here.
 	 */
 	@Nullable private PreferenceSet top;
@@ -331,6 +331,8 @@ public class SettingsFragment extends MainActivityFragment
 		PreferenceSet sub1;
 
 		top = set.subSet(o -> o.title = R.string.interface_prefs);
+		top.addView(o -> o.view = () -> new ThemePicker(requireContext(),
+				a.getLocalizedContext(requireContext())));
 		top.addListPref(o -> {
 			o.store = MainActivityPrefs.get();
 			o.pref = RoadView.SCENERY;

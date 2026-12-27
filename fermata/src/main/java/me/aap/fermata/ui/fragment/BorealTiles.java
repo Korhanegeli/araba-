@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import me.aap.fermata.R;
+import me.aap.fermata.ui.activity.BorealTheme;
 import me.aap.fermata.ui.view.MediaHubStyle;
 import me.aap.utils.app.App;
 
@@ -132,8 +133,11 @@ final class BorealTiles {
 		return ((text >> 16 & 0xFF) + (text >> 8 & 0xFF) + (text & 0xFF)) > 3 * 128;
 	}
 
-	/** Green text colour of the status chip, readable on the current theme. */
+	/** Text of the setup button: green in the Boreal theme, the text colour of every other one. */
 	static int statusText(Context context) {
+		if (BorealTheme.current(false) != BorealTheme.BOREAL) {
+			return MediaHubStyle.color(context, android.R.attr.textColorPrimary, 0xFFEDF5EF);
+		}
 		return isDark(context) ? 0xFF8FE0B5 : 0xFF14543A;
 	}
 

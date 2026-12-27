@@ -539,6 +539,29 @@ def dump_log():
     print('--- pid ---', adb('shell', 'pidof', PKG, check=False).strip())
 
 
+def themes():
+    """Every theme once; the last one stays for the pages and the car screen that follow."""
+    adb('shell', 'am', 'force-stop', PKG)
+    launch()
+    for name in ('aurora', 'moon', 'ankara', 'winter', 'carbon', 'steppe', 'sunset'):
+        tap(wait_for('interface-button', text=labels('strings.xml', 'interface_prefs')))
+        title = labels('cinema_strings.xml', f'boreal_theme_{name}')
+        if name == 'aurora':
+            time.sleep(3)
+            show('05-theme-choice')
+        tap(wait_for(f'theme-{name}', text=title))
+        time.sleep(4)
+        # The app starts its page again in the new colours and is still on the same page.
+        wait_for(f'theme-{name}-page', text=title)
+        if name == 'winter':
+            show('05-theme-choice-winter')
+        adb('shell', 'input', 'keyevent', 'BACK')
+        wait_for(f'theme-{name}-home', ident='boreal_setup')
+        time.sleep(2)
+        show(f'05-theme-{name}')
+        alive(f'theme {name}')
+
+
 def launch():
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
     time.sleep(8)
@@ -594,6 +617,7 @@ def main():
     # The second button opens the few settings that are left.
     tap(wait_for('interface-button', text=labels('strings.xml', 'interface_prefs')))
     wait_for('interface-page', text=labels('cinema_strings.xml', 'road_scenery'))
+    wait_for('interface-themes', text=labels('cinema_strings.xml', 'boreal_theme_steppe'))
     wait_for('interface-drive', text=labels('boreal_strings.xml', 'drive_settings'))
     tree = nodes()
     hidden = set()
@@ -622,6 +646,8 @@ def main():
     adb('shell', 'wm', 'size', 'reset')
     adb('shell', 'wm', 'density', 'reset')
     adb('shell', 'cmd', 'uimode', 'night', 'auto', check=False)
+
+    themes()
 
     # Restart, then open an official service (no app here: browser).
     adb('shell', 'am', 'force-stop', PKG)

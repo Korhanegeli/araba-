@@ -18,4 +18,12 @@
     <string name="road_scenery_bridge">Köprü</string>
     <string name="road_scenery_coast">Sahil</string>
     <string name="road_scenery_forest">Orman</string>
+    <string name="boreal_theme">Tema</string>
+    <string name="boreal_theme_aurora">Kutup Işığı</string>
+    <string name="boreal_theme_sunset">Gün Batımı</string>
+    <string name="boreal_theme_moon">Ay Işığı</string>
+    <string name="boreal_theme_ankara">Ankara Gecesi</string>
+    <string name="boreal_theme_winter">Kış</string>
+    <string name="boreal_theme_carbon">Karbon</string>
+    <string name="boreal_theme_steppe">Bozkır</string>
 </resources>

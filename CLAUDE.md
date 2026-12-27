@@ -56,6 +56,22 @@
   on the About page). Landscapes coast, forest, city change every 6 minutes of driving; snow always shows
   the forest. Plate "06 BOREAL", no Renault logo, never his real plate. The pictures are the owner's own
   from Gemini. Not seen in the car yet: smoothness, heat.
+- **Avenue and scenery (approved 27 Dec 2026):** he drives mostly in town, so the automatic scenery is the
+  avenue (`street`, his Gemini pictures) in town and coast / forest in turn outside (`RoadPolicy.Land`: over
+  90 km/h for 90 s = outside, under 70 km/h for 2 min = town again; snow always forest). Choice "Yol manzarası"
+  = `RoadView.SCENERY`. A phone too slow for the road keeps the still picture (`measure()`). Test start
+  `--es boreal_road off|slow` (preview only). New landscapes: he makes pictures in Gemini from a sheet, they
+  are taken apart outside the repo.
+- **Settings = one page "Arayüz" (27 Dec 2026, "geri kalan ayarları gizle"):** the bottom button opens it
+  directly; it holds the themes, "Yol manzarası" and the driving safety. Everything after the comment
+  `// Hidden from here on.` in `SettingsFragment` stays in the code but is not reachable. Do not show it again.
+- **Themes (his choice "hepsini koy", 27 Dec 2026):** `BorealTheme` lists eight (Boreal follows day/night,
+  Kutup Işığı, Gün Batımı, Ay Işığı, Ankara Gecesi, Kış, Karbon, Bozkır): styles in `values/theme_boreal.xml`
+  (`borealButton`, `borealButtonLine`, `borealPrimary`, `borealHero`, `borealTop`), car colours in the enum.
+  One choice (`ThemePicker`) sets phone and car; the car screen stays dark in every theme and only changes
+  its colours in place (`CinemaOverlay.onThemeChanged`). `HomePicture` shows the theme's picture above the
+  tiles when the phone has room; the pictures are already faded into the page colour, so a changed colour
+  needs a new picture. `BorealThemeTest` checks that all words are readable.
 - **Radio:** key "Radyo" lists `tv/radyo.m3u` (packed in the APK, refreshed once a day from `boreal`,
   `ReadyStations`; a station is known by its name) over the road, a station plays over the road with its
   name, lights follow its sound (`SoundBands`, fed by `SoundTap` in `ExoPlayerEngine`; the sink is about a
@@ -99,8 +115,7 @@
   (it must use `getRuntimeHostMode()`). YouTube asks CI's addresses to sign in or to solve a captcha: its
   playback cannot be checked there; do not work around that. On a fresh emulator Play services update
   themselves once and Android then closes every app that uses them: not a crash of Boreal.
-- Look (phone): dark green themes in `values/theme_{dark,light}.xml`, default follows the system day/night
-  setting. Icon (his choice "koyu", 27 Dec 2026): pale "B" with a cut-out cedar on dark green, a picture
+- Look (phone): theme "Boreal" is `values/theme_{dark,light}.xml` and follows the system day/night setting. Icon (his choice "koyu", 27 Dec 2026): pale "B" with a cut-out cedar on dark green, a picture
   (`boreal_icon`, `boreal_badge` with round corners; `dem_mark_mono` and `notification` are vectors).
 - **Phone home (owner's decision, 26 Dec 2026, about the old tiles: "Bunları isteyen oldu mu?"):** the name, one setup
   button (`boreal_setup`), four tiles TV, YouTube, Netflix, Prime Video (`DashboardModelBuilder`,

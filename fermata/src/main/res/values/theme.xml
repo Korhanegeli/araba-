@@ -8,6 +8,13 @@
     <attr name="appStreamProgressStyle" format="reference" />
     <attr name="appVideoInfoStyle" format="reference" />
 
+    <!-- Phone home: the setup button, its line, filled buttons, the picture and the colour above it. -->
+    <attr name="borealButton" format="color" />
+    <attr name="borealButtonLine" format="color" />
+    <attr name="borealPrimary" format="color" />
+    <attr name="borealHero" format="reference" />
+    <attr name="borealTop" format="color" />
+
     <style name="AppTheme" parent="Theme.Utils.Base">
         <item name="android:forceDarkAllowed" tools:targetApi="q">true</item>
         <item name="android:isLightTheme" tools:targetApi="q">false</item>
@@ -19,6 +26,11 @@
         <item name="appEqualizerStyle">@style/AppTheme.EqualizerStyle</item>
         <item name="appStreamProgressStyle">@style/AppTheme.StreamProgressStyle</item>
         <item name="appVideoInfoStyle">@style/AppTheme.VideoInfoStyle</item>
+        <item name="borealButton">#2600C08B</item>
+        <item name="borealButtonLine">#8000C08B</item>
+        <item name="borealPrimary">#1F5C45</item>
+        <item name="borealHero">@null</item>
+        <item name="borealTop">?attr/colorPrimaryDark</item>
         <item name="cornerRadius">40dp</item>
         <item name="spinnerStyle">@style/MediaHub.Spinner</item>
         <item name="toolbarStyle">@style/MediaHub.ToolBar</item>

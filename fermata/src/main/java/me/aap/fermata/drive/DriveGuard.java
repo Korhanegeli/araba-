@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 
 import me.aap.fermata.R;
+import me.aap.fermata.ui.activity.BorealTheme;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.fragment.CinemaOverlay;
@@ -225,7 +226,7 @@ public final class DriveGuard implements Runnable {
 			place.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
 			place.topMargin = dp(ctx, 12);
 			GradientDrawable shade = new GradientDrawable();
-			shade.setColor(0xCC0A1712);
+			shade.setColor(BorealTheme.current(true).carPanel & 0xCCFFFFFF);
 			shade.setCornerRadius(dp(ctx, 24));
 			panel.setBackground(shade);
 		}

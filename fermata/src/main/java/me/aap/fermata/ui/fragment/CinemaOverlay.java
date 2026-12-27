@@ -30,6 +30,7 @@ import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.service.FermataServiceUiBinder;
 import me.aap.fermata.media.service.PlaybackTimelineSnapshot;
 import me.aap.fermata.setup.SetupGuideActivity;
+import me.aap.fermata.ui.activity.BorealTheme;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityListener;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Source;
@@ -37,7 +38,6 @@ import me.aap.fermata.ui.fragment.CinemaPolicy.Stage;
 import me.aap.fermata.ui.policy.PlaybackTimelinePolicy;
 import me.aap.fermata.ui.road.RoadView;
 import me.aap.fermata.ui.view.BodyLayout;
-import me.aap.fermata.ui.view.MediaHubStyle;
 
 /**
  * The whole car interface: a full screen picture, a video or the moving road, with small keys along
@@ -66,7 +66,7 @@ public final class CinemaOverlay extends FrameLayout
 
 	private final MainActivityDelegate activity;
 	private final Handler handler = new Handler(Looper.getMainLooper());
-	private final int accent;
+	private int accent;
 	private final LinearLayout bar;
 	private final View seekRow;
 	private final TextView position;
@@ -121,7 +121,7 @@ public final class CinemaOverlay extends FrameLayout
 		this.activity = activity;
 		setId(R.id.cinema_overlay);
 		setTranslationZ(dp(Z));
-		accent = CinemaPolicy.accent(MediaHubStyle.color(ctx, android.R.attr.colorAccent, 0));
+		accent = BorealTheme.current(true).carAccent;
 
 		road = new RoadView(activity, ctx);
 		// A channel that is still loading must not look like a dead, black screen.
@@ -227,6 +227,17 @@ public final class CinemaOverlay extends FrameLayout
 		activity.getMediaServiceBinder().addBroadcastListener(this);
 		post(this::update);
 		hideLater(HIDE_HOME);
+	}
+
+	/** Another theme was chosen on the phone: only the colours change, whatever plays goes on. */
+	public void onThemeChanged() {
+		accent = BorealTheme.current(true).carAccent;
+		bar.setBackground(CinemaMenu.panel(getContext(), 24));
+		bar.setPadding(dp(6), dp(6), dp(6), dp(6));
+		seek.setProgressTintList(ColorStateList.valueOf(accent));
+		seek.setThumbTintList(ColorStateList.valueOf(accent));
+		menu.setAccent(accent);
+		update();
 	}
 
 	/** The moving road, for whoever shows it. */

@@ -131,14 +131,9 @@ final class CinemaPolicy {
 		return selected || (screenWidthDp >= LABELS_MIN_WIDTH_DP);
 	}
 
-	/** The theme's colour, or the Boreal mint where that is too dark for the dark panels. */
-	static int accent(int themeAccent) {
-		return (brightness(themeAccent) < 110) ? 0xFF7FD3A9 : themeAccent;
-	}
-
 	/** Black or white, whichever reads better on the colour. */
 	static int textOn(int color) {
-		return (brightness(color) > 140) ? 0xFF07130E : 0xFFFFFFFF;
+		return (brightness(color) > 120) ? 0xFF07130E : 0xFFFFFFFF;
 	}
 
 	/** The default Turkish radio playlist is not a channel list, even though TV also exposes it. */

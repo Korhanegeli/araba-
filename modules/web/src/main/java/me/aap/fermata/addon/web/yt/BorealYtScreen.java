@@ -26,6 +26,7 @@ import android.widget.TextView;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 import androidx.annotation.StringRes;
 import androidx.appcompat.content.res.AppCompatResources;
 
@@ -38,6 +39,7 @@ import java.util.Map;
 
 import me.aap.fermata.addon.web.FermataChromeClient;
 import me.aap.fermata.addon.web.R;
+import me.aap.fermata.ui.activity.BorealTheme;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.log.Log;
 
@@ -47,14 +49,15 @@ import me.aap.utils.log.Log;
  * fragment, so the driving speed cover hides it together with the page.
  */
 final class BorealYtScreen implements ViewTreeObserver.OnGlobalLayoutListener {
-	private static final int CEDAR = 0xFF1F5C45;
-	private static final int CEDAR_DEEP = 0xFF143D2E;
-	private static final int SURFACE = 0xFF0E1F18;
 	private static final int GOLD = 0xFFF0C06A;
 
 	private final YoutubeFragment fragment;
 	private final MainActivityDelegate activity;
 	private final Context ctx;
+	/** Buttons, the rail and fields, and the page behind them, in the colours of the theme. */
+	private final int key;
+	private final int deep;
+	private final int surface;
 	private final LinearLayout root;
 	private final LinearLayout rail;
 	private final View stage;
@@ -83,16 +86,20 @@ final class BorealYtScreen implements ViewTreeObserver.OnGlobalLayoutListener {
 		this.activity = activity;
 		this.root = root;
 		ctx = root.getContext();
+		BorealTheme theme = BorealTheme.current(activity.getRuntimeHostMode().usesAutomotivePresentation());
+		key = theme.button;
+		surface = theme.carPanel;
+		deep = ColorUtils.blendARGB(surface, key, .5F);
 		rail = root.findViewById(R.id.borealYtBar);
 		stage = root.findViewById(R.id.borealYtStage);
 		videoView = root.findViewById(R.id.ytVideoView);
 		panel = root.findViewById(R.id.borealYtPanel);
-		panel.setBackgroundColor(SURFACE);
+		panel.setBackgroundColor(surface);
 		content = new LinearLayout(ctx);
 		content.setOrientation(LinearLayout.VERTICAL);
 		content.setPadding(dp(16), dp(12), dp(16), dp(24));
 		panel.addView(content, new ScrollView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-		rail.setBackgroundColor(CEDAR_DEEP);
+		rail.setBackgroundColor(deep);
 		railButton(me.aap.fermata.R.drawable.home, R.string.boreal_yt_home,
 				() -> open(BorealYtText.HOME_URL));
 		railButton(me.aap.fermata.R.drawable.search, R.string.boreal_yt_search, this::showSearch);
@@ -167,7 +174,7 @@ final class BorealYtScreen implements ViewTreeObserver.OnGlobalLayoutListener {
 		input.setHintTextColor(0xFFB9CFC4);
 		input.setTextSize(22);
 		input.setPadding(dp(16), 0, dp(16), 0);
-		input.setBackground(background(CEDAR_DEEP));
+		input.setBackground(background(deep));
 		input.setOnEditorActionListener((v, action, event) -> {
 			search(input.getText().toString());
 			return true;
@@ -471,7 +478,7 @@ final class BorealYtScreen implements ViewTreeObserver.OnGlobalLayoutListener {
 		t.setMaxLines(2);
 		t.setPadding(dp(18), dp(8), dp(18), dp(8));
 		t.setSelected(selected);
-		clickable(t, selected ? 0xFF2A7155 : CEDAR, action);
+		clickable(t, selected ? ColorUtils.blendARGB(key, 0xFFFFFFFF, .1F) : key, action);
 		return t;
 	}
 
@@ -482,7 +489,7 @@ final class BorealYtScreen implements ViewTreeObserver.OnGlobalLayoutListener {
 		if (videoId != null) {
 			ImageView thumb = new ImageView(ctx);
 			thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-			thumb.setBackground(shape(CEDAR_DEEP));
+			thumb.setBackground(shape(deep));
 			thumb.setClipToOutline(true);
 			Bitmap known = controller().thumbnail(videoId);
 			if (known != null) thumb.setImageBitmap(known);
@@ -520,7 +527,7 @@ final class BorealYtScreen implements ViewTreeObserver.OnGlobalLayoutListener {
 			t.setCompoundDrawables(null, d, null, null);
 		}
 		t.setPadding(dp(2), dp(6), dp(2), dp(2));
-		clickable(t, CEDAR, action);
+		clickable(t, key, action);
 		rail.addView(t, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
 	}
 

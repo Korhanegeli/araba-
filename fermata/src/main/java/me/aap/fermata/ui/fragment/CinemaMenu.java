@@ -46,6 +46,7 @@ import me.aap.fermata.media.lib.MediaLib.BrowsableItem;
 import me.aap.fermata.media.lib.MediaLib.Favorites;
 import me.aap.fermata.media.lib.MediaLib.Item;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.ui.activity.BorealTheme;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Source;
 import me.aap.fermata.vfs.m3u.M3uFile;
@@ -69,7 +70,7 @@ final class CinemaMenu extends LinearLayout {
 	private static final String PREFS = "boreal_cinema";
 	private final MainActivityDelegate activity;
 	private final Host host;
-	private final int accent;
+	private int accent;
 	private final TextView title;
 	private final ImageView up;
 	private final View header;
@@ -134,6 +135,15 @@ final class CinemaMenu extends LinearLayout {
 		p.topMargin = dp(20);
 		addView(progress, p);
 		show(null, false);
+	}
+
+	/** The colours of another theme, in place. */
+	void setAccent(int accent) {
+		this.accent = accent;
+		setBackground(panel(getContext(), 24));
+		setPadding(dp(10), dp(8), dp(10), dp(10));
+		progress.setIndeterminateTintList(ColorStateList.valueOf(accent));
+		adapter.notifyDataSetChanged();
 	}
 
 	@Nullable
@@ -391,7 +401,7 @@ final class CinemaMenu extends LinearLayout {
 
 	static GradientDrawable panel(Context ctx, int radius) {
 		GradientDrawable d = new GradientDrawable();
-		d.setColor(0xF00A1712);
+		d.setColor(BorealTheme.current(true).carPanel & 0xF0FFFFFF);
 		d.setCornerRadius(radius * ctx.getResources().getDisplayMetrics().density);
 		d.setStroke(Math.max(1, Math.round(ctx.getResources().getDisplayMetrics().density)), 0x26FFFFFF);
 		return d;
@@ -610,7 +620,7 @@ final class CinemaMenu extends LinearLayout {
 			// The station logos are drawn for dark backgrounds.
 			int pad = fill ? 0 : dp(5);
 			art.setPadding(pad, pad, pad, pad);
-			art.setBackgroundColor(fill ? 0 : 0xFF263830);
+			art.setBackgroundColor(fill ? 0 : 0x24FFFFFF);
 			art.setImageBitmap(b);
 		}
 	}
