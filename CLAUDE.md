@@ -60,7 +60,9 @@
   avenue (`street`, his Gemini pictures) in town and coast / forest in turn outside (`RoadPolicy.Land`: over
   90 km/h for 90 s = outside, under 70 km/h for 2 min = town again; snow always forest). Choice "Yol manzarası"
   = `RoadView.SCENERY`. A phone too slow for the road keeps the still picture (`measure()`). Test start
-  `--es boreal_road off|slow` (preview only). New landscapes: he makes pictures in Gemini from a sheet, they
+  `--es boreal_road off|slow` (preview only). Two starts in a row that end the app leave the still picture for
+  this version (`RoadPolicy.endsTheApp`). No tables with a computed index in the drawing program (`photo.js`,
+  one program per landscape): they end the emulator's older graphics; the smoke test uses `swangle_indirect`. New landscapes: he makes pictures in Gemini from a sheet, they
   are taken apart outside the repo.
 - **Settings = one page "Arayüz" (27 Dec 2026, "geri kalan ayarları gizle"):** the bottom button opens it
   directly; it holds the themes, "Yol manzarası" and the driving safety. Everything after the comment
