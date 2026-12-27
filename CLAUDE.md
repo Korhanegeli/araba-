@@ -25,19 +25,47 @@
   (`mola_mark`). Icons: `boreal_icon`, `dem_mark_mono`, `notification` show the Boreal "B".
 - **Car screen (`ui/fragment/Cinema*`, approved 26 and 27 Dec 2026; replaces the dashboard in the car,
   the phone keeps the dashboard):** full screen video or the moving road, and only small keys along the
-  bottom: TV, Radyo, YouTube, Netflix, Prime Video, play/pause (back key on every stage but HOME).
+  bottom (`CinemaKeys`): back (every stage but HOME), TV, Radyo, YouTube, Müzik, Netflix, Prime Video, TV+,
+  beIN, Harita, microphone, play/pause; words only as far as they fit (`CinemaPolicy.Labels`).
   `CinemaPolicy` holds the rules (HOME road + channel or station list, BROWSE page with docked keys,
-  WATCH video; on HOME and WATCH keys and list hide by themselves and return on touch). `CinemaOverlay` is attached in `MainActivityDelegate.init` whenever
+  WATCH video, LISTEN road over the music page; keys and list hide by themselves except on BROWSE and
+  return on touch). `CinemaOverlay` is attached in `MainActivityDelegate.init` whenever
   `usesAutomotivePresentation()`; tool bar, player panel, floating and home buttons never show there.
   `CinemaMenu` lists channels (starts in the first group, remembers the last one) or, over a playing
   YouTube video, the page's videos (`CinemaPage`). Under the speed cover the keys stay, the list goes.
-  The owner wants nothing else there: no map, no phone videos, no extra tiles, no gauge but the speed on
+  Channels opened at least twice in the car come first in the lists (`CinemaUsage`, at most 4).
+  The owner wants nothing else there: no drawn map, no split screen, no phone videos, no extra tiles, no gauge but the speed on
   the road (number 6 of his choices: big number and thin line, lower left, only while the car moves).
   Back key (`cinema_back_key`, his wish) left of the keys, on every stage but HOME: leaves the channel,
   video or film for the list it was chosen from. A playing YouTube video always takes the whole screen
   (`CinemaOverlay.fillScreen`, the app's own full screen, never the browser's); back leaves the video
   page. `CinemaPolicy.isDeadEnd`: a stopped channel returns to the list, never a black screen. A
   loading channel shows a spinner (`cinema_waiting`).
+- **Added on 28 Dec 2026 (approved list, one version), none of it seen in the car yet:**
+  - **Music look** (`assets/yol`: `ride.js` car body in layers, `card.js` song card, `borealRoad.now(...)`): while the
+    radio or a music page plays, the car dances on its springs (never sheared or rotated as a whole: "yamuluyor
+    resmen"), lights and shop windows follow the sound, song, artist and cover stand top left. Titles of stations come from ICY/ID3
+    (`SongTitle`, fed by `ExoPlayerEngine.onMetadata`); many stations send none, then the station's name stays.
+  - **YouTube Music** (key "Müzik"): official site in its computer version. `MusicPage` + `MusicPageScript` (web module, car
+    only, origin music.youtube.com) read song, cover and levels (`captureStream`, the sound path is not touched) into
+    `PageMusic`, and give the steering keys to the page (`ControlOnlyDelegate`, needs `engine == null`, so a station is
+    stopped first). 8 s after the last touch the road covers the page (LISTEN). `DriveGuard` puts up no cover
+    while the road hides the page completely (`CinemaOverlay.hidesPage`), and the page cannot be brought
+    back while the lock is closed. Never loosen this.
+  - **Voice** (microphone key, or the steering "next" key pressed twice): `ui/voice/CarSpeech` (pure, Turkish, with
+    tests) turns a sentence into an order, `CinemaVoice` does it; then assistant, volume, Gemini. The plain lists of the
+    phone never open in the car. What is heard and the answers stand in `cinema_note` (a toast would appear on the phone).
+    Recognition is Google's, with the phone's microphone and internet.
+  - **Routes** (`route/`, `auto/CarRouteStarter`): "Kızılay'a git" looks the place up (Geocoder), asks Android Auto's own map
+    app to start (`CarFirstPartyManager.startCarActivity` with `google.navigation:`), and returns to Boreal; words that were not
+    found for sure go to the map's own search, which may stay open to choose. Second way: the car activity,
+    third: the phone's map. Key "Harita" lists speak, home, work, recent places, open map. No map is drawn by us.
+  - **Gemini** (owner's own key, entered on the phone, never in chat or in the repo): questions that are no command.
+    `PictureLimit.LOW` (switch "TV için az internet"), `TripLog` (today's km and time, only while a car screen is active),
+    updates: `UpdateActivity`, a line on the home when a newer `boreal-final-*` release was seen.
+  - **Tests**: car preview takes `--es boreal_say "<sentence>"` (12 s after the start); `scripts/boreal_music_page.py` puts a stand-in
+    page in the place of YouTube Music over DevTools, because the real one does not play for CI's addresses. The
+    sandbox emulator cannot do this (its WebView is too old or crashes); use CI.
 - **Seen in the owner's car (27 Dec 2026, build 94):** Boreal is listed, TV plays with picture, Google
   Maps stays on the second screen. TV went black after another app was open, because Android Auto
   pauses and resumes `MainCarActivity` and every pause raised the registration generation in
@@ -65,7 +93,8 @@
   one program per landscape): they end the emulator's older graphics; the smoke test uses `swangle_indirect`. New landscapes: he makes pictures in Gemini from a sheet, they
   are taken apart outside the repo.
 - **Settings = one page "Arayüz" (27 Dec 2026, "geri kalan ayarları gizle"):** the bottom button opens it
-  directly; it holds the themes, "Yol manzarası" and the driving safety. Everything after the comment
+  directly; it holds the themes, "Yol manzarası", low data, "Asistan ve yol" (`AssistantPrefsBuilder.addShort`: microphone,
+  addresses, Gemini key), the driving safety and the update. Everything after the comment
   `// Hidden from here on.` in `SettingsFragment` stays in the code but is not reachable. Do not show it again.
 - **Themes (his choice "hepsini koy", 27 Dec 2026):** `BorealTheme` lists eight (Boreal follows day/night,
   Kutup Işığı, Gün Batımı, Ay Işığı, Ankara Gecesi, Kış, Karbon, Bozkır): styles in `values/theme_boreal.xml`
@@ -101,9 +130,9 @@
   when nothing was downloaded yet; keep `tv/turkiye.m3u` equal on `boreal` and the release branch.
   The TV key never opens or remembers the radio list (`CinemaPolicy.isDefaultRadioUrl`); an empty root
   drops its cached children so that "try again" loads again.
-- Netflix and Prime Video always open in their computer version (`StreamingServices.usesComputerVersion`,
-  owner's decision: the phone version only offers the app); no DRM tricks. The setup guide has a step
-  that opens both sites on the phone so that the car shares the sign in. A page film hides the keys
+- Netflix, Prime Video, TV+, beIN CONNECT and YouTube Music always open in their computer version
+  (`StreamingServices.usesComputerVersion`, owner's decision: the phone version only offers the app); no DRM
+  tricks. The setup guide has a step that opens the sites on the phone so that the car shares the sign in. A page film hides the keys
   (`WebCinemaWatch`). Mirroring the real apps gives a black picture; do not try it again.
 - Android Auto entries: `CarService` ("Boreal", the picture) and the media service ("Boreal Medya",
   sound only). NO navigation entry: the owner's car shows Google Maps on its second screen and Boreal
@@ -120,7 +149,8 @@
 - Look (phone): theme "Boreal" is `values/theme_{dark,light}.xml` and follows the system day/night setting. Icon (his choice "koyu", 27 Dec 2026): pale "B" with a cut-out cedar on dark green, a picture
   (`boreal_icon`, `boreal_badge` with round corners; `dem_mark_mono` and `notification` are vectors).
 - **Phone home (owner's decision, 26 Dec 2026, about the old tiles: "Bunları isteyen oldu mu?"):** the name, one setup
-  button (`boreal_setup`), four tiles TV, YouTube, Netflix, Prime Video (`DashboardModelBuilder`,
+  button (`boreal_setup`), one quiet line (`boreal_trip`: update ready, else today's drive, else nothing), six tiles TV,
+  YouTube, Netflix, Prime Video, TV+, beIN CONNECT (`DashboardModelBuilder`, pictures drawn by us in Blender,
   `dashboard_featured_item`, full photos `tile_*` without icons, gradient of `TilePalette` until they are
   decoded, height from `DashboardGridPolicy.tileHeight`) and the bottom menu (home, settings). Do not add anything to it and
   tell the owner about every visible screen that a change leaves as it was. Not shown any more, code and
