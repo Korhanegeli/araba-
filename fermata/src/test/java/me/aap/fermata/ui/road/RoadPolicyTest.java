@@ -13,6 +13,22 @@ public class RoadPolicyTest {
 	private static final float NONE = Float.NaN;
 
 	@Test
+	public void aRoadThatEndsTheAppIsNotStartedAgainAndAgain() {
+		assertFalse(RoadPolicy.endsTheApp(0));
+		assertFalse("the phone may have closed the app once by itself", RoadPolicy.endsTheApp(1));
+		assertTrue(RoadPolicy.endsTheApp(2));
+	}
+
+	@Test
+	public void theDrawingProgramHasNoTables() throws Exception {
+		java.io.File f = new java.io.File("src/main/assets/yol/photo.js");
+		if (!f.exists()) f = new java.io.File("fermata/src/main/assets/yol/photo.js");
+		String page = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+		// Some graphics drivers fail on them.
+		assertFalse(java.util.regex.Pattern.compile("const (float|vec3) \\w+\\[").matcher(page).find());
+	}
+
+	@Test
 	public void theSkyFollowsTheWeather() {
 		assertEquals("clear", RoadPolicy.air(0));
 		assertEquals("clear", RoadPolicy.air(2));

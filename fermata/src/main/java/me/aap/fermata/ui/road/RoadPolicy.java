@@ -97,6 +97,11 @@ final class RoadPolicy {
 		}
 	}
 
+	/** Twice in a row the app ended while the road was started: from then on the still picture. */
+	static boolean endsTheApp(int unfinishedStarts) {
+		return unfinishedStarts >= 2;
+	}
+
 	/** The car of the picture follows the real one, also through a tunnel. */
 	static final class Speed {
 		private float last;

@@ -35,23 +35,25 @@ vec3 gl(float u, float z){ float yp = 318. + CAM * F / z; return textureLod(ligh
 vec3 veil(vec3 c, float z){ return mix(c * tint, haze, (1. - exp(-pow(z / D, 1.25))) * .96) + vec3(.5, .58, .72) * flash * .07; }
 #if LAND == 3
 // The houses on both sides of the avenue: one long photograph of facades, every house in its own colour.
-const float EDGE[5] = float[5](0., .2542, .4746, .7627, 1.); const float ROOF[4] = float[4](16.69, 19.65, 16.69, 22.64);
-const vec3 SIGN[8] = vec3[8](vec3(.16, .24, .46), vec3(.10, .33, .26), vec3(.50, .13, .14), vec3(.62, .44, .16), vec3(.20, .21, .23), vec3(.74, .72, .68), vec3(.10, .36, .42), vec3(.56, .27, .12));
-int house(float f){ return f < EDGE[1] ? 0 : f < EDGE[2] ? 1 : f < EDGE[3] ? 2 : 3; }
+// Choices instead of tables: some graphics drivers fail on a table that is read with a computed index.
+float edgeOf(int i){ return i == 0 ? 0. : i == 1 ? .2542 : i == 2 ? .4746 : i == 3 ? .7627 : 1.; }
+float roofOf(int i){ return i == 1 ? 19.65 : i == 3 ? 22.64 : 16.69; }
+vec3 signOf(float k){ return k < 1. ? vec3(.16, .24, .46) : k < 2. ? vec3(.10, .33, .26) : k < 3. ? vec3(.50, .13, .14) : k < 4. ? vec3(.62, .44, .16) : k < 5. ? vec3(.20, .21, .23) : k < 6. ? vec3(.74, .72, .68) : k < 7. ? vec3(.10, .36, .42) : vec3(.56, .27, .12); }
+int house(float f){ return f < .2542 ? 0 : f < .4746 ? 1 : f < .7627 ? 2 : 3; }
 vec3 paintOf(float id){ return mix(vec3(.90, .97, 1.06), vec3(1.10, 1.00, .88), hash(vec2(id, 3.))) * mix(.86, 1.10, hash(vec2(id, 8.))); }
 vec3 airOf(vec3 o, float z){ return mix(o * wtint, haze, (1. - exp(-pow(z / D, 1.25))) * .96) + vec3(.5, .58, .72) * flash * .10; }
 vec4 houses(vec2 px, float blur){
 	float cx = clamp(px.x, 0., 1279.) / 4.; vec2 iz = mix(texelFetch(sides, ivec2(clamp(int(cx), 0, 319), 0), 0).rg, texelFetch(sides, ivec2(clamp(int(cx) + 1, 0, 319), 0), 0).rg, fract(cx)); int side = px.x < 640. + shift.x ? 0 : 1; float q = side == 0 ? iz.r : iz.g, dir = side == 0 ? 1. : -1.; if (q < .0034) return vec4(0.);
 	float z = 1. / q, h = CAM - (px.y - yh) * z / F; if (h < -.03) return vec4(0.); float run = (side == 0 ? posw + z + 23. : 11800. - posw - z) / 59., rep = floor(run), f0 = run - rep, m = mod(rep, 2.) > .5 ? 1. : 0., f = m > .5 ? 1. - f0 : f0; int hs = house(f); float id = float(hs) + rep * 4. + float(side) * 977.;
-	if (h > ROOF[hs] - .04) { // above this roof the bare side of a higher house behind it may show
-		float d = 9.; for (int i = 0; i < 5; i++) { float e = m > .5 ? 1. - EDGE[i] : EDGE[i], g = (e - f0) * dir; if (g > 1e-4) d = min(d, g); } if (d > 2.) return vec4(0.);
-		float z2 = z + d * 59., h2 = CAM - (px.y - yh) * z2 / F, u2 = 6.7 * (z2 / z - 1.) * (side == 0 ? 1.567 : 1.), r2 = run + dir * (d + .004), p2 = floor(r2), f2 = r2 - p2; if (mod(p2, 2.) > .5) f2 = 1. - f2; int hb = house(f2); if (h2 > ROOF[hb] - .2 || u2 > 13.) return vec4(0.);
+	if (h > roofOf(hs) - .04) { // above this roof the bare side of a higher house behind it may show
+		float d = 9.; for (int i = 0; i < 5; i++) { float e = m > .5 ? 1. - edgeOf(i) : edgeOf(i), g = (e - f0) * dir; if (g > 1e-4) d = min(d, g); } if (d > 2.) return vec4(0.);
+		float z2 = z + d * 59., h2 = CAM - (px.y - yh) * z2 / F, u2 = 6.7 * (z2 / z - 1.) * (side == 0 ? 1.567 : 1.), r2 = run + dir * (d + .004), p2 = floor(r2), f2 = r2 - p2; if (mod(p2, 2.) > .5) f2 = 1. - f2; int hb = house(f2); if (h2 > roofOf(hb) - .2 || u2 > 13.) return vec4(0.);
 		float id2 = float(hb) + p2 * 4. + float(side) * 977., gr = .9 + .2 * noise(vec2(u2 * .7, h2 * .5) + id2); vec3 b = mix(vec3(.60, .55, .48), vec3(.62, .57, .52), hash(vec2(id2, 5.))) * paintOf(id2) * gr * mix(1., .20, night) * mix(.62, .9, float(side)) * (lamps > .3 && night < .5 ? .62 : 1.); return vec4(airOf(b * (wet > .1 ? .86 : 1.), z2), 1.);
 	}
 	float px1 = 1280. / res.x, along = min(z * z / (F * 6.7) * px1 + speed * .011, 14.) / 59.; vec2 T = vec2(max(h, .02) / 26., f), dx = vec2(z / F / 26. * px1 * .8 * blur, 0.), dy = vec2(0., along);
 	vec4 c = vec4(0.); for (int k = 0; k < 5; k++) c += textureGrad(wall, T + dy * ((float(k) + hash(gl_FragCoord.xy + float(k))) / 5. - .5), dx, dy / 4. * blur); c /= 5.; vec3 o = c.rgb;
 	float h1 = hash(vec2(id, 3.)), h2 = hash(vec2(id, 8.)), g = dot(o, vec3(.33)), lit = smoothstep(.10, .34, o.r - o.b) * smoothstep(.42, .72, g), shop = step(h, 3.2);
-	if (h > 3.15 && h < 3.95) { vec3 k = SIGN[int(hash(vec2(id, 21.)) * 7.99)]; o = mix(o, k * (.35 + g * 2.1), .82); } o *= mix(paintOf(id), vec3(1.), max(lit, shop * .7));
+	if (h > 3.15 && h < 3.95) { vec3 k = signOf(hash(vec2(id, 21.)) * 7.99); o = mix(o, k * (.35 + g * 2.1), .82); } o *= mix(paintOf(id), vec3(1.), max(lit, shop * .7));
 	// lamps behind the windows: every house its own evening, with music the floors light up like a scale
 	if (night > .5 || lamps > .3) { float lv = level(fract(id * .381)), on = smoothstep(lv * 21. + 3.2, lv * 21. + 1., h); o = mix(o, o * mix(vec3(1.), vec3(.86, 1.02, 1.45), step(.62, h2) * shop), lit); o *= mix(1., mix(1., .16, step(.80, h1)), shop * lit); float k = mix(mix(.30, 1.45, on), .72 + .7 * band[int(mod(id, 6.))], shop); o *= mix(1., k, lit * music * (1. - calm * .5)); o += o * lit * .35 * mix(.4, 1., night); }
 	o *= (side == 0 ? sun.x : sun.y) * mix(.80, 1., smoothstep(0., 2.2, h)) * (1. + vec3(1., .78, .48) * lamps * mix(.10, .55, night) * exp(-pow((h - 4.) / 5., 2.)) * exp(-pow((fract((pos + z) / 36. + .5) - .5) * 36. / 9., 2.)) * (1. - lit)); if (wet > .1) o *= .86;

@@ -30,12 +30,14 @@ import java.io.IOException;
 import java.util.Locale;
 import java.util.Objects;
 
+import me.aap.fermata.BuildConfig;
 import me.aap.fermata.R;
 import me.aap.fermata.drive.DriveGuard;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
 import me.aap.fermata.media.sound.SoundBands;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
+import me.aap.utils.app.App;
 import me.aap.utils.function.IntSupplier;
 import me.aap.utils.log.Log;
 import me.aap.utils.pref.PreferenceStore.Pref;
@@ -57,6 +59,10 @@ public final class RoadView extends FrameLayout {
 	/** A hidden road is given up after this time; a page and its pictures need memory. */
 	private static final long RELEASE_AFTER = 3 * 60_000L;
 	private static final int MAX_FAILURES = 3;
+	/** Starts of this version of the app that were not yet drawn for this long. */
+	private static final String STARTS = "starts";
+	private static final String STARTED_BY = "started_by";
+	private static final long PROVEN_AFTER = 10_000L;
 	private static final String HEX = "0123456789abcdef";
 
 	private final MainActivityDelegate activity;
@@ -68,6 +74,7 @@ public final class RoadView extends FrameLayout {
 	private final Runnable tick = this::tick;
 	private final Runnable soundTick = this::soundTick;
 	private final Runnable release = this::release;
+	private final Runnable proven = () -> remember(0);
 	@Nullable private WebView web;
 	@Nullable private Runnable onDrawn;
 	@Nullable private String sent;
@@ -148,6 +155,9 @@ public final class RoadView extends FrameLayout {
 	private void release() {
 		WebView old = web;
 		web = null;
+		// Closed in the ordinary way, so nothing ended the app.
+		if (old != null) remember(0);
+		handler.removeCallbacks(proven);
 		loaded = drawn = false;
 		sent = null;
 		if (old == null) return;
@@ -158,6 +168,14 @@ public final class RoadView extends FrameLayout {
 	@SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
 	private void create() {
 		if ((failures >= MAX_FAILURES) || "off".equals(testMode())) return;
+		SharedPreferences prefs = weather.prefs();
+		int starts = (prefs.getInt(STARTED_BY, 0) == BuildConfig.VERSION_CODE) ? prefs.getInt(STARTS, 0) : 0;
+		if (RoadPolicy.endsTheApp(starts)) {
+			failures = MAX_FAILURES;
+			Log.e("The road ended the app before, the still picture stays");
+			return;
+		}
+		remember(starts + 1);
 		try {
 			WebView w = new WebView(getContext());
 			WebSettings s = w.getSettings();
@@ -179,6 +197,17 @@ public final class RoadView extends FrameLayout {
 			Log.e(ex, "The road can not be shown");
 			release();
 		}
+	}
+
+	/**
+	 * How often the road was started without ever being drawn for a while. A graphics driver that fails
+	 * takes the whole app with it, and that must not happen again at every start.
+	 */
+	private void remember(int starts) {
+		SharedPreferences prefs = weather.prefs();
+		// Written at once, but not on the main thread.
+		App.get().execute(() -> prefs.edit().putInt(STARTED_BY, BuildConfig.VERSION_CODE)
+				.putInt(STARTS, starts).commit());
 	}
 
 	/**
@@ -293,6 +322,7 @@ public final class RoadView extends FrameLayout {
 			post(() -> {
 				drawn = true;
 				failures = 0;
+				handler.postDelayed(proven, PROVEN_AFTER);
 				if (onDrawn != null) onDrawn.run();
 			});
 		}
