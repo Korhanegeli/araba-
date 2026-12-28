@@ -7,10 +7,16 @@ package me.aap.fermata.engine.exoplayer;
 final class LiveRecovery {
 	/** Longer than any single segment takes on a working connection. */
 	static final long STALL_MILLIS = 15_000L;
+	/**
+	 * A channel that was just chosen and of which nothing at all has come. One request in a while is
+	 * never answered (seen on 28 Dec 2026: 30 s of waiting, then the weaker player); the next one is.
+	 */
+	static final long SILENT_START_MILLIS = 10_000L;
 	/** This much smooth playback makes the next failure a new one. */
 	static final long STABLE_MILLIS = 20_000L;
 	private static final int MAX_AFTER_START = 40;
 	private static final int MAX_BEFORE_START = 6;
+	private static final int MAX_SILENT = 2;
 	private static final long MAX_DELAY = 5_000L;
 	private static final long MAX_DELAY_BEFORE_START = 1_500L;
 
@@ -19,6 +25,8 @@ final class LiveRecovery {
 		BEHIND,
 		/** No answer, connection lost. */
 		NETWORK,
+		/** Asked for a channel, and not a word came back. */
+		SILENT,
 		/** The station refuses or the stream cannot be played. */
 		OTHER
 	}
@@ -66,6 +74,7 @@ final class LiveRecovery {
 		int max = started ? MAX_AFTER_START : MAX_BEFORE_START;
 		if (!started && (failure == Failure.OTHER)) return -1L;
 		if (failure == Failure.OTHER) max = 3;
+		if (failure == Failure.SILENT) max = MAX_SILENT;
 		if (attempts >= max) return -1L;
 		int attempt = attempts++;
 		if ((attempt == 0) && (failure == Failure.BEHIND)) return 0L;

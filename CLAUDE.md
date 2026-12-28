@@ -129,7 +129,8 @@
   Music of other apps: `OtherMusic` (notification access, row in "Asistan ve yol"; no notifications are read), rhythm invented (`guess`).
   Routes: `CarRouteStarter.endOldGuidance` takes the guidance for a moment so that the map drops its old route instead of adding a stop;
   `RETURN_AGAIN` brings Boreal back when the map comes up late. Both untested in the car. TV: 404 is a busy server
-  (`LiveRecovery.isTemporary`). TRT 2, Spor, Spor Yıldız, Belgesel answer 403 outside Turkey: not checkable from here.
+  (`LiveRecovery.isTemporary`). A chosen channel of which nothing comes for 10 s is asked again,
+  each time over the other HTTP library (`ExoPlayerEngine.otherWay`; seen in CI: 30 s of silence, then VLC played it at once). TRT 2, Spor, Spor Yıldız, Belgesel answer 403 outside Turkey: not checkable from here.
 - **Approved with "Olur" (28 Dec 2026, 17:06) and built:** large microphone at the lower left (`CinemaOverlay.SIDE/MIC`, always there, no longer
   among the keys; the road moves its gauge by `side`). YouTube Music on large covers (`CinemaMusic` over the official page): Sürekli çaldıkların
   (the site's "Tekrar dinleyin" shelf), Senin için, Listelerim, Sıradaki; `MusicPageScript.lists/open` read the elements' own `data` and press them,

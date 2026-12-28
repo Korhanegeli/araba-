@@ -32,6 +32,14 @@ public class LiveRecoveryTest {
 	}
 
 	@Test
+	public void aStationThatSaysNothingIsAskedTwiceMore() {
+		LiveRecovery recovery = new LiveRecovery();
+		assertEquals(500L, recovery.next(Failure.SILENT));
+		assertEquals(1_000L, recovery.next(Failure.SILENT));
+		assertEquals(-1L, recovery.next(Failure.SILENT));
+	}
+
+	@Test
 	public void smoothPlaybackForgetsOldFailures() {
 		LiveRecovery recovery = new LiveRecovery();
 		recovery.playing(0L);

@@ -87,6 +87,7 @@ import me.aap.utils.log.Log;
 public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener {
 	static final long EXO_PREPARE_TIMEOUT_MS = 30_000L;
 	private static final DataSource.Factory httpDsFactory;
+	private static final DataSource.Factory plainHttpDsFactory = new DefaultHttpDataSource.Factory();
 
 	static {
 		httpDsFactory = createHttpDataSourceFactory();
@@ -108,7 +109,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		CookieManager cookieManager = new CookieManager();
 		cookieManager.setCookiePolicy(CookiePolicy.ACCEPT_ORIGINAL_SERVER);
 		CookieHandler.setDefault(cookieManager);
-		return new DefaultHttpDataSource.Factory();
+		return plainHttpDsFactory;
 	}
 
 	private final Context context;
@@ -117,6 +118,8 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private final EnginePrepareWatchdog prepareWatchdog;
 	private final EnginePrepareWatchdog stallWatchdog;
 	private final LiveRecovery recovery = new LiveRecovery();
+	/** Read by the loading threads. */
+	private volatile boolean otherWay;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable reload = this::reloadLive;
 	private volatile PlayableItem source;
@@ -153,7 +156,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	public ExoPlayerEngine(Context ctx, Listener listener) {
 		super(listener);
 		context = ctx;
-		DefaultDataSource.Factory dsFactory = new DefaultDataSource.Factory(ctx, httpDsFactory);
+		DefaultDataSource.Factory dsFactory = new DefaultDataSource.Factory(ctx, this::openHttp);
 		MediaSource.Factory msFactory =
 				new DefaultMediaSourceFactory(ctx).setDataSourceFactory(dsFactory);
 		player = new ExoPlayer.Builder(ctx, new DefaultRenderersFactory(ctx) {
@@ -199,6 +202,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		this.source = source;
 		SongTitle.start(source.isVideo() ? null : source.getName());
 		recovery.reset();
+		otherWay = false;
 		reservePending = true;
 		preparing = true;
 		buffering = false;
@@ -270,7 +274,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (headers.isEmpty()) {
 			player.setMediaItem(m);
 		} else {
-			DataSource.Factory resolving = new ResolvingDataSource.Factory(httpDsFactory,
+			DataSource.Factory resolving = new ResolvingDataSource.Factory(this::openHttp,
 					dataSpec -> dataSpec.withAdditionalHeaders(headers));
 			DefaultDataSource.Factory dataSource = new DefaultDataSource.Factory(context, resolving);
 			MediaSource mediaSource = new DefaultMediaSourceFactory(context)
@@ -558,7 +562,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (playbackState == Player.STATE_BUFFERING) {
 			buffering = true;
 			recovery.interrupted(SystemClock.elapsedRealtime());
-			if (isLive() && !preparing) armStallWatchdog();
+			if (isLive()) armStallWatchdog();
 			listener.onEngineBuffering(this, player.getBufferedPercentage());
 		} else if (playbackState == Player.STATE_READY) {
 			prepareWatchdog.cancel();
@@ -617,6 +621,7 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		if (!preparing || (item == null) || !claimEngineError(generation)) return;
 		preparing = false;
 		buffering = false;
+		cancelReload();
 		player.stop();
 		MediaEngineException error = new MediaEngineException("EXO_PREPARE_TIMEOUT");
 		recordDiagnostic("prepare_timeout", DiagnosticScope.ESSENTIAL, DiagnosticPriority.ERROR,
@@ -672,9 +677,21 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 		keepReserve();
 	}
 
+	private DataSource openHttp() {
+		return (otherWay ? plainHttpDsFactory : httpDsFactory).createDataSource();
+	}
+
 	private void armStallWatchdog() {
-		stalledWith = player.getTotalBufferedDuration();
-		stallWatchdog.arm(LiveRecovery.STALL_MILLIS);
+		stalledWith = loaded();
+		stallWatchdog.arm(preparing ? LiveRecovery.SILENT_START_MILLIS : LiveRecovery.STALL_MILLIS);
+	}
+
+	/** Grows with everything that comes from the station, its list of pieces included. */
+	private long loaded() {
+		Timeline timeline = player.getCurrentTimeline();
+		boolean known = !timeline.isEmpty() &&
+				!timeline.getWindow(player.getCurrentMediaItemIndex(), new Timeline.Window()).isPlaceholder;
+		return player.getTotalBufferedDuration() + (known ? 1L : 0L);
 	}
 
 	private boolean recover(LiveRecovery.Failure failure) {
@@ -693,21 +710,26 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private void reloadLive() {
 		if (!isLive()) return;
 		player.stop();
+		// A connection that died is kept and used again by its own library: ask on a new one.
+		otherWay = !otherWay;
 		player.seekToDefaultPosition();
 		reservePending = true;
 		player.prepare();
 		if (preparing) prepareWatchdog.arm(EXO_PREPARE_TIMEOUT_MS);
-		else armStallWatchdog();
+		armStallWatchdog();
 	}
 
 	private void onStalled() {
-		if (!isLive() || preparing || (player.getPlaybackState() == Player.STATE_READY)) return;
-		if (player.getTotalBufferedDuration() > stalledWith) {
+		if (!isLive() || (player.getPlaybackState() == Player.STATE_READY)) return;
+		if (loaded() > stalledWith) {
 			// Slow, but it comes: starting over would only throw that away.
 			armStallWatchdog();
 			return;
 		}
-		if (!recover(LiveRecovery.Failure.NETWORK)) {
+		if (preparing) {
+			// Asked again a few times; after that the wait for the first picture ends as before.
+			recover(LiveRecovery.Failure.SILENT);
+		} else if (!recover(LiveRecovery.Failure.NETWORK)) {
 			onPlayerError(new PlaybackException("Live stream stalled", null,
 					PlaybackException.ERROR_CODE_TIMEOUT));
 		}
