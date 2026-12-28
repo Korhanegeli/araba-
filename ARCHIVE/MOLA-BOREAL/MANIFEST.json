@@ -1,0 +1,95 @@
+{
+  "backup_date": "2026-12-28",
+  "repo": "Korhanegeli/araba-",
+  "backup_branch": "backup/mola-boreal-2026-12-28",
+  "visibility": "public",
+  "upstream_repo": "yazilimvar-design/araba-",
+  "upstream_latest_release": {
+    "tag": "boreal-3.0-build138",
+    "published_at": "2026-12-28T19:11:46Z",
+    "prerelease": true,
+    "commit": "e9c45050096328547ca94393fd390bf8b7ef4768",
+    "apk": "Boreal-universal.apk",
+    "size_bytes": 208261480,
+    "sha256": "e2f3ca1786a76ee062e3160f467f4ee8caf364ab2c6edb7c8a71ef544f937a5c",
+    "actions_apk_artifact_id": 18077332693,
+    "actions_smoke_artifact_id": 18077429786
+  },
+  "latest_stable_release": {
+    "tag": "v2.2.3",
+    "published_at": "2026-12-14T07:20:20Z",
+    "apk": "Boreal.apk",
+    "size_bytes": 159752312,
+    "sha256": "c4a767a6e35600e39d77463e90a3768665093878f6169b420d43abbdb48b54c7"
+  },
+  "upstream_branch_heads": {
+    "boreal": "09c4bf522117a120f383a224c39738423faa9025",
+    "boreal-akici": "02749ad77c64c1df6e2195cfaf1cdcac73b4097d",
+    "boreal-akici2-a": "417d44be314282b78c25236d3a2e0b17cb89b4b2",
+    "boreal-akici2-b": "ec0ae16bcdc1940ad6ca04f0f40c88f02e8a954c",
+    "boreal-akici2-c": "eaba41011b8b21d6b756ea744da71fe6fa3f6f0a",
+    "boreal-akici2": "930be3eeaecca7866254d6157b09195f3be0ce75",
+    "boreal-ana2": "1373e23367bf6d7c6683a60eabb55c989e0619a7",
+    "boreal-asistan": "d148f5cfb87fa7bedc3ff1e28805c3b7556e9863",
+    "boreal-bolme": "17dbcc3b068b1efbd7315f2f916c21b3685161a1",
+    "boreal-deney": "411438d1da54213cbad58a13cba3a44d3b03becd",
+    "boreal-ekran": "170101696b95afa4d7ba4a4c689176ef7cd5df69",
+    "boreal-hata": "b68cc0beb76bf5d0e6cb2adab59a58daf125059d",
+    "boreal-kaldir": "b83c3d98adfbc5152d4306e064f8c86237b3a268",
+    "boreal-kurulum": "f867fb651ae7d060e565ee0649e8b1f3ec920b63",
+    "boreal-mediatile": "1297901fc7085e2621e474fa317d74019de72f6e",
+    "boreal-muzik": "810bdd3a5ad59f87156874cea9a0a4b4ce89d845",
+    "boreal-oyun": "c4f2289e7c16fceb5ce81693afa683dd1173b15c",
+    "boreal-sade": "29117f7a67a314530d7626e51f602066927cde01",
+    "boreal-sinema": "e9c45050096328547ca94393fd390bf8b7ef4768",
+    "boreal-tasarim": "251186d84597f82fdab3ea4e77a3658cc79e4e0d",
+    "boreal-test-akici": "02749ad77c64c1df6e2195cfaf1cdcac73b4097d",
+    "boreal-test-yt": "654e50c36adb0fc59f43a059409549c43c2f57e5",
+    "boreal-youtube": "39c8de272771eb1f4d1f2b6b2a392780594b5038",
+    "boreal-yt2": "654e50c36adb0fc59f43a059409549c43c2f57e5",
+    "deneme-tani": "4cb6c6d933b435deddbdcb7fd125d0f001ad7bef",
+    "main": "db85bcd79a25ee48c791251bdd2ade7b1a2e6162"
+  },
+  "upstream_tags": {
+    "boreal-3.0-build100": "74fc34ccf76c0a3bb331230d77cbcd4dd97aec12",
+    "boreal-3.0-build114": "411438d1da54213cbad58a13cba3a44d3b03becd",
+    "boreal-3.0-build116": "69ea521fe7998b6cc9b96b0ac7330dc06cfcfcef",
+    "boreal-3.0-build124": "235687c34c9c0b21657a1df162e750a15ad9cef7"
+  },
+  "korhanegeli_mola_artifacts": [
+    {
+      "purpose": "MOLA 2.2.2 Mobile ARM32 Android 13 reference APK",
+      "id": 17577318700,
+      "run": 51131612327,
+      "commit": "17d1559fca39ee3e8fa2a5e6895d465b54338374"
+    },
+    {
+      "purpose": "MOLA 2.2.2 mobile diagnostics/logs",
+      "id": 17580890234
+    },
+    {
+      "purpose": "MOLA Mobile ARM32 candidate / compatibility run 51358796176",
+      "id": 17673696905,
+      "run": 51358796176,
+      "commit": "33fa1f0237c2375896982eabb127d76380329a86"
+    },
+    {
+      "purpose": "Android 29 compatibility diagnostics",
+      "id": 17674262119,
+      "run": 51358796176
+    },
+    {
+      "purpose": "Android 33 compatibility diagnostics",
+      "id": 17674402467,
+      "run": 51358796176
+    }
+  ],
+  "workflow_archive_contents_expected": [
+    "upstream full Git mirror bundle (all branches/tags/history)",
+    "Korhanegeli/araba- full Git mirror bundle",
+    "latest Boreal prerelease assets",
+    "latest stable Boreal APK",
+    "upstream latest APK Actions artifact and smoke-test artifact",
+    "MOLA 2.2.2 reference artifacts and compatibility diagnostic artifacts"
+  ]
+}
