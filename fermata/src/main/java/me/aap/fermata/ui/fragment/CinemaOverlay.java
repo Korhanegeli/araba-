@@ -916,6 +916,8 @@ public final class CinemaOverlay extends FrameLayout
 		if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
 			touchedAt = SystemClock.elapsedRealtime();
 			if (hit(note, e) || hit(mic, e)) return super.dispatchTouchEvent(e);
+			// The covers take their own touches; everything else here belongs to the picture below.
+			if (!places && hit(music, e)) return super.dispatchTouchEvent(e);
 			if (!hit(bar, e) && !hit(menu, e)) {
 				if (places && (stage == Stage.BROWSE)) {
 					places = false;
