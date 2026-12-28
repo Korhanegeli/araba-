@@ -147,7 +147,8 @@ def wait_shown(step, ident, wanted, seconds=30):
 def car_wait(step, ident=None, text=None, tries=14):
     """Keys and lists of the car screen step aside by themselves: a touch calls them again."""
     for _ in range(tries):
-        if not is_shown('cinema_bar'):
+        # On the music screen that touch would choose a cover.
+        if not is_shown('cinema_bar') and not is_shown('cinema_music'):
             adb('shell', 'input', 'tap', '900', '200')
             time.sleep(1)
         node = find(nodes(), ident, text)
@@ -277,7 +278,8 @@ def start(*extra):
     adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
         '--ez', 'boreal_car_preview', 'true', *extra)
     time.sleep(8)
-    car_wait('car-bar', ident='cinema_bar')
+    # The keys give way to the music screen, the microphone stands on every one.
+    car_wait('car-mic', ident='cinema_voice_key')
 
 
 def phone_window():
