@@ -52,7 +52,7 @@
     <string name="cinema_no_microphone">Mikrofon izni yok. Telefonda Boreal’i bir kez aç, Arayüz sayfasından izin ver.</string>
     <string name="cinema_music_driving">Şarkı listesi araba dururken açılır. Yolda şarkıyı sesle isteyebilirsin.</string>
     <string name="boreal_low_data">TV için az internet</string>
-    <string name="boreal_low_data_sub">Görüntü biraz küçülür, internetin yaklaşık dörtte biri gider</string>
+    <string name="boreal_low_data_sub">Görüntü yine tam ekran, sadece netliği azalır. İnternetin yaklaşık dörtte biri gider</string>
     <string name="boreal_assistant">Asistan ve yol</string>
     <string name="boreal_mic">Mikrofona izin ver</string>
     <string name="boreal_mic_sub">Arabada konuşabilmen için bir kez gerekli</string>
