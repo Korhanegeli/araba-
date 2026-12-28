@@ -137,7 +137,7 @@
 - Installing (owner's phone runs Xiaomi HyperOS): "Paket geçersiz göründüğünden uygulama yüklenemedi" on
   27 Dec 2026 was most likely a damaged download (weak Wi-Fi in the car): the same build 100, downloaded
   again, installed at once. A damaged APK still shows its name and icon, only the signature check fails.
-  So first have him delete the file and download it again on a good connection; do not send him through
+  So first have him delete the file and download it again on a good connection; for that error do not send him through
   KingInstaller or let him delete the installed app. Whether updates over the old version work on his
   phone is not known yet (he had deleted the old one); they do on Android 14, 15 and 16 emulators.
   After deleting the app the sign-ins and the exact location permission are gone (no picture without it).
@@ -203,7 +203,9 @@
   installed app loses the store's record. `update/StoreRecord` asks the installer for the record (updates and the button "Boreal'i
   arabada göster" on the home and the repair page, which installs the app over itself). Tried: works on Android 11; Android 14 with
   Google's installer drops it on purpose ("The given installer package name ... is invalid"), then the page says so and wireless
-  debugging / Shizuku is left. Unknown on his HyperOS phone. The media entry is drawn by Android Auto and can never be full screen.
+  debugging / Shizuku is left. Seen on his own phone (28 Dec 2026): build 133 installed with KingInstaller
+  brought "Boreal" back at once, it was missing before. So KingInstaller is the known good way for him until our own update is seen to keep the entry
+  (not tried on his phone yet). The media entry is drawn by Android Auto and can never be full screen.
 - Games (`games/`, `values*/games_strings.xml`): native offline games. In a car they and video are
   blocked while `drive/MotionTracker` is confident the car moves (video above 20 km/h, games above
   3; weak or no GPS keeps the last confident state, initially standing; reopens after 15 s
