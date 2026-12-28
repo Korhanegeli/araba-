@@ -242,7 +242,7 @@ public final class CinemaOverlay extends FrameLayout
 			@Override
 			public void onTileChosen() {
 				// The road with the dancing car comes a little sooner than after a touch.
-				touchedAt = SystemClock.elapsedRealtime() - CinemaPolicy.MUSIC_UNTOUCHED / 2;
+				touchedAt = SystemClock.elapsedRealtime() - CinemaPolicy.MUSIC_UNTOUCHED + CinemaPolicy.MUSIC_CHOSEN;
 			}
 
 			@Override

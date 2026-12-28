@@ -507,10 +507,11 @@ def music():
         adb('shell', 'input', 'keyevent', 'BACK')
         wait_shown('music-back', 'cinema_road_layer', False, 10)
         # Large covers in the place of the page; a touch plays.
-        car_wait('music-tiles', text={'Dudu'})
-        time.sleep(4)
+        # Found first and touched at once: the road takes the place of the covers after a while.
+        tile = car_wait('music-tile', text={'Şımarık'})
+        time.sleep(2)
         show('41-music-page')
-        tap(car_wait('music-tile', text={'Şımarık'}))
+        tap(tile)
         wait_session('music-chosen', 'Şımarık', 'PLAYING')
         car = Drive(74)
         car.start()

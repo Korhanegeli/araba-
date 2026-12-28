@@ -53,7 +53,7 @@
   - **YouTube Music** (key "Müzik"): official site in its computer version. `MusicPage` + `MusicPageScript` (web module, car
     only, origin music.youtube.com) read song, cover and levels (`captureStream`, the sound path is not touched) into
     `PageMusic`, and give the steering keys to the page (`ControlOnlyDelegate`, needs `engine == null`, so a station is
-    stopped first). 8 s after the last touch the road covers the page (LISTEN). `DriveGuard` puts up no cover
+    stopped first). 15 s after the last touch (4 s after a choice) the road covers the page (LISTEN). `DriveGuard` puts up no cover
     while the road hides the page completely (`CinemaOverlay.hidesPage`), and the page cannot be brought
     back while the lock is closed. Never loosen this.
   - **Voice** (microphone key, or the steering "next" key pressed twice): `ui/voice/CarSpeech` (pure, Turkish, with

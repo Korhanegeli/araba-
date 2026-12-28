@@ -109,7 +109,10 @@ final class CinemaPolicy {
 				(playing >= MUSIC_PLAYING);
 	}
 
-	static final long MUSIC_UNTOUCHED = 8000L;
+	/** Long enough to look through the covers and choose. */
+	static final long MUSIC_UNTOUCHED = 15_000L;
+	/** After a choice the road comes sooner. */
+	static final long MUSIC_CHOSEN = 4000L;
 	static final long MUSIC_PLAYING = 3000L;
 
 	/** The idle screen lists channels or stations, whichever was asked for last. */
