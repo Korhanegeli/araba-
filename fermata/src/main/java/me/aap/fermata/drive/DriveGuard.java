@@ -30,6 +30,7 @@ import me.aap.fermata.ui.activity.BorealTheme;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.fragment.CinemaOverlay;
+import me.aap.fermata.ui.road.RoadStill;
 import me.aap.fermata.ui.road.RoadView;
 import me.aap.fermata.ui.view.BodyLayout;
 import me.aap.utils.function.BooleanSupplier;
@@ -259,9 +260,7 @@ public final class DriveGuard implements Runnable {
 
 	/** The same moving road as on the idle screen; a still picture until it is drawn. */
 	private static void addRoad(Context ctx, FrameLayout screen, RoadView road) {
-		ImageView still = new ImageView(ctx);
-		still.setScaleType(ImageView.ScaleType.CENTER_CROP);
-		still.setImageResource(R.drawable.cinema_backdrop);
+		RoadStill still = new RoadStill(ctx);
 		screen.addView(still, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
 				ViewGroup.LayoutParams.MATCH_PARENT));
 		road.moveTo(screen, 1, null);

@@ -6,13 +6,12 @@
     android:layout_height="match_parent"
     android:background="#FF050F0C">
 
-    <ImageView
+    <me.aap.fermata.ui.road.RoadStill
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@null"
         android:importantForAccessibility="no"
-        android:scaleType="centerCrop"
-        android:src="@drawable/cinema_backdrop" />
+ />
 
     <View
         android:layout_width="match_parent"

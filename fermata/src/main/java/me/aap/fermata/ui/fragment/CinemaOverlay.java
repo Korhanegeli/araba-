@@ -16,7 +16,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
@@ -43,6 +42,7 @@ import me.aap.fermata.ui.activity.VoiceCommand;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Source;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Stage;
 import me.aap.fermata.ui.policy.PlaybackTimelinePolicy;
+import me.aap.fermata.ui.road.RoadStill;
 import me.aap.fermata.ui.road.RoadView;
 import me.aap.fermata.ui.view.BodyLayout;
 import me.aap.fermata.ui.voice.CarSpeech;
@@ -159,9 +159,7 @@ public final class CinemaOverlay extends FrameLayout
 		roadLayer.setId(R.id.cinema_road_layer);
 		// Opaque: the page below must not be seen, whatever the road draws.
 		roadLayer.setBackgroundColor(DARK);
-		ImageView still = new ImageView(ctx);
-		still.setScaleType(ImageView.ScaleType.CENTER_CROP);
-		still.setImageResource(R.drawable.cinema_backdrop);
+		RoadStill still = new RoadStill(ctx);
 		roadLayer.addView(still, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 		roadLayer.setVisibility(GONE);
 		addView(roadLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
