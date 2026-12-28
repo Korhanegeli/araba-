@@ -279,8 +279,8 @@ public final class RoadView extends FrameLayout {
 		try {
 			o.put("land", land.name(air, prefs.getIntPref(SCENERY)));
 			o.put("dial", RoadPolicy.choice(RoadPolicy.GAUGES, gauge));
-			// For the compass, and the road bends where the real one does.
-			o.put("bearing", Math.round(DriveGuard.bearing()));
+			// Only one of the ways to show the speed has a compass.
+			o.put("bearing", (gauge == RoadPolicy.WITH_COMPASS) ? Math.round(DriveGuard.bearing()) : 0);
 			o.put("paint", RoadPolicy.choice(RoadPolicy.PAINTS, prefs.getIntPref(PAINT)));
 			o.put("plate", RoadPolicy.plate(prefs.getIntPref(PLATE), prefs.getStringPref(PLATE_TEXT)));
 			o.put("hour", RoadPolicy.hour(latitude, longitude, time));
