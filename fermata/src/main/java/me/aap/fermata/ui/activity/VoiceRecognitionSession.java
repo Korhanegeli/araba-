@@ -112,6 +112,7 @@ final class VoiceRecognitionSession implements RecognitionListener,
 		destroyed = true;
 		controller.cancel(generation);
 		if (!held) resumePaused();
+		if (cinema != null) cinema.endListening();
 		recognizer.destroy();
 		promise.cancel();
 		activity.clearVoiceRecognitionSession(this);

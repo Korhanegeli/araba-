@@ -119,6 +119,7 @@ public final class CinemaOverlay extends FrameLayout
 	private long touchedAt;
 	private long musicSince;
 	private long firstVideo;
+	private boolean noteListens;
 
 	/** Adds the car interface to the activity's root view. */
 	@Nullable
@@ -308,12 +309,18 @@ public final class CinemaOverlay extends FrameLayout
 		String text = ((heard == null) || heard.isEmpty()) ?
 				activity.getContext().getString(R.string.cinema_listening) : heard;
 		showNote(text, cancel, 60_000L);
+		noteListens = true;
 		Drawable mic = activity.getContext().getDrawable(R.drawable.boreal_ic_mic);
 		if (mic == null) return;
 		mic = mic.mutate();
 		mic.setTint(accent);
 		mic.setBounds(0, 0, dp(28), dp(28));
 		note.setCompoundDrawablesRelative(mic, null, null, null);
+	}
+
+	/** The microphone is closed; an answer that came meanwhile stays. */
+	public void endListening() {
+		if (noteListens) showNote(null, null, 0);
 	}
 
 	/** An answer to the driver. */
@@ -323,6 +330,7 @@ public final class CinemaOverlay extends FrameLayout
 
 	private void showNote(@Nullable CharSequence text, @Nullable Runnable onTouch, long time) {
 		handler.removeCallbacks(hideNote);
+		noteListens = false;
 		boolean show = (text != null) && (text.length() > 0);
 		if (show) {
 			note.setText(text);
