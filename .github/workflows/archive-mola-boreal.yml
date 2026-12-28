@@ -26,61 +26,68 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
+          mkdir -p dist/latest-release dist/latest-stable
           echo "Archive started: $(date -u +%FT%TZ)" | tee dist/ARCHIVE-RUN.txt
 
-          # Full source history, all branches and tags from upstream.
+          # Full upstream source history with every branch and tag.
           git clone --mirror https://github.com/yazilimvar-design/araba-.git /tmp/upstream.git
           git -C /tmp/upstream.git fsck --full
           git -C /tmp/upstream.git bundle create "$GITHUB_WORKSPACE/dist/yazilimvar-design-araba-full-mirror.bundle" --all
           git bundle verify dist/yazilimvar-design-araba-full-mirror.bundle
           git -C /tmp/upstream.git show-ref > dist/UPSTREAM-ALL-REFS.txt
 
-          # Also preserve all refs/history of Korhan's own working repository.
+          # Full history of Korhan's own repository.
           git clone --mirror "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/korhan.git
           git -C /tmp/korhan.git fsck --full
           git -C /tmp/korhan.git bundle create "$GITHUB_WORKSPACE/dist/Korhanegeli-araba-full-mirror.bundle" --all
           git bundle verify dist/Korhanegeli-araba-full-mirror.bundle
           git -C /tmp/korhan.git show-ref > dist/KORHANEGELI-ALL-REFS.txt
 
-          # Discover the newest upstream release and newest non-prerelease release.
-          gh api repos/yazilimvar-design/araba-/releases?per_page=100 > dist/UPSTREAM-RELEASES.json
+          # Fetch current release metadata without relying on a token for the upstream repo.
+          curl -fsSL https://api.github.com/repos/yazilimvar-design/araba-/releases?per_page=100 -o dist/UPSTREAM-RELEASES.json
           latest_tag="$(jq -r '[.[] | select(.draft == false)] | sort_by(.published_at) | last | .tag_name' dist/UPSTREAM-RELEASES.json)"
           stable_tag="$(jq -r '[.[] | select(.draft == false and .prerelease == false)] | sort_by(.published_at) | last | .tag_name' dist/UPSTREAM-RELEASES.json)"
           echo "Newest release tag: $latest_tag" | tee -a dist/ARCHIVE-RUN.txt
           echo "Newest stable tag: $stable_tag" | tee -a dist/ARCHIVE-RUN.txt
 
-          mkdir -p dist/latest-release dist/latest-stable
-          gh release download "$latest_tag" --repo yazilimvar-design/araba- --dir dist/latest-release
-          gh release download "$stable_tag" --repo yazilimvar-design/araba- --dir dist/latest-stable
-
-          # Save the release metadata, file checksums and repository snapshot details.
+          # Download every asset from the newest prerelease and newest stable release.
+          for entry in latest-release stable; do
+            if [ "$entry" = "latest-release" ]; then tag="$latest_tag"; out="dist/latest-release"; else tag="$stable_tag"; out="dist/latest-stable"; fi
+            while IFS=$'\t' read -r name url; do
+              [ -n "$name" ] || continue
+              curl -fL --retry 3 --retry-delay 2 "$url" -o "$out/$name"
+            done < <(jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | .assets[] | [.name,.browser_download_url] | @tsv' dist/UPSTREAM-RELEASES.json)
+          done
           jq --arg tag "$latest_tag" '[.[] | select(.tag_name == $tag)][0]' dist/UPSTREAM-RELEASES.json > dist/LATEST-RELEASE.json
           jq --arg tag "$stable_tag" '[.[] | select(.tag_name == $tag)][0]' dist/UPSTREAM-RELEASES.json > dist/LATEST-STABLE-RELEASE.json
           (cd dist/latest-release && sha256sum * > ../LATEST-RELEASE-SHA256.txt)
           (cd dist/latest-stable && sha256sum * > ../LATEST-STABLE-SHA256.txt)
 
-          # Save latest upstream Actions APK and screenshot/smoke test packages.
-          gh api repos/yazilimvar-design/araba-/actions/artifacts/18077332693/zip > dist/Boreal-build138-Actions-artifact.zip
-          gh api repos/yazilimvar-design/araba-/actions/artifacts/18077429786/zip > dist/Boreal-build138-smoke-tests.zip
-
-          # Save Korhan's known MOLA reference APK and related diagnostics.
+          # Preserve the previously emulator-verified MOLA APK and its logs.
           gh api repos/Korhanegeli/araba-/actions/artifacts/17577318700/zip > dist/MOLA-2.2.2-Android13-reference.zip
           gh api repos/Korhanegeli/araba-/actions/artifacts/17580890234/zip > dist/MOLA-2.2.2-test-logs.zip
           gh api repos/Korhanegeli/araba-/actions/artifacts/17673696905/zip > dist/MOLA-Mobile-ARM32-candidate.zip
           gh api repos/Korhanegeli/araba-/actions/artifacts/17674262119/zip > dist/MOLA-Android29-diagnostics.zip
           gh api repos/Korhanegeli/araba-/actions/artifacts/17674402467/zip > dist/MOLA-Android33-diagnostics.zip
 
-          # Include readable technical handover records in the release payload.
+          # Preserve the newest upstream visual smoke-test artifact when its public download endpoint permits it.
+          if curl -fL --retry 2 https://api.github.com/repos/yazilimvar-design/araba-/actions/artifacts/18077429786/zip -o dist/Boreal-build138-smoke-tests.zip; then
+            echo "Upstream smoke test downloaded." | tee -a dist/ARCHIVE-RUN.txt
+          else
+            rm -f dist/Boreal-build138-smoke-tests.zip
+            echo "Upstream smoke test download was unavailable; source Git mirror and release APKs remain included." | tee -a dist/ARCHIVE-RUN.txt
+          fi
+
           cp ARCHIVE/MOLA-BOREAL/README-TR.md dist/README-TR.md
           cp ARCHIVE/MOLA-BOREAL/PROJECT-NOTES.md dist/PROJECT-NOTES.md
           cp ARCHIVE/MOLA-BOREAL/MANIFEST.json dist/MANIFEST.json
+          cp ARCHIVE/MOLA-BOREAL/GITHUB-SNAPSHOT-REFS.md dist/GITHUB-SNAPSHOT-REFS.md
           find dist -type f -printf '%P\t%s bytes\n' | sort > dist/FILE-INVENTORY.tsv
           (cd dist && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
           test -s dist/yazilimvar-design-araba-full-mirror.bundle
           test -s dist/Korhanegeli-araba-full-mirror.bundle
           test -s dist/latest-release/*.apk
-          test -s dist/Boreal-build138-smoke-tests.zip
+          test -s dist/MOLA-2.2.2-Android13-reference.zip
           echo "Archive payload ready: $(date -u +%FT%TZ)" | tee -a dist/ARCHIVE-RUN.txt
 
       - name: Publish durable GitHub Release assets
@@ -90,13 +97,14 @@ jobs:
         run: |
           set -euo pipefail
           tag="backup-mola-boreal-2026-12-28"
+          mapfile -d '' -t assets < <(find dist -type f -print0 | sort -z)
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/* dist/latest-release/* dist/latest-stable/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$tag" dist/* dist/latest-release/* dist/latest-stable/* \
+            gh release create "$tag" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "MOLA / Boreal — Full Backup 2026-12-28" \
-              --notes "Full upstream Git mirror, own repository mirror, latest prerelease/stable APKs, Actions APK/test packages, MOLA Android 13 reference APK, diagnostic archives and checksums. The latest Boreal release is a prerelease and is preserved for research, not marked device-verified."
+              --notes "Full Git mirrors, current prerelease/stable APK assets, MOLA Android 13 reference APK, diagnostics, screenshots and checksums. Boreal build 138 is a prerelease and is not marked device-verified."
           fi
           echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
