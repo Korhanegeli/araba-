@@ -1,6 +1,7 @@
 package me.aap.fermata.route;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
@@ -73,6 +74,22 @@ public final class Destination {
 		} catch (UnsupportedEncodingException ex) {
 			throw new IllegalStateException(ex);
 		}
+	}
+
+	/**
+	 * What stands in the list for a found address: its name, and the rest of the address.
+	 *
+	 * @param feature the name of the place; often only a house number or a code
+	 */
+	@NonNull
+	static String[] title(@Nullable String feature, @NonNull String line) {
+		String all = line.replaceAll(",? *(?:Türkiye|Turkey)$", "").trim();
+		String name = (feature == null) ? "" : feature.trim();
+		if (!name.matches(".*\\p{L}{3}.*") || name.contains("+")) name = "";
+		int comma = all.indexOf(',');
+		if (name.isEmpty()) name = (comma > 0) ? all.substring(0, comma).trim() : all;
+		String rest = all.startsWith(name) ? all.substring(name.length()).replaceAll("^[ ,]+", "") : all;
+		return new String[]{name, rest};
 	}
 
 	/** Whether an address that was found really is the place that was asked for. */

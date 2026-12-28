@@ -16,6 +16,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
@@ -63,6 +64,8 @@ public final class CinemaOverlay extends FrameLayout
 	private static final long HIDE_HOME = 15000L;
 	/** A list that was called needs a moment longer than the keys alone. */
 	private static final long HIDE_LIST = 10000L;
+	/** A list that was asked for by voice has to be read first. */
+	private static final long HIDE_CHOICE = 30_000L;
 	private static final long TICK = 1000L;
 	/** A list page without a player goes back to the picture, for example after a dead channel. */
 	private static final long EMPTY_PAGE = 2500L;
@@ -75,6 +78,9 @@ public final class CinemaOverlay extends FrameLayout
 	/** Above the page, below menus; above the driving cover only while that is up. */
 	private static final int Z = 6;
 	private static final int DARK = 0xFF050F0C;
+	/** The strip at the left that belongs to the large microphone, in dp. */
+	static final int SIDE = 92;
+	private static final int MIC = 76;
 	private static final int Z_COVERED = 210;
 
 	private final MainActivityDelegate activity;
@@ -86,6 +92,8 @@ public final class CinemaOverlay extends FrameLayout
 	private final TextView length;
 	private final SeekBar seek;
 	private final CinemaKeys keys;
+	private final CinemaMusic music;
+	private final ImageView mic;
 	private final CinemaMenu menu;
 	private final FrameLayout roadLayer;
 	private final TextView note;
@@ -116,6 +124,8 @@ public final class CinemaOverlay extends FrameLayout
 	private boolean places;
 	/** The road covers the music page. */
 	private boolean listening;
+	/** The site of YouTube Music itself is wanted, to sign in. */
+	private boolean musicSite;
 	private long touchedAt;
 	private long musicSince;
 	private long firstVideo;
@@ -217,16 +227,57 @@ public final class CinemaOverlay extends FrameLayout
 		bar.addView(seekLine, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,
 				LayoutParams.WRAP_CONTENT));
 
-		keys = new CinemaKeys(ctx, activity.getContext(), accent, this::select, activity::onBackPressed,
-				activity::startGlobalVoiceControl, () -> {
+		keys = new CinemaKeys(ctx, activity.getContext(), accent, this::select, activity::onBackPressed, () -> {
 			activity.getMediaServiceBinder().onPlayPauseButtonClick();
 			hideLater(HIDE_IDLE);
 		});
 		bar.addView(keys, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(52)));
 		LayoutParams bp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
 				Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-		bp.bottomMargin = dp(10);
+		// In the middle of what the microphone leaves; the layout counts the difference of the margins twice.
+		bp.setMargins(dp((SIDE + 10) / 2), 0, dp(10), dp(10));
 		addView(bar, bp);
+
+		music = new CinemaMusic(ctx, activity.getContext(), accent, dp(SIDE), new CinemaMusic.Host() {
+			@Override
+			public void onTileChosen() {
+				// The road with the dancing car comes a little sooner than after a touch.
+				touchedAt = SystemClock.elapsedRealtime() - CinemaPolicy.MUSIC_UNTOUCHED / 2;
+			}
+
+			@Override
+			public void onSiteWanted() {
+				musicSite = true;
+				update();
+			}
+
+			@Override
+			public void onMusicBack() {
+				if (PageMusic.isPlaying()) {
+					listening = true;
+					showControls(HIDE_IDLE);
+				} else {
+					close();
+				}
+			}
+		});
+		music.setVisibility(GONE);
+		// Under the list and the keys: places to drive to may be offered over the covers.
+		addView(music, indexOfChild(menu), new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+		PageMusic.setScreen(music);
+
+		// His wish: large, on the driver's side, and always there.
+		mic = new ImageView(ctx);
+		mic.setId(R.id.cinema_voice_key);
+		mic.setImageResource(R.drawable.boreal_ic_mic);
+		mic.setPadding(dp(18), dp(18), dp(18), dp(18));
+		mic.setFocusable(true);
+		mic.setContentDescription(activity.getContext().getString(R.string.cinema_speak));
+		mic.setOnClickListener(v -> activity.startGlobalVoiceControl());
+		LayoutParams mp = new LayoutParams(dp(MIC), dp(MIC), Gravity.BOTTOM | Gravity.START);
+		mp.setMargins(dp((SIDE - MIC) / 2), 0, 0, dp(6));
+		addView(mic, mp);
+		paintMic();
 		bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
 			if ((b - t) != (ob - ot)) post(this::place);
 		});
@@ -252,6 +303,18 @@ public final class CinemaOverlay extends FrameLayout
 		hideLater(HIDE_HOME);
 	}
 
+	private void paintMic() {
+		mic.setBackground(CinemaMenu.keyBackground(getContext(), accent, MIC / 2));
+		mic.setImageTintList(ColorStateList.valueOf(CinemaPolicy.textOn(accent)));
+	}
+
+	/** Large covers in the place of the page of YouTube Music; never while the picture lock is closed. */
+	private boolean showsMusic() {
+		return (stage == Stage.BROWSE) && (web == Source.MUSIC) && !musicSite && !covered && !inputActive &&
+				(activity.getActiveFragmentId() == R.id.web_browser_fragment) &&
+				!DriveGuard.isPictureLocked(activity.getContext());
+	}
+
 	/** Another theme was chosen on the phone: only the colours change, whatever plays goes on. */
 	public void onThemeChanged() {
 		accent = BorealTheme.current(true).carAccent;
@@ -261,6 +324,8 @@ public final class CinemaOverlay extends FrameLayout
 		seek.setThumbTintList(ColorStateList.valueOf(accent));
 		menu.setAccent(accent);
 		keys.setAccent(accent);
+		music.setAccent(accent);
+		paintMic();
 		note.setBackground(CinemaMenu.panel(getContext(), 26));
 		note.setPadding(dp(22), dp(13), dp(24), dp(13));
 		update();
@@ -357,7 +422,7 @@ public final class CinemaOverlay extends FrameLayout
 			places = !(hadPlaces && menu.isShown());
 			// Not over the driving cover: its picture is left, the sound goes on.
 			if (places && covered) activity.showDashboard();
-			if (places) menu.showPlaces(voice.places());
+			if (places) menu.showPlaces(voice.places(), R.string.cinema_where);
 		} else if (s.isLibrary()) {
 			home = s;
 			boolean same = menu.isShown() && (menu.source() == s);
@@ -382,10 +447,12 @@ public final class CinemaOverlay extends FrameLayout
 				activity.onBackPressed();
 			} else if (s == Source.MUSIC) {
 				if (stage == Stage.LISTEN) showMusicPage();
+				else if (musicSite) musicSite = false;
 				else if (PageMusic.isPlaying()) listening = true;
 			}
 		} else {
 			web = s;
+			if (s == Source.MUSIC) music.reset();
 			open(() -> StreamingServices.open(activity, StreamingServices.of(s)));
 		}
 		update();
@@ -396,6 +463,7 @@ public final class CinemaOverlay extends FrameLayout
 	void searchMusic(String words) {
 		web = Source.MUSIC;
 		PageMusic.playFirstAnswer();
+		music.hold();
 		open(() -> StreamingServices.searchMusic(activity, words));
 		update();
 	}
@@ -416,7 +484,7 @@ public final class CinemaOverlay extends FrameLayout
 
 	private void open(Runnable page) {
 		pause();
-		listening = places = false;
+		listening = places = musicSite = false;
 		touchedAt = SystemClock.elapsedRealtime();
 		menuWanted = false;
 		activity.setActiveNavItemId(R.id.dashboard_fragment);
@@ -441,6 +509,15 @@ public final class CinemaOverlay extends FrameLayout
 		update();
 	}
 
+	/** Places to choose from, over whatever is on the screen. */
+	void offer(List<CinemaMenu.Choice> rows, int heading) {
+		// Not over the driving cover: its picture is left, the sound goes on.
+		if (covered) activity.showDashboard();
+		places = true;
+		menu.showPlaces(rows, heading);
+		showControls(HIDE_CHOICE);
+	}
+
 	void hidePlaces() {
 		if (!places) return;
 		places = false;
@@ -461,6 +538,7 @@ public final class CinemaOverlay extends FrameLayout
 	/** The music page started, stopped or changed its song; also told about every second while it plays. */
 	public void onPageMusic() {
 		long now = SystemClock.elapsedRealtime();
+		if (music.getVisibility() == VISIBLE) music.refreshSong();
 		if (!PageMusic.isPlaying()) musicSince = 0;
 		else if (musicSince == 0) musicSince = now;
 		boolean cover = (musicSince != 0) && CinemaPolicy.coversMusic(stage, inputActive, now - touchedAt,
@@ -587,6 +665,10 @@ public final class CinemaOverlay extends FrameLayout
 			showMusicPage();
 			return true;
 		}
+		if (music.getVisibility() == VISIBLE) {
+			close();
+			return true;
+		}
 		if (stage != Stage.WATCH) return false;
 		CinemaPage page = page();
 		if (page != null) {
@@ -677,8 +759,14 @@ public final class CinemaOverlay extends FrameLayout
 		}
 		// At once, never half transparent: the driving guard relies on it.
 		setVisible(roadLayer, stage == Stage.LISTEN);
-		PageMusic.setCovered(stage == Stage.LISTEN);
-		boolean keysShown = (shown || !CinemaPolicy.mayHide(stage, covered)) && !inputActive;
+		boolean tiles = showsMusic();
+		music.show(tiles);
+		// The page under the covers plays on but need not be painted.
+		PageMusic.setCovered(tiles || (stage == Stage.LISTEN));
+		boolean keysShown = (shown || !CinemaPolicy.mayHide(stage, covered)) && !inputActive && !(tiles && !places);
+		setVisible(mic, !inputActive);
+		// Over a video it steps back, but never away.
+		mic.setAlpha(((stage == Stage.WATCH) && !keysShown) ? 0.6F : 1F);
 		Source open = (stage == Stage.HOME) || (menu.source() == null) || (menu.source() == Source.MAP) ?
 				home : menu.source();
 		boolean listShown = keysShown && !places && menuWanted &&
@@ -755,7 +843,7 @@ public final class CinemaOverlay extends FrameLayout
 		int width = dp(CinemaPolicy.menuWidthDp(Math.round(
 				getWidth() / getResources().getDisplayMetrics().density)));
 		if ((p.bottomMargin != height) || (p.width != width)) {
-			p.setMargins(dp(12), dp(12), 0, height);
+			p.setMargins(dp(SIDE), dp(12), 0, height);
 			p.width = width;
 			menu.setLayoutParams(p);
 		}
@@ -827,7 +915,7 @@ public final class CinemaOverlay extends FrameLayout
 	public boolean dispatchTouchEvent(MotionEvent e) {
 		if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
 			touchedAt = SystemClock.elapsedRealtime();
-			if (hit(note, e)) return super.dispatchTouchEvent(e);
+			if (hit(note, e) || hit(mic, e)) return super.dispatchTouchEvent(e);
 			if (!hit(bar, e) && !hit(menu, e)) {
 				if (places && (stage == Stage.BROWSE)) {
 					places = false;
@@ -875,6 +963,7 @@ public final class CinemaOverlay extends FrameLayout
 		if (handleActivityDestroyEvent(a, e)) {
 			handler.removeCallbacksAndMessages(null);
 			menu.clear();
+			PageMusic.setScreen(null);
 			road.destroy();
 			a.getMediaServiceBinder().removeBroadcastListener(this);
 			return;

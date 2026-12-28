@@ -10,9 +10,12 @@ import static android.support.v4.media.session.PlaybackStateCompat.ACTION_SKIP_T
 import static android.support.v4.media.session.PlaybackStateCompat.STATE_PAUSED;
 import static android.support.v4.media.session.PlaybackStateCompat.STATE_PLAYING;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.support.v4.media.MediaMetadataCompat;
+import android.util.Base64;
 import android.webkit.WebView;
 
 import androidx.annotation.Nullable;
@@ -25,12 +28,15 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.media.sound.PageMusic;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.fragment.CinemaOverlay;
+import me.aap.utils.app.App;
 import me.aap.utils.log.Log;
 
 /**
@@ -40,6 +46,10 @@ import me.aap.utils.log.Log;
 final class MusicPage implements PageMusic.Page, MediaSessionCallback.ControlOnlyDelegate {
 	private static final Set<String> ORIGINS = Set.of(MusicPageScript.ORIGIN);
 	private static final int MAX_MESSAGE = 400_000;
+	private static final int MAX_TILES = 40;
+	private static final String JPEG = "data:image/jpeg;base64,";
+	/** What the page may call a tile or a picture; it is handed back into a script. */
+	private static final String NAME = "[a-z]{1,8}[0-9]{1,9}";
 	/** The page tells about every second; after this silence it is gone or its process hangs. */
 	private static final long ALIVE_MILLIS = 6000;
 	private final FermataWebView web;
@@ -103,6 +113,8 @@ final class MusicPage implements PageMusic.Page, MediaSessionCallback.ControlOnl
 					onSong(o);
 				}
 				case "c" -> onCover(o);
+				case "l" -> onTiles(o);
+				case "p" -> onPicture(o);
 				case "x" -> gone();
 				default -> {
 				}
@@ -166,6 +178,34 @@ final class MusicPage implements PageMusic.Page, MediaSessionCallback.ControlOnl
 		PageMusic.cover(this, data, tone);
 	}
 
+	private void onTiles(JSONObject o) {
+		PageMusic.Shelf shelf = PageMusic.Shelf.of(o.optString("tab"));
+		JSONArray a = o.optJSONArray("items");
+		if ((shelf == null) || (a == null)) return;
+		List<PageMusic.Tile> tiles = new ArrayList<>(a.length());
+		for (int i = 0; i < Math.min(a.length(), MAX_TILES); i++) {
+			JSONObject t = a.optJSONObject(i);
+			if ((t == null) || !t.optString("id").matches(NAME)) continue;
+			tiles.add(new PageMusic.Tile(t.optString("id"), t.optString("title"), t.optString("by"),
+					t.optString("pic"), t.optBoolean("on")));
+		}
+		PageMusic.tiles(this, shelf, tiles, o.optBoolean("signed"));
+	}
+
+	private void onPicture(JSONObject o) {
+		String key = o.optString("pic");
+		String data = o.optString("data");
+		if (!key.matches(NAME) || !data.startsWith(JPEG)) return;
+		App.get().execute(() -> {
+			byte[] b = Base64.decode(data.substring(JPEG.length()), Base64.DEFAULT);
+			BitmapFactory.Options opts = new BitmapFactory.Options();
+			opts.inPreferredConfig = Bitmap.Config.RGB_565;
+			return BitmapFactory.decodeByteArray(b, 0, b.length, opts);
+		}).main().onSuccess(b -> {
+			if (b != null) PageMusic.picture(this, key, b);
+		});
+	}
+
 	/** Play, pause, next and previous of the steering wheel reach the page. */
 	private void claim(boolean started) {
 		MainActivityDelegate a = activity();
@@ -210,6 +250,26 @@ final class MusicPage implements PageMusic.Page, MediaSessionCallback.ControlOnl
 	@Override
 	public void watchLevels(boolean on) {
 		run("watch(" + on + ")");
+	}
+
+	@Override
+	public void next() {
+		run("next()");
+	}
+
+	@Override
+	public void previous() {
+		run("previous()");
+	}
+
+	@Override
+	public void loadTiles(PageMusic.Shelf shelf) {
+		run("lists('" + shelf.key + "')");
+	}
+
+	@Override
+	public void openTile(String id) {
+		if (id.matches(NAME)) run("open('" + id + "')");
 	}
 
 	@Override

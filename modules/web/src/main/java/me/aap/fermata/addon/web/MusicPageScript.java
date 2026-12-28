@@ -4,7 +4,8 @@ package me.aap.fermata.addon.web;
  * Runs inside YouTube Music on the car screen, before the page's own scripts. It tells what plays, how
  * loud the deep to high tones are and what the cover looks like, and passes on the keys of the
  * steering wheel. While the road covers the page it is not painted (the phone gets hot and slow
- * otherwise). It changes nothing else on the page, blocks nothing and reads nothing else.
+ * otherwise). It reads the page's lists with their pictures for the large car screen, and presses what
+ * was chosen there. It changes nothing else on the page, blocks nothing and reads nothing else.
  */
 final class MusicPageScript {
 	static final String ORIGIN = "https://music.youtube.com";
@@ -111,6 +112,68 @@ final class MusicPageScript {
 			  send(s);
 			};
 
+			// ---- the lists of the page: what is heard again and again, suggestions, own lists, what comes next
+			var shown = Object.create(null), sentPics = Object.create(null), picKeys = Object.create(null), picCount = 0, round = 0, serial = 0;
+			var keyOf = function(u){ return u ? picKeys[u] || (picKeys[u] = 'k' + (++picCount)) : ''; };
+			var words = function(o){ return o ? String(o.simpleText || (o.runs || []).map(function(r){ return r.text; }).join('') || '').replace(/\\s+/g, ' ').trim() : ''; };
+			var thumb = function(d){
+			  var r = d && (d.thumbnailRenderer || d.thumbnail), t = r && (r.musicThumbnailRenderer ? r.musicThumbnailRenderer.thumbnail : r), l = t && t.thumbnails;
+			  return l && l.length ? String(l[l.length - 1].url || '') : ''; };
+			var square = function(u){ if (u.indexOf('//') === 0) u = 'https:' + u; return u.replace(/=w\\d+-h\\d+/, '=w320-h320').replace(/=s\\d+/, '=s320'); };
+			var tile = function(el, tab){
+			  var d = el.data || {}, col = (d.flexColumns || []).map(function(c){ var f = c.musicResponsiveListItemFlexColumnRenderer; return words(f && f.text); });
+			  var title = words(d.title) || col[0] || text(one('.title, .song-title', el)), by = words(d.subtitle) || words(d.longBylineText) || col.slice(1).filter(Boolean).join(' \\u2022 ') || text(one('.subtitle, .byline', el));
+			  var i = one('img', el), art = thumb(d) || (i && /^(https|data):/.test(i.src) ? i.src : '');
+			  var link = one('a[href]', el), id = tab + (++serial); shown[id] = {el:el, href:link ? link.href : ''};
+			  return title ? {id:id, title:title.slice(0, 120), by:by.slice(0, 120), art:square(art), on:!!d.selected || el.hasAttribute('selected')} : null;
+			};
+			var visible = function(q){ return [].slice.call(document.querySelectorAll(q)).filter(function(e){ return !e.closest('[hidden]'); }); };
+			var again = /tekrar|yeniden|listen again|dinledi/i;
+			var collect = function(tab){
+			  var out = [], names = Object.create(null), add = function(els){ els.forEach(function(e){ if (out.length >= 40) return; var x = tile(e, tab); if (!x || names[x.title + x.by]) return; names[x.title + x.by] = 1; out.push(x); }); };
+			  var inner = 'ytmusic-two-row-item-renderer,ytmusic-responsive-list-item-renderer', list = function(r){ return [].slice.call(r.querySelectorAll(inner)); };
+			  if (tab === 'next') { add([].slice.call(document.querySelectorAll('ytmusic-player-queue-item')).filter(function(e){ return !e.closest('#counterpart-renderer') && !e.closest('[hidden]'); })); return out; }
+			  if (tab === 'lists') { visible('ytmusic-grid-renderer').forEach(function(g){ add(list(g)); }); if (!out.length) visible('ytmusic-shelf-renderer').forEach(function(g){ add(list(g)); }); if (!out.length) add(visible('ytmusic-browse-response ytmusic-two-row-item-renderer')); return out; }
+			  var shelves = visible('ytmusic-carousel-shelf-renderer'), mine = shelves.filter(function(x){ return again.test(text(one('.title', x))); });
+			  (tab === 'again' ? mine : shelves.filter(function(x){ return mine.indexOf(x) < 0; })).forEach(function(x){ add(list(x)); });
+			  return out;
+			};
+			var signed = function(){ try { return !!window.ytcfg.get('LOGGED_IN'); } catch (e) { return !one('a[href*="ServiceLogin"]'); } };
+			var goTo = function(id){
+			  var here = location.pathname, home = here === '/' || here === '/music'; if (id === 'FEmusic_home' ? home : /^\\/library/.test(here)) return true;
+			  var l = document.querySelectorAll('ytmusic-guide-entry-renderer');
+			  for (var i = 0; i < l.length; i++) { var n = l[i].data && l[i].data.navigationEndpoint, b = n && n.browseEndpoint; if (b && b.browseId === id) { (one('tp-yt-paper-item', l[i]) || l[i]).click(); return true; } }
+			  return false;
+			};
+			// Pictures one after the other, so that the phone is not kept busy.
+			var pictures = function(items, me){
+			  var x = items.shift(); if (!x || me !== round) return; var go = function(){ pictures(items, me); };
+			  if (!x.art) return go();
+			  if (sentPics[x.art]) return go();
+			  if (Object.keys(sentPics).length > 100) sentPics = Object.create(null);
+			  var i = new Image(), done = false, end = function(){ if (!done) { done = true; go(); } }; i.crossOrigin = 'anonymous';
+			  i.onload = function(){ try { var c = document.createElement('canvas'), s = Math.min(i.naturalWidth, i.naturalHeight); c.width = c.height = 280;
+			    c.getContext('2d').drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 280, 280); sentPics[x.art] = 1; send({t:'p', pic:keyOf(x.art), data:c.toDataURL('image/jpeg', .82)}); } catch (e) {} end(); };
+			  i.onerror = end; setTimeout(end, 6000); i.src = x.art;
+			};
+			var lists = function(tab){
+			  var me = ++round, n = 0, last = '', still = 0;
+			  if (tab === 'lists') goTo('FEmusic_library_landing'); else if (tab !== 'next' && document.querySelector('ytmusic-guide-entry-renderer')) goTo('FEmusic_home');
+			  var look = function(){
+			    if (me !== round) return; var out = collect(tab), key = out.map(function(x){ return x.title + x.on; }).join('|');
+			    // The page brings more shelves only when it is scrolled.
+			    if (tab === 'you' && n < 6) { var b = document.scrollingElement; if (b) b.scrollTop = b.scrollHeight; }
+			    if (key !== last) { last = key; still = 0; send({t:'l', tab:tab, signed:signed(), items:out.map(function(x){ return {id:x.id, title:x.title, by:x.by, on:x.on, pic:keyOf(x.art)}; })}); round = ++me; pictures(out.slice(), me); }
+			    else if (!key && n === 9) send({t:'l', tab:tab, signed:signed(), items:[]});
+			    if (++n < 24 && (!key || ++still < 10)) setTimeout(look, n < 8 ? 500 : 1000);
+			  };
+			  look();
+			};
+			var openTile = function(id){
+			  var x = shown[id]; if (!x) return; var b = x.el.isConnected && one('ytmusic-play-button-renderer', x.el), a = x.el.isConnected && one('a[href*="watch"], a[href]', x.el);
+			  if (b) b.click(); else if (a) a.click(); else if (x.href) location.href = x.href;
+			};
+
 			// ---- the first answer of a search that was asked for by voice
 			var fold = function(s){ return String(s).toLocaleLowerCase('tr').replace(/\\u0131/g, 'i').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
 			var pick = function(){
@@ -142,6 +205,8 @@ final class MusicPageScript {
 			  next:function(){ press('nexttrack', '.next-button'); },
 			  previous:function(){ press('previoustrack', '.previous-button'); },
 			  cover:function(on){ document.documentElement.style.opacity = on ? '0' : ''; },
+			  lists:lists,
+			  open:openTile,
 			  first:function(){ tries = 0; search(); },
 			  watch:function(on){ if (watched === on) return; watched = on; clearInterval(timer); if (on) timer = setInterval(levels, 40); }
 			});

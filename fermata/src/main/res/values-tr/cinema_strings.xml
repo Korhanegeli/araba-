@@ -105,4 +105,16 @@
     <string name="boreal_other_music_sub">Spotify ve diğerleri için: açılan listede Boreal’i aç. Boreal bildirimlerini okumaz.</string>
     <string name="boreal_music_plays">Müzik çalıyor</string>
     <string name="boreal_music_name_hint">Adı için telefonda: Arayüz → Asistan ve yol</string>
+    <string name="music_again">Sürekli çaldıkların</string>
+    <string name="music_you">Senin için</string>
+    <string name="music_lists">Listelerim</string>
+    <string name="music_next">Sıradaki</string>
+    <string name="music_sign_in">Bu liste için YouTube Müzik hesabına giriş yap. Sayfayı açmak için dokun.</string>
+    <string name="music_empty">Liste gelmedi. Yeniden denemek için dokun.</string>
+    <string name="music_nothing_next">Henüz çalan şarkı yok</string>
+    <string name="cinema_suggest_title">Hangisi?</string>
+    <string name="cinema_suggest_which">%s için emin olamadım. Doğrusuna dokun.</string>
+    <string name="cinema_suggest_none">%s için öneri çıkmadı. Haritada aratabilirsin.</string>
+    <string name="cinema_suggest_searching">Öneriler aranıyor: %s…</string>
+    <string name="cinema_suggest_map">Haritada ara: %s</string>
 </resources>

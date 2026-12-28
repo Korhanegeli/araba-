@@ -1,7 +1,7 @@
 // The app says hour, weather, speed and sound; this page only draws. See RoadView.java.
 {
 	const $ = i => document.getElementById(i), cv = $('cv'), g = cv.getContext('2d'), sky = $('sky'), old = $('old'), og = old.getContext('2d'), host = window.BorealHost || { ready() {}, failed() {} };
-	const want = { land: 'coast', hour: 'day', air: 'clear', speed: 0, known: false, up: 0, now: null, tone: null, dial: 'plain', bearing: 0, paint: '', plate: '06 BOREAL' };
+	const want = { land: 'coast', hour: 'day', air: 'clear', speed: 0, known: false, up: 0, side: 0, now: null, tone: null, dial: 'plain', bearing: 0, paint: '', plate: '06 BOREAL' };
 	let wide = 0, high = 0, pw = 1, ph, V = null, scene = '', turn = 0, cross = 0, last = 0, heardAt = 0, running = false, good = 0, raised = 0, step1 = location.search === '?low' ? 2 : 0, tried = 0, useless = 0, asked = 0, shown = false, drawn = 0;
 	// ?slow: for a test device without a graphics chip, a few small pictures a second and no giving up
 	// ?low: it was too slow before, so it starts with the smallest scenery
@@ -35,7 +35,7 @@
 		if (!running) return; asked = requestAnimationFrame(frame); if (!V || now - last < PAUSE) return; // thirty pictures a second are enough
 		const real = now - last, dt = clamp(real / 1000, 0, .1); last = now;
 		if (!patient && real < 4000) { judge(real); if (!running) return; }
-		if (now - heardAt > 600) S.heard = null; S.known = want.known ? 1 : 0; S.left = wide / pw * W; S.low = high / pw * W; S.up += ((want.up + high) / pw * W - S.up) * Math.min(1, dt * 7);
+		if (now - heardAt > 600) S.heard = null; S.known = want.known ? 1 : 0; S.left = (wide + want.side) / pw * W; S.low = high / pw * W; S.up += ((want.up + high) / pw * W - S.up) * Math.min(1, dt * 7);
 		S.own = want.tone; S.guess = !!(want.now && want.now.guess); S.dial = want.dial; S.bearing += (((want.bearing - S.bearing) % 360 + 540) % 360 - 180) * Math.min(1, dt * 2.5); step(dt, want.speed, !!want.now, V); for (const c of TRAFFIC) { c.s -= c.v * dt; if (c.s - S.pos < -8 || c.s - S.pos > 420) c.s = S.pos + 250 + rnd(S.t, c.c) * 150; }
 		g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); draw(g, V); ph.draw(V, S, ox, oy); card.move(); drawn++;
 		if (cross > 0) { cross = Math.max(0, cross - dt * 1.2); old.style.opacity = soft(0, 1, cross); if (!cross) old.width = old.height = 1; }

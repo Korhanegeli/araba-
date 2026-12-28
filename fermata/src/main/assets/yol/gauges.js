@@ -55,7 +55,7 @@ Object.assign(GAUGES, {
 	},
 	plain: (g, V, v, a) => {
 		g.save(); g.translate(S.left, -S.up); g.globalAlpha = a; shadeCorner(g, 90, 680, 520, 250, .72); const x = 58, t = Math.round(v), w = word(g, t, x, 640, 122, { al: 'left', sh: 14 }); word(g, 'km/s', x + w + 14, 640, 38, { al: 'left', w: 400, c: INKS + '.88)' });
-		const L = 400, k = L * clamp(v / 180, .01, 1); g.beginPath(); g.roundRect(x, 670, L, 9, 4.5); g.fillStyle = 'rgba(255,255,255,.26)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.stroke(); lum(g, () => { g.fillStyle = grad(g, x, 0, x + k, 0, [[0, '#23b9a8'], [1, '#5ff0ad']]); g.beginPath(); g.roundRect(x, 670, k, 9, 4.5); g.fill(); }, 14); g.restore();
+		const L = S.left > 60 ? 330 : 400, k = L * clamp(v / 180, .01, 1); g.beginPath(); g.roundRect(x, 670, L, 9, 4.5); g.fillStyle = 'rgba(255,255,255,.26)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.stroke(); lum(g, () => { g.fillStyle = grad(g, x, 0, x + k, 0, [[0, '#23b9a8'], [1, '#5ff0ad']]); g.beginPath(); g.roundRect(x, 670, k, 9, 4.5); g.fill(); }, 14); g.restore();
 	}
 });
 })();

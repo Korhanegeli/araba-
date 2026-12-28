@@ -28,7 +28,11 @@ public final class CarSpeech {
 		CLOSE,
 		/** Words to look for on YouTube or YouTube Music. */
 		YOUTUBE, MUSIC,
-		ROUTE, HOME, WORK, NEARBY, MAP
+		ROUTE, HOME, WORK, NEARBY, MAP,
+		/** Somewhere, without saying where: the list of places. */
+		WHERE,
+		/** The place was the wrong one, or the others are wanted. */
+		SUGGEST
 	}
 
 	/**
@@ -97,7 +101,28 @@ public final class CarSpeech {
 	private static final Pattern NEWS = Pattern.compile("^(?:son dakika )?haber(?:ler)?(?:i|e|leri|lere|lerini)?" +
 			"(?: kanal(?:ı|ını|ına|lar\\S*)?)?$|^son dakika$");
 
-	private static final String GO = "(?:git|gidel|gidiyo|gidece|gide|götür|sür|yola çık|yol al|rota)";
+	private static final String GO = "(?:git|gidel|gidiyo|gidece|gidi|gide|götür|sür|yola çık|yol al|yol aç|rota|yönlen|yönel|" +
+			"ulaş|uğra|varmak|varal|varaca|bırak)";
+	/** Said before the sentence itself. */
+	private static final Pattern BEFORE = Pattern.compile("^(?:(?:ben|biz|şimdi|önce|sonra|hadi|haydi|hayır|yok|kanka|kankam|" +
+			"tamam|lütfen|bir de|bi|artık|buradan|bugün|acaba|peki|e) )+");
+	private static final Pattern TARGET = Pattern.compile("^(?:rotay[ıi]|rotamız[ıi]?|hedef(?:i|im|imiz)?|istikamet(?:im|imiz)?|" +
+			"yönü?(?:müzü?|mü)?|yolu(?:muzu?)?|gideceğim(?:iz)? yer|varış(?: noktası| yeri)?|yeni (?:adres|konum|hedef|rota)|" +
+			"adres(?:i|im|imiz)?|konum(?:u|um|umuz)?) (.+?)(?: (?:çevir|değiştir|yap|al|olsun|ayarla|gir|yaz|kur|seç)\\S*(?: \\S+)?)?$");
+	/** Pointing at a place is no name of one. */
+	private static final Pattern SOMEWHERE = Pattern.compile("^(?:(?:şu|bu|o)?ra(?:ya|sı|sına|dan)|(?:bir|başka(?: bir)?|şu|bu|o) " +
+			"(?:yer|adres|konum)(?:e|i|a|u)?|yere?|nereye|yola|yol|konuma|adrese|bir yerlere)$");
+	private static final Pattern START = Pattern.compile("^(?:yola çık\\S*|gidel\\S*|yolculuk başla\\S*|nereye gid\\S*)$");
+	private static final String PLACES = "(?:öneri|seçenek|konum|adres|yer|sonuç|alternatif)";
+	private static final String PICK = "(?:bana |diğer |başka |bütün |yakındaki )?" + PLACES + "(?:ler|lar)?(?:i|ı|ini|ını|u|im|imi)?" +
+			" (?:getir|göster|aç|ver|listele|sırala|çıkar|bak|söyle)\\S*(?: \\S+)?";
+	private static final Pattern SUGGEST = Pattern.compile("^(?:" +
+			"(?:bu |burası |orası |şurası )?(?:yanlış|hatalı)(?: (?:bura|ora|şura|yer|adres|konum|yol|rota|oldu|buldun|gidiyo)\\S*)*(?: " + PICK + ")?|" +
+			"(?:bu(?:rası)?|ora(?:sı)?|şurası|bu yer|bu adres|bu konum) (?:değil|yanlış|olmadı)(?: \\S+)?(?: " + PICK + ")?|" +
+			"(?:yanlış \\S+ )?" + PICK + "|" +
+			"(?:başka|diğer|öteki) " + PLACES + "\\S*(?: \\S+){0,2}|" + PLACES + "ler|öneriler|konumlar|adresler|seçenekler)$");
+
+
 	private static final Pattern ROUTE = Pattern.compile("^(?:beni |bizi |hadi )?(.+?) " + GO + "\\S*(?: \\S+){0,2}$");
 	private static final Pattern HOW = Pattern.compile(
 			"^(.+?) nasıl (?:gider|gidil|gide)\\S*$|^(.+?)(?: için)? (?:yol tarifi|navigasyon|rota|yol)" +
@@ -150,6 +175,7 @@ public final class CarSpeech {
 		if (PAUSE.matcher(t).matches()) return Order.of(Kind.PAUSE);
 		if (PLAY.matcher(t).matches()) return Order.of(Kind.PLAY);
 		if (BACK.matcher(t).matches()) return Order.of(Kind.BACK);
+		if (SUGGEST.matcher(BEFORE.matcher(t).replaceFirst("")).matches()) return Order.of(Kind.SUGGEST);
 
 		String[] said = TurkishVoiceUnderstanding.split(t);
 		String content = (said == null) ? t : said[0];
@@ -189,7 +215,9 @@ public final class CarSpeech {
 	}
 
 	@Nullable
-	private static Order route(String t) {
+	private static Order route(String said) {
+		String t = BEFORE.matcher(said).replaceFirst("");
+		if (START.matcher(t).matches()) return Order.of(Kind.WHERE);
 		Matcher m = NEAR.matcher(t);
 		if (m.matches()) {
 			return Order.of(Kind.NEARBY, kind(m.group(1)));
@@ -198,9 +226,12 @@ public final class CarSpeech {
 		if ((m = HOW.matcher(t)).matches()) place = (m.group(1) != null) ? m.group(1) : m.group(2);
 		else if ((m = MAP_LAST.matcher(t)).matches()) place = m.group(1);
 		else if ((m = MAP_FIRST.matcher(t)).matches()) place = m.group(1);
+		else if ((m = TARGET.matcher(t)).matches()) place = m.group(1);
 		else if ((m = ROUTE.matcher(t)).matches()) place = m.group(1);
 		if (place == null) return null;
 		place = place.replaceAll("^(?:beni|bizi|bana) ", "").replaceAll(" (?:için|doğru|kadar)$", "").trim();
+		place = BEFORE.matcher(place).replaceFirst("");
+		if (SOMEWHERE.matcher(place).matches()) return Order.of(Kind.WHERE);
 		if (IS_HOME.matcher(place).matches()) return Order.of(Kind.HOME);
 		if (IS_WORK.matcher(place).matches()) return Order.of(Kind.WORK);
 		String app = app(place);

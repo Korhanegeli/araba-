@@ -33,6 +33,8 @@ final class CinemaVoice {
 	private final MainActivityDelegate activity;
 	private final CinemaOverlay screen;
 	private final CinemaCatalog catalog;
+	/** The place that was asked for last, as it was said. */
+	@Nullable private String wanted;
 
 	CinemaVoice(MainActivityDelegate activity, CinemaOverlay screen) {
 		this.activity = activity;
@@ -127,6 +129,14 @@ final class CinemaVoice {
 			case MAP -> {
 				effect.accept(VoiceEffect.RESUME);
 				map();
+			}
+			case WHERE -> {
+				effect.accept(VoiceEffect.RESUME);
+				screen.offer(places(), R.string.cinema_where);
+			}
+			case SUGGEST -> {
+				effect.accept(VoiceEffect.RESUME);
+				suggest();
 			}
 		}
 	}
@@ -301,9 +311,45 @@ final class CinemaVoice {
 	/** @param exact the name of a place that was driven to before, not a spoken sentence */
 	void drive(String place, boolean exact) {
 		String name = exact ? place : title(Destination.names(place).get(0));
+		wanted = place;
 		screen.say(text(R.string.cinema_route_starting, name));
 		if (exact) CarRoutes.to(activity.getContext(), place, r -> routed(r, place, place));
-		else CarRoutes.go(activity.getContext(), place, r -> routed(r, name, name));
+		else CarRoutes.go(activity.getContext(), place, r -> routed(r, name, name), maybe -> offer(name, maybe));
+	}
+
+	/** "Yanlış burası", "önerileri getir": what else the last spoken place may be. */
+	private void suggest() {
+		String place = wanted;
+		if (place == null) {
+			List<String> recent = CarRoutes.recent(activity.getContext());
+			if (recent.isEmpty()) {
+				screen.offer(places(), R.string.cinema_where);
+				return;
+			}
+			place = recent.get(0);
+		}
+		String name = title(Destination.names(place).get(0));
+		screen.say(text(R.string.cinema_suggest_searching, name));
+		CarRoutes.suggest(activity.getContext(), place, maybe -> offer(name, maybe));
+	}
+
+	/** The places that may be meant, to touch; the map's own search stands at the end. */
+	private void offer(String name, List<CarRoutes.Place> maybe) {
+		List<CinemaMenu.Choice> rows = new ArrayList<>(maybe.size() + 2);
+		for (CarRoutes.Place p : maybe) {
+			rows.add(new CinemaMenu.Choice(p.name(), p.detail(), R.drawable.boreal_ic_route, () -> {
+				screen.say(text(R.string.cinema_route_starting, p.name()));
+				CarRoutes.to(activity.getContext(), p, r -> routed(r, p.name(), p.name()));
+			}));
+		}
+		rows.add(new CinemaMenu.Choice(text(R.string.cinema_suggest_map, name), null, R.drawable.search, () -> {
+			screen.say(text(R.string.cinema_route_starting, name));
+			CarRoutes.search(activity.getContext(), name, r -> routed(r, name, name));
+		}));
+		rows.add(new CinemaMenu.Choice(text(R.string.cinema_where_say), text(R.string.cinema_where_example),
+				R.drawable.boreal_ic_mic, activity::startGlobalVoiceControl));
+		screen.say(text(maybe.isEmpty() ? R.string.cinema_suggest_none : R.string.cinema_suggest_which, name));
+		screen.offer(rows, R.string.cinema_suggest_title);
 	}
 
 	private void map() {

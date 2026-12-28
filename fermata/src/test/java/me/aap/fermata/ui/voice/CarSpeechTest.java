@@ -97,6 +97,34 @@ public class CarSpeechTest {
 	}
 
 	@Test
+	public void routesInEveryWay() {
+		is("Kızılay'a gideceğim", Kind.ROUTE, "kızılay'a");
+		is("ben Kızılay'a gideceğim", Kind.ROUTE, "kızılay'a");
+		is("şimdi Batıkent'e gidiyoruz", Kind.ROUTE, "batıkent'e");
+		is("Kızılay'a gitmem lazım", Kind.ROUTE, "kızılay'a");
+		is("hadi Anıtkabir'e uğrayalım", Kind.ROUTE, "anıtkabir'e");
+		is("beni Mamak'a bırak", Kind.ROUTE, "mamak'a");
+		is("Çankaya'ya yönlendir", Kind.ROUTE, "çankaya'ya");
+		is("rotayı Ulus'a çevir", Kind.ROUTE, "ulus'a");
+		is("hedef Esenboğa olsun", Kind.ROUTE, "esenboğa");
+		is("konum Kızılay", Kind.ROUTE, "kızılay");
+		is("eve gideceğim", Kind.HOME, "");
+		is("ben eve gidiyorum", Kind.HOME, "");
+		is("şuraya gideceğim", Kind.WHERE, "");
+		is("bir yere gideceğim", Kind.WHERE, "");
+		is("yola çıkalım", Kind.WHERE, "");
+	}
+
+	@Test
+	public void theWrongPlaceBringsSuggestions() {
+		for (String s : new String[]{"yanlış burası", "burası yanlış", "yanlış yer", "burası değil", "önerileri getir",
+				"yanlış burası önerileri getir", "konumları getir", "konumları göster", "başka yer", "diğer konumlar",
+				"hayır yanlış yer", "adresleri göster", "öneriler", "seçenekleri aç"}) is(s, Kind.SUGGEST, "");
+		is("kanalları aç", Kind.APP, "tv");
+		none("yanlış anladın");
+	}
+
+	@Test
 	public void appsAreNoPlaces() {
 		is("Netflix'e git", Kind.APP, "netflix");
 		is("youtube'a git", Kind.APP, "youtube");

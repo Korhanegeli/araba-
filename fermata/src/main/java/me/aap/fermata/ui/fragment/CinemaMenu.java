@@ -84,6 +84,7 @@ final class CinemaMenu extends LinearLayout {
 	@Nullable private CinemaPage page;
 	/** Grows with every load; answers of older loads are dropped. */
 	private int request;
+	private int placesHeading = R.string.cinema_where;
 
 	CinemaMenu(MainActivityDelegate activity, Context ctx, int accent, Host host) {
 		super(ctx);
@@ -192,8 +193,9 @@ final class CinemaMenu extends LinearLayout {
 	}
 
 	/** Where to? */
-	void showPlaces(List<Choice> places) {
+	void showPlaces(List<Choice> places, int heading) {
 		request++;
+		placesHeading = heading;
 		source = Source.MAP;
 		page = null;
 		root = folder = null;
@@ -395,7 +397,7 @@ final class CinemaMenu extends LinearLayout {
 			title.setText((folder instanceof Favorites) ?
 					activity.getContext().getString(R.string.favorites) : folder.getName());
 		} else {
-			title.setText((source == Source.MAP) ? R.string.cinema_where :
+			title.setText((source == Source.MAP) ? placesHeading :
 					(source == Source.YOUTUBE) ? R.string.cinema_page_videos :
 					(source == Source.RADIO) ? R.string.cinema_stations : R.string.cinema_channels);
 		}

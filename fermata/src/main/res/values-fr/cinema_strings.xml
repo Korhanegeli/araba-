@@ -105,4 +105,16 @@
     <string name="boreal_other_music_sub">For Spotify and other apps: switch Boreal on in the list that opens. Boreal reads no notifications.</string>
     <string name="boreal_music_plays">Music is playing</string>
     <string name="boreal_music_name_hint">Its name: on the phone, Arayüz → Asistan ve yol</string>
+    <string name="music_again">Played often</string>
+    <string name="music_you">For you</string>
+    <string name="music_lists">My lists</string>
+    <string name="music_next">Up next</string>
+    <string name="music_sign_in">Sign in to YouTube Music for this list. Touch here to open the page.</string>
+    <string name="music_empty">The list did not come. Touch to try again.</string>
+    <string name="music_nothing_next">No song plays yet</string>
+    <string name="cinema_suggest_title">Which one?</string>
+    <string name="cinema_suggest_which">I am not sure about %s. Touch the right one.</string>
+    <string name="cinema_suggest_none">No suggestion for %s. The map can search for it.</string>
+    <string name="cinema_suggest_searching">Looking for other places: %s…</string>
+    <string name="cinema_suggest_map">Search on the map: %s</string>
 </resources>

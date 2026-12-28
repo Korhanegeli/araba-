@@ -506,7 +506,12 @@ def music():
         wait_shown('music-road-again', 'cinema_road_layer', True, 60)
         adb('shell', 'input', 'keyevent', 'BACK')
         wait_shown('music-back', 'cinema_road_layer', False, 10)
+        # Large covers in the place of the page; a touch plays.
+        car_wait('music-tiles', text={'Dudu'})
+        time.sleep(4)
         show('41-music-page')
+        tap(car_wait('music-tile', text={'Şımarık'}))
+        wait_session('music-chosen', 'Şımarık', 'PLAYING')
         car = Drive(74)
         car.start()
         wait_shown('music-drive', 'cinema_road_layer', True, 40)

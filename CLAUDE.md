@@ -130,7 +130,14 @@
   Routes: `CarRouteStarter.endOldGuidance` takes the guidance for a moment so that the map drops its old route instead of adding a stop;
   `RETURN_AGAIN` brings Boreal back when the map comes up late. Both untested in the car. TV: 404 is a busy server
   (`LiveRecovery.isTemporary`). TRT 2, Spor, Spor Yıldız, Belgesel answer 403 outside Turkey: not checkable from here.
-  Waiting for his "olur" (picture shown): big microphone at the lower left, a plain music screen instead of YouTube Music's own page.
+- **Approved with "Olur" (28 Dec 2026, 17:06) and built:** large microphone at the lower left (`CinemaOverlay.SIDE/MIC`, always there, no longer
+  among the keys; the road moves its gauge by `side`). YouTube Music on large covers (`CinemaMusic` over the official page): Sürekli çaldıkların
+  (the site's "Tekrar dinleyin" shelf), Senin için, Listelerim, Sıradaki; `MusicPageScript.lists/open` read the elements' own `data` and press them,
+  `PageMusic.Tile/Shelf` carry them. Tried against the real site signed out; "Tekrar dinleyin" and own lists need his account and are untested.
+- **Routes by voice, his words "herşeyi anlasın":** `CarSpeech` takes "gideceğim, uğrayalım, bırak, yönlendir, rotayı ... çevir"; "şuraya / bir yere"
+  opens the list of places (`WHERE`); a place that is not sure, or "yanlış burası", "önerileri getir", "konumları getir", "başka yer" (`SUGGEST`)
+  brings what the Geocoder found with its distance (`CarRoutes.suggest`, `CinemaVoice.offer`), last row: search on the map.
+- Next job, only when he says "başla": one touch on the update loads it in the background, no page in between; the car entry must stay.
 - **Radio:** key "Radyo" lists `tv/radyo.m3u` (packed in the APK, refreshed once a day from `boreal`,
   `ReadyStations`; a station is known by its name) over the road, a station plays over the road with its
   name, lights follow its sound (`SoundBands`, fed by `SoundTap` in `ExoPlayerEngine`; the sink is about a

@@ -17,6 +17,7 @@ PAGE = '''<!DOCTYPE html><html><head><meta charset="utf-8"><title>Test</title></
 <ytmusic-card-shelf-renderer><div class="title"><a href="channel/UC1">Tarkan</a></div></ytmusic-card-shelf-renderer>
 <ytmusic-responsive-list-item-renderer><a href="watch?v=AAA">Tarkan reaction</a> <a href="channel/x">Ali</a></ytmusic-responsive-list-item-renderer><br>
 <ytmusic-responsive-list-item-renderer><a href="watch?v=BBB">Kuzu Kuzu</a> <a href="channel/UC1">Tarkan</a></ytmusic-responsive-list-item-renderer>
+<ytmusic-carousel-shelf-renderer><div class="title">Tekrar dinleyin</div>TILES</ytmusic-carousel-shelf-renderer>
 <p id="s"></p><video id="v" loop></video>
 <script>
 var n = 0, songs = ['Kuzu Kuzu', 'Dudu', '\\u015e\\u0131mar\\u0131k'], v = document.getElementById('v');
@@ -25,10 +26,13 @@ w(0, 'RIFF'); b.setUint32(4, 36 + l * 2, true); w(8, 'WAVEfmt '); b.setUint32(16
 for (i = 0; i < l; i++) { var t = i / r, k = (t * 2) % 1; b.setInt16(44 + i * 2, 26000 * (.6 * Math.sin(439 * t) * Math.exp(-k * 6) + .15 * Math.sin(2764 * t * (1 + Math.floor(t) % 4 / 4)) + .08 * (Math.random() - .5) * Math.exp(-(t * 4 % 1) * 9)), true); }
 v.src = URL.createObjectURL(new Blob([b.buffer], {type: 'audio/wav'})); })();
 function set(){ navigator.mediaSession.metadata = new MediaMetadata({title: songs[n % 3], artist: 'Tarkan', artwork: [{src: COVER}]}); s.textContent = 'plays: ' + songs[n % 3]; }
-document.addEventListener('click', function(e){ var a = e.target.closest('a'); if (a && /watch/.test(a.href)) { e.preventDefault(); history.pushState({}, '', a.href); set(); v.play(); } });
+document.addEventListener('click', function(e){ var a = e.target.closest('a'); if (a && /watch/.test(a.href)) { e.preventDefault(); var k = songs.indexOf(a.textContent); if (k >= 0) n = k; history.pushState({}, '', a.href); set(); v.play(); } });
 navigator.mediaSession.setActionHandler('nexttrack', function(){ n++; v.currentTime = 0; set(); });
 navigator.mediaSession.setActionHandler('previoustrack', function(){ n += 2; v.currentTime = 0; set(); });
-</script></body></html>'''.replace('COVER', json.dumps(COVER))
+</script></body></html>'''.replace('COVER', json.dumps(COVER)).replace('TILES', ''.join(
+    f'<ytmusic-two-row-item-renderer><img width="90" src=\'{COVER}\'><div class="title"><a href="watch?v=T{i}">{t}</a></div>'
+    '<div class="subtitle">Tarkan</div></ytmusic-two-row-item-renderer>'
+    for i, t in enumerate(('Kuzu Kuzu', 'Dudu', '\u015e\u0131mar\u0131k', 'Yolla', 'Beni \u00c7ok Sev', '\u00d6l\u00fcr\u00fcm Sana'))))
 
 
 class MusicPage(threading.Thread):

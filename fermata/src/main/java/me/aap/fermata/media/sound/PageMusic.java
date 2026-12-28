@@ -1,9 +1,13 @@
 package me.aap.fermata.media.sound;
 
+import android.graphics.Bitmap;
 import android.os.SystemClock;
+import android.util.LruCache;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import java.util.List;
 
 /**
  * The song that a music page plays on the car screen. The page belongs to the web module; the road
@@ -16,6 +20,15 @@ public final class PageMusic {
 		void play();
 
 		void pause();
+
+		void next();
+
+		void previous();
+
+		/** Reads one of the page's lists; the answer comes to {@link #tiles}, its pictures later. */
+		void loadTiles(@NonNull Shelf shelf);
+
+		void openTile(@NonNull String id);
 
 		/** @param on whether somebody looks at the levels of the sound */
 		void watchLevels(boolean on);
@@ -30,6 +43,46 @@ public final class PageMusic {
 	 */
 	public record Song(@NonNull String title, @NonNull String by, int seconds, int spot, long at) {
 	}
+
+	/** The lists of the page that the car shows with large covers. */
+	public enum Shelf {
+		AGAIN("again"), YOU("you"), LISTS("lists"), NEXT("next");
+
+		public final String key;
+
+		Shelf(String key) {
+			this.key = key;
+		}
+
+		@Nullable
+		public static Shelf of(String key) {
+			for (Shelf s : values()) if (s.key.equals(key)) return s;
+			return null;
+		}
+	}
+
+	/** @param picture the key of the cover, empty for none; {@code on}: it plays now */
+	public record Tile(@NonNull String id, @NonNull String title, @NonNull String by, @NonNull String picture,
+			boolean on) {
+	}
+
+	/** Whoever shows the lists. */
+	public interface TileScreen {
+		void onTiles(@NonNull Shelf shelf, @NonNull List<Tile> tiles, boolean signedIn);
+
+		void onPicture(@NonNull String key);
+
+		void onPageOpened();
+	}
+
+	/** Covers of about one hundred tiles, 280 by 280 with 16 bits. */
+	private static final LruCache<String, Bitmap> pictures = new LruCache<>(20 * 1024 * 1024) {
+		@Override
+		protected int sizeOf(String key, Bitmap b) {
+			return b.getByteCount();
+		}
+	};
+	@Nullable private static TileScreen screen;
 
 	/** Levels older than this are not the sound of now. */
 	private static final long FRESH_MILLIS = 400;
@@ -53,11 +106,13 @@ public final class PageMusic {
 		page = p;
 		p.watchLevels(watched);
 		p.setCovered(covered);
+		if (screen != null) screen.onPageOpened();
 	}
 
 	public static void close(@NonNull Page p) {
 		if (page != p) return;
 		page = null;
+		pictures.evictAll();
 		clear();
 	}
 
@@ -97,6 +152,41 @@ public final class PageMusic {
 		if (watched == on) return;
 		watched = on;
 		if (page != null) page.watchLevels(on);
+	}
+
+	public static void setScreen(@Nullable TileScreen s) {
+		screen = s;
+	}
+
+	public static void loadTiles(@NonNull Shelf shelf) {
+		if (page != null) page.loadTiles(shelf);
+	}
+
+	public static void openTile(@NonNull String id) {
+		if (page != null) page.openTile(id);
+	}
+
+	public static void tiles(@NonNull Page p, @NonNull Shelf shelf, @NonNull List<Tile> tiles, boolean signedIn) {
+		if ((page == p) && (screen != null)) screen.onTiles(shelf, tiles, signedIn);
+	}
+
+	public static void picture(@NonNull Page p, @NonNull String key, @NonNull Bitmap b) {
+		if (page != p) return;
+		pictures.put(key, b);
+		if (screen != null) screen.onPicture(key);
+	}
+
+	@Nullable
+	public static Bitmap picture(@NonNull String key) {
+		return pictures.get(key);
+	}
+
+	public static void next() {
+		if (page != null) page.next();
+	}
+
+	public static void previous() {
+		if (page != null) page.previous();
 	}
 
 	public static void setCovered(boolean on) {

@@ -194,6 +194,9 @@
     <item name="cinema_music_key" type="id" />
     <item name="cinema_map_key" type="id" />
     <item name="cinema_voice_key" type="id" />
+    <item name="cinema_music" type="id" />
+    <item name="cinema_music_back" type="id" />
+    <item name="cinema_music_row" type="id" />
     <item name="cinema_road_layer" type="id" />
     <item name="cinema_note" type="id" />
     <item name="boreal_trip" type="id" />

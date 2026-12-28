@@ -37,6 +37,15 @@ public class DestinationTest {
 	}
 
 	@Test
+	public void aSuggestionHasANameAndAnAddress() {
+		assertEquals(List.of("Kentpark", "Eskişehir Yolu 7. Km, Çankaya/Ankara"),
+				List.of(Destination.title("Kentpark", "Kentpark, Eskişehir Yolu 7. Km, Çankaya/Ankara, Türkiye")));
+		assertEquals(List.of("Atatürk Blv. No:12", "Çankaya/Ankara"),
+				List.of(Destination.title("12", "Atatürk Blv. No:12, Çankaya/Ankara, Türkiye")));
+		assertEquals("Ulus", Destination.title(null, "Ulus")[0]);
+	}
+
+	@Test
 	public void distance() {
 		double km = Destination.km(39.92, 32.85, 41.01, 28.98);
 		assertTrue(String.valueOf(km), (km > 340) && (km < 360));

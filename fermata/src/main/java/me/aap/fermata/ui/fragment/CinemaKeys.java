@@ -21,7 +21,7 @@ import me.aap.fermata.R;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Labels;
 import me.aap.fermata.ui.fragment.CinemaPolicy.Source;
 
-/** The row of keys along the bottom of the car screen: what can be opened, the microphone, playback. */
+/** The row of keys along the bottom of the car screen: what can be opened, and playback. */
 @SuppressLint("ViewConstructor")
 final class CinemaKeys extends HorizontalScrollView {
 	private static final int KEY = 52;
@@ -34,7 +34,7 @@ final class CinemaKeys extends HorizontalScrollView {
 	private Labels labels = Labels.ALL;
 
 	CinemaKeys(Context ctx, Context words, int accent, Consumer<Source> select, Runnable onBack,
-			Runnable onVoice, Runnable onPlay) {
+			Runnable onPlay) {
 		super(ctx);
 		this.accent = accent;
 		setHorizontalScrollBarEnabled(false);
@@ -58,8 +58,6 @@ final class CinemaKeys extends HorizontalScrollView {
 		page(Source.BEIN, "beIN", R.drawable.boreal_ic_film, select);
 		key(Source.MAP, words.getString(R.string.cinema_map), R.drawable.boreal_ic_route, null, select)
 				.setId(R.id.cinema_map_key);
-		round(R.drawable.boreal_ic_mic, words.getString(R.string.cinema_speak), 0, onVoice)
-				.setId(R.id.cinema_voice_key);
 		play = round(R.drawable.play, words.getString(R.string.play), 0xFFF4F8F6, onPlay);
 		play.setImageTintList(ColorStateList.valueOf(0xFF07130E));
 		play.setVisibility(GONE);
@@ -144,8 +142,8 @@ final class CinemaKeys extends HorizontalScrollView {
 			}
 		}
 		int room = (getParent() instanceof View p) && (p.getParent() instanceof View screen) &&
-				(screen.getWidth() > 0) ? screen.getWidth() - dp(2 * 6 + 2 * 10) :
-				getResources().getDisplayMetrics().widthPixels - dp(2 * 6 + 2 * 10);
+				(screen.getWidth() > 0) ? screen.getWidth() - dp(2 * 6 + 10 + CinemaOverlay.SIDE) :
+				getResources().getDisplayMetrics().widthPixels - dp(2 * 6 + 10 + CinemaOverlay.SIDE);
 		labels = CinemaPolicy.labels(room, all, some);
 		for (LinearLayout key : keys.values()) paint(key);
 	}

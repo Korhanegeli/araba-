@@ -68,6 +68,8 @@ public final class RoadView extends FrameLayout {
 	public static final Pref<Supplier<String>> PLATE_TEXT = Pref.s("BOREAL_ROAD_PLATE_TEXT", "");
 	private static final String HOST = "appassets.androidplatform.net";
 	private static final String ROOT = "/assets/yol/";
+	/** The large microphone stands at the left of the speed, in dp. */
+	private static final int SIDE = 84;
 	private static final long TICK = 500L;
 	private static final long SOUND_TICK = 40L;
 	/** A hidden road is given up after this time; a page and its pictures need memory. */
@@ -322,6 +324,7 @@ public final class RoadView extends FrameLayout {
 			o.put("air", air);
 			o.put("speed", Math.round(kmh * 10) / 10.0);
 			o.put("known", speed.isKnown());
+			o.put("side", SIDE);
 			o.put("up", Math.round(raised / getResources().getDisplayMetrics().density));
 		} catch (JSONException ex) {
 			return;
