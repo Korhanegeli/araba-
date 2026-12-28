@@ -1,0 +1,92 @@
+name: Build one-file MOLA Boreal backup
+
+on:
+  push:
+    branches:
+      - backup/mola-boreal-2026-12-28
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  consolidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Download all assets from the verified backup release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="backup-mola-boreal-2026-12-28"
+          mkdir -p one-file-backup
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir one-file-backup
+
+          # Check all critical contents before creating the one-file archive.
+          required=(
+            "yazilimvar-design-araba-full-mirror.bundle"
+            "Korhanegeli-araba-full-mirror.bundle"
+            "Boreal-universal.apk"
+            "Boreal.apk"
+            "MOLA-2.2.2-Android13-reference.zip"
+            "MOLA-2.2.2-test-logs.zip"
+            "MOLA-Mobile-ARM32-candidate.zip"
+            "MOLA-Android29-diagnostics.zip"
+            "MOLA-Android33-diagnostics.zip"
+            "Boreal-build138-smoke-tests.zip"
+            "PROJECT-NOTES.md"
+            "MANIFEST.json"
+            "SHA256SUMS.txt"
+          )
+          for file in "${required[@]}"; do
+            test -s "one-file-backup/$file"
+          done
+
+          count="$(find one-file-backup -maxdepth 1 -type f | wc -l)"
+          echo "Release asset count: $count"
+          test "$count" -ge 29
+
+          cat > one-file-backup/START-HERE-TR.txt <<'EOF'
+          MOLA / BOREAL — TEK DOSYALIK TAM YEDEK
+          Tarih: 28 Aralık 2026
+
+          Bu arşiv, Korhanegeli/araba- GitHub deposundaki
+          backup-mola-boreal-2026-12-28 Release dosyalarının tamamını içerir.
+
+          İçerik:
+          - Yayıncı yazilimvar-design/araba- tam Git geçmişi bundle'ı
+          - Korhanegeli/araba- tam Git geçmişi bundle'ı
+          - En yeni Boreal build 138 ön sürüm APK'sı ve metadata'sı
+          - Son kararlı Boreal v2.2.3 APK'sı
+          - MOLA Android 13 emülatöründe doğrulanmış 2.2.2 referans paketi
+          - MOLA test günlükleri ve Android 29/33 uyumluluk paketleri
+          - Build 138 ekran görüntüsü / smoke test arşivi
+          - Manifest, proje notları, dosya listesi ve SHA-256 kontrolleri
+
+          ÖNEMLİ:
+          Build 138 ön sürümdür; fiziksel Renault Captur cihazında
+          doğrulanmış sayılmaz. MOLA 2.2.2 Android 13 paketi ayrı
+          referans olarak korunmuştur.
+
+          Kaynak kodu geçmişini geri yüklemek için .bundle dosyaları
+          Git ile kullanılabilir. Bu arşiv uygulama kurulum dosyası değildir.
+          EOF
+
+          (cd one-file-backup && sha256sum * > INNER-FILES-SHA256.txt)
+          zip -r -1 "$GITHUB_WORKSPACE/MOLA-BOREAL-TAM-YEDEK-2026-12-28.zip" one-file-backup
+          unzip -t "$GITHUB_WORKSPACE/MOLA-BOREAL-TAM-YEDEK-2026-12-28.zip"
+          sha256sum "$GITHUB_WORKSPACE/MOLA-BOREAL-TAM-YEDEK-2026-12-28.zip" > "$GITHUB_WORKSPACE/MOLA-BOREAL-TAM-YEDEK-2026-12-28.zip.sha256"
+          ls -lh "$GITHUB_WORKSPACE/MOLA-BOREAL-TAM-YEDEK-2026-12-28.zip"
+
+      - name: Upload the single archive to the backup release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload backup-mola-boreal-2026-12-28 \
+            MOLA-BOREAL-TAM-YEDEK-2026-12-28.zip \
+            MOLA-BOREAL-TAM-YEDEK-2026-12-28.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --clobber
