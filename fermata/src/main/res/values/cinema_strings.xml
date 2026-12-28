@@ -80,8 +80,8 @@
     <string name="boreal_tv_quality_auto_sub">by speed</string>
     <string name="boreal_gb_hour">%s GB/h</string>
     <string name="boreal_assistant_sub">Microphone, addresses, Gemini</string>
-    <string name="road_look">Car and speed</string>
-    <string name="road_look_sub">Gauge, colour, number plate</string>
+    <string name="road_look">Road, car and gauge</string>
+    <string name="road_look_sub">Scenery, gauge, colour, plate</string>
     <string name="road_gauge">Speed gauge</string>
     <string name="road_gauge_plain">Plain number</string>
     <string name="road_gauge_ruler">Ruler</string>

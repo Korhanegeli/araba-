@@ -801,7 +801,7 @@ def main():
     show('04-phone-home')
     # The second button opens the few settings that are left.
     tap(wait_for('interface-button', text=labels('strings.xml', 'interface_prefs')))
-    wait_for('interface-page', text=labels('cinema_strings.xml', 'road_scenery'))
+    wait_for('interface-page', text=labels('cinema_strings.xml', 'road_look'))
     wait_for('interface-themes', text=labels('cinema_strings.xml', 'boreal_theme_steppe'))
     show('04-interface-top')
     tap(wait_for('interface-quality', text={'720p'}))
@@ -819,6 +819,8 @@ def main():
     alive('interface page')
     # How the speed is shown, the colour of the car and its plate.
     tap(wait_for('interface-look', text=labels('cinema_strings.xml', 'road_look'), scroll=True))
+    tap(wait_for('look-scene', text=labels('cinema_strings.xml', 'road_scenery_coast')))
+    tap(wait_for('look-scene-auto', text=labels('cinema_strings.xml', 'boreal_tv_quality_auto')))
     tap(wait_for('look-gauge', text=labels('cinema_strings.xml', 'road_gauge_dial')))
     tap(wait_for('look-paint', text=labels('cinema_strings.xml', 'road_paint_red')))
     tap(wait_for('look-plate', text=labels('cinema_strings.xml', 'road_plate_own'), scroll=True))

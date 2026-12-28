@@ -39,7 +39,6 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityListener;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.fermata.ui.road.RoadLook;
-import me.aap.fermata.ui.road.RoadView;
 import me.aap.utils.collection.CollectionUtils;
 import me.aap.utils.function.IntSupplier;
 import me.aap.utils.misc.ChangeableCondition;
@@ -369,21 +368,13 @@ public class SettingsFragment extends MainActivityFragment
 				a.getLocalizedContext(requireContext())));
 		top.addView(o -> o.view = () -> new QualityPicker(requireContext(),
 				a.getLocalizedContext(requireContext())));
-		top.addListPref(o -> {
-			o.store = MainActivityPrefs.get();
-			o.pref = RoadView.SCENERY;
-			o.title = R.string.road_scenery;
-			o.icon = R.drawable.boreal_ic_road;
-			o.subtitle = R.string.string_format;
-			o.formatSubtitle = true;
-			o.values = new int[]{R.string.road_scenery_auto, R.string.road_scenery_street,
-					R.string.road_scenery_bridge, R.string.road_scenery_coast, R.string.road_scenery_forest};
-		});
 		PreferenceSet look = top.subSet(o -> {
 			o.title = R.string.road_look;
 			o.subtitle = R.string.road_look_sub;
 			o.icon = R.drawable.boreal_ic_car;
 		});
+		look.addView(o -> o.view = () -> RoadLook.scenes(requireContext(), words(a),
+				heading(a, R.string.road_scenery, R.drawable.boreal_ic_road)));
 		look.addView(o -> o.view = () -> RoadLook.gauges(requireContext(), words(a),
 				heading(a, R.string.road_gauge, R.drawable.boreal_ic_gauge)));
 		look.addView(o -> o.view = () -> RoadLook.paints(requireContext(), words(a),

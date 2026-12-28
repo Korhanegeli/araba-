@@ -29,6 +29,11 @@ import me.aap.utils.pref.PreferenceStore.Pref;
 
 /** The choices for the road of the car screen: how the speed is shown, the colour of the car, its plate. */
 public final class RoadLook extends LinearLayout {
+	/** In the order of {@link RoadPolicy.Land}: by the place, avenue, bridge, coast, forest. */
+	private static final int[] SCENE_PICTURES = {R.drawable.road_scene_auto, R.drawable.road_scene_street,
+			R.drawable.road_scene_bridge, R.drawable.road_scene_coast, R.drawable.road_scene_forest};
+	private static final int[] SCENE_NAMES = {R.string.boreal_tv_quality_auto, R.string.road_scenery_street,
+			R.string.road_scenery_bridge, R.string.road_scenery_coast, R.string.road_scenery_forest};
 	/** In the order of {@link RoadPolicy#GAUGES}. */
 	private static final int[] GAUGE_PICTURES = {R.drawable.road_gauge_plain, R.drawable.road_gauge_ruler,
 			R.drawable.road_gauge_dial, R.drawable.road_gauge_pair, R.drawable.road_gauge_wings,
@@ -52,9 +57,15 @@ public final class RoadLook extends LinearLayout {
 	}
 
 	/** @param words a context in the language of the app */
+	public static View scenes(Context ctx, Context words, TextView heading) {
+		RoadLook v = new RoadLook(ctx, words);
+		v.showPictures(heading, SCENE_PICTURES, SCENE_NAMES, 5, dp(ctx, 54), RoadView.SCENERY);
+		return v;
+	}
+
 	public static View gauges(Context ctx, Context words, TextView heading) {
 		RoadLook v = new RoadLook(ctx, words);
-		v.showGauges(heading);
+		v.showPictures(heading, GAUGE_PICTURES, GAUGE_NAMES, 3, dp(ctx, 62), RoadView.GAUGE);
 		return v;
 	}
 
@@ -70,16 +81,17 @@ public final class RoadLook extends LinearLayout {
 		return v;
 	}
 
-	private void showGauges(TextView heading) {
+	private void showPictures(TextView heading, int[] pictures, int[] names, int columns, int height,
+													 Pref<IntSupplier> pref) {
 		removeAllViews();
 		addView(heading);
-		int now = MainActivityPrefs.get().getIntPref(RoadView.GAUGE);
+		int now = MainActivityPrefs.get().getIntPref(pref);
 		LinearLayout row = null;
-		for (int i = 0; i < GAUGE_NAMES.length; i++) {
-			if (i % 3 == 0) row = row();
+		for (int i = 0; i < names.length; i++) {
+			if (i % columns == 0) row = row();
 			boolean selected = i == now;
 			ImageView picture = new ImageView(getContext());
-			picture.setImageResource(GAUGE_PICTURES[i]);
+			picture.setImageResource(pictures[i]);
 			picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
 			picture.setClipToOutline(true);
 			picture.setOutlineProvider(new ViewOutlineProvider() {
@@ -89,8 +101,8 @@ public final class RoadLook extends LinearLayout {
 				}
 			});
 			picture.setForeground(ring(12, selected));
-			row.addView(item(picture, dp(62), i, GAUGE_NAMES[i], selected, RoadView.GAUGE,
-					() -> showGauges(heading)), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1F));
+			row.addView(item(picture, height, i, names[i], selected, pref,
+					() -> showPictures(heading, pictures, names, columns, height, pref)), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1F));
 		}
 	}
 
@@ -242,6 +254,10 @@ public final class RoadLook extends LinearLayout {
 	}
 
 	private int dp(int value) {
-		return Math.round(value * getResources().getDisplayMetrics().density);
+		return dp(getContext(), value);
+	}
+
+	private static int dp(Context ctx, int value) {
+		return Math.round(value * ctx.getResources().getDisplayMetrics().density);
 	}
 }

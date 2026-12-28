@@ -113,7 +113,7 @@
   `roadOf` in `core.js` gives the avenue its own width and lane. One car for all roads: `car_b_day/night`, `tail_b` (lamps),
   `roof_b` (open glass roof), `paint_mask`; `dress` paints colour, plate and the word BOREAL (no Renault logo). The roof is open
   by day under a clear sky and closes by itself otherwise (`V.sunny`, `S.open`). Six gauges in `gauges.js` (his own drawing).
-  Chosen on the phone under Arayüz, "Araba ve gösterge" (`RoadLook`; `RoadView.GAUGE/PAINT/PLATE/PLATE_TEXT`, names in `RoadPolicy`).
+  Chosen on the phone under Arayüz, "Yol, araba ve gösterge" (`RoadLook`, pictures to touch, no drop-down lists: he dislikes them; `RoadView.GAUGE/PAINT/PLATE/PLATE_TEXT`, names in `RoadPolicy`).
   His own plate text stays on the phone, never in the repo. Compass: `DriveGuard.bearing`.
 - **Radio:** key "Radyo" lists `tv/radyo.m3u` (packed in the APK, refreshed once a day from `boreal`,
   `ReadyStations`; a station is known by its name) over the road, a station plays over the road with its

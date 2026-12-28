@@ -80,8 +80,8 @@
     <string name="boreal_tv_quality_auto_sub">hıza göre</string>
     <string name="boreal_gb_hour">%s GB/sa</string>
     <string name="boreal_assistant_sub">Mikrofon, adresler, Gemini</string>
-    <string name="road_look">Araba ve gösterge</string>
-    <string name="road_look_sub">Hız göstergesi, renk, plaka</string>
+    <string name="road_look">Yol, araba ve gösterge</string>
+    <string name="road_look_sub">Manzara, hız göstergesi, renk, plaka</string>
     <string name="road_gauge">Hız göstergesi</string>
     <string name="road_gauge_plain">Sade sayı</string>
     <string name="road_gauge_ruler">Altta cetvel</string>

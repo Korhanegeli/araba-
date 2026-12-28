@@ -24,7 +24,7 @@ public class SettingsMenuContractTest {
 		String source = source("SettingsFragment.java");
 		String shown = source.substring(source.indexOf("top = set.subSet("), source.indexOf("// Hidden from here on."));
 		assertTrue(shown.contains("new ThemePicker("));
-		assertTrue(shown.contains("RoadView.SCENERY"));
+		assertTrue(shown.contains("RoadLook.scenes("));
 		assertTrue(shown.contains("RoadLook.gauges("));
 		assertTrue(shown.contains("RoadLook.paints("));
 		assertTrue(shown.contains("RoadLook.plate("));
