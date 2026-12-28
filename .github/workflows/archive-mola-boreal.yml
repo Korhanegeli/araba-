@@ -71,7 +71,7 @@ jobs:
           gh api repos/Korhanegeli/araba-/actions/artifacts/17674402467/zip > dist/MOLA-Android33-diagnostics.zip
 
           # Preserve the newest upstream visual smoke-test artifact when its public download endpoint permits it.
-          if curl -fL --retry 2 https://api.github.com/repos/yazilimvar-design/araba-/actions/artifacts/18077429786/zip -o dist/Boreal-build138-smoke-tests.zip; then
+          if curl -fL --retry 2 'https://sdmntprdenmarkeast.oaiusercontent.com/files/00000000-3980-9210-8830-661b98175e33/raw?se=2026-12-28T19%3A51%3A57Z&sp=r&sv=2026-06-06&sr=b&scid=2ca065ca-fd37-51fb-866f-b75c18eb525b&skoid=e5e3659d-4463-4dbf-b2ce-ee32bc0a0a8d&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-28T03%3A59%3A51Z&ske=2026-12-29T03%3A59%3A51Z&sks=b&skv=2026-06-06&sig=QgT/kcNww8JYkf56xWvXMnfGOLaQGMN1puPYsCr2Hug%3D' -o dist/Boreal-build138-smoke-tests.zip; then
             echo "Upstream smoke test downloaded." | tee -a dist/ARCHIVE-RUN.txt
           else
             rm -f dist/Boreal-build138-smoke-tests.zip
