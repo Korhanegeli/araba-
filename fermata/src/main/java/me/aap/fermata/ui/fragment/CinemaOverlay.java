@@ -52,7 +52,7 @@ import me.aap.fermata.ui.voice.CarSpeech;
  * the bottom and a list on the left. Both step aside and come back on touch. The road is the only
  * picture of its own; the driving cover in {@code drive/} keeps deciding whether a video may be seen.
  * While a music page plays, the road is drawn over the page. What was said to the microphone and the
- * answer to it stand in a small strip at the top.
+ * answer to it stand in a small strip at the top right.
  */
 @SuppressLint("ViewConstructor")
 public final class CinemaOverlay extends FrameLayout
@@ -140,8 +140,7 @@ public final class CinemaOverlay extends FrameLayout
 		String said = ((i != null) && i.getBooleanExtra("boreal_car_preview", false)) ?
 				i.getStringExtra("boreal_say") : null;
 		if (said != null) {
-			new Handler(Looper.getMainLooper()).postDelayed(() -> overlay.onHeard(List.of(said), effect -> {
-			}), 12_000L);
+			new Handler(Looper.getMainLooper()).postDelayed(() -> activity.submitAssistantText(said), 12_000L);
 		}
 		return overlay;
 	}
@@ -233,17 +232,18 @@ public final class CinemaOverlay extends FrameLayout
 			if ((b - t) != (ob - ot)) post(this::place);
 		});
 
-		note = CinemaMenu.text(ctx, 20, Typeface.NORMAL);
+		note = CinemaMenu.text(ctx, 19, Typeface.NORMAL);
 		note.setId(R.id.cinema_note);
-		note.setMaxLines(4);
+		note.setMaxLines(6);
 		note.setGravity(Gravity.CENTER_VERTICAL);
 		note.setPadding(dp(22), dp(13), dp(24), dp(13));
 		note.setCompoundDrawablePadding(dp(12));
 		note.setBackground(CinemaMenu.panel(ctx, 26));
 		note.setVisibility(GONE);
 		LayoutParams np = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
-				Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-		np.setMargins(dp(24), dp(14), dp(24), 0);
+				Gravity.TOP | Gravity.END);
+		// Right of the song, and away from the round button that Android Auto may keep in this corner.
+		np.setMargins(dp(24), dp(14), dp(20) + activity.getAppActivity().getCarHostEndInset(), 0);
 		addView(note, np);
 
 		activity.addBroadcastListener(this,
@@ -327,7 +327,7 @@ public final class CinemaOverlay extends FrameLayout
 		if (show) {
 			note.setText(text);
 			note.setCompoundDrawablesRelative(null, null, null, null);
-			note.setMaxWidth(Math.max(dp(240), Math.round(getWidth() * 0.72F)));
+			note.setMaxWidth(Math.max(dp(240), Math.round(getWidth() * 0.44F)));
 			handler.postDelayed(hideNote, time);
 		}
 		note.setOnClickListener(v -> {

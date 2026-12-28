@@ -426,10 +426,22 @@ def spoken():
     wait_shown('said-route', 'cinema_note', True, 20)
     show('32-said-route')
     alive('spoken route')
+    # The clock needs no internet, a real question needs the owner's own key.
+    for said, wanted in (("'saat kaç'", 'Saat '), ("'Türkiyenin en yüksek dağı hangisi'", 'Gemini')):
+        start('--es', 'boreal_road', 'off', '--es', 'boreal_say', said)
+        deadline = time.time() + 25
+        while time.time() < deadline and not shown(wanted):
+            time.sleep(0.5)
+        show('32-asked-' + wanted.strip().lower())
+        assert shown(wanted) or 'gemini' in wanted.lower() and is_shown('cinema_note'), f'no answer to {said}'
     start('--es', 'boreal_road', 'off')
     car_tap('car-map-key', lambda: shown('Kızılay') or find(nodes(), text=labels(
         'cinema_strings.xml', 'cinema_where')) is not None, 3, ident='cinema_map_key')
     show('33-car-places')
+    # Stations that were opened often come first.
+    car_tap('car-habit', lambda: find(nodes(), text=labels('cinema_strings.xml', 'cinema_habit')) is not None, 5,
+            ident='cinema_radio_key')
+    show('33-car-habits')
     tap(car_wait('car-voice-key', ident='cinema_voice_key'))
     time.sleep(2)
     show('34-car-microphone')

@@ -38,7 +38,8 @@ import me.aap.utils.app.App;
 
 /** Small pictures of the phone home, one per theme; a touch chooses it for the phone and the car. */
 final class ThemePicker extends LinearLayout {
-	private static final int[] TILES = {0xFF17563F, 0xFF7A2623, 0xFF6E1A3A, 0xFF1C4A7A};
+	private static final int[] TILES = {0xFF17563F, 0xFF7A2623, 0xFF6E1A3A, 0xFF1C4A7A, 0xFF5C3A12,
+			0xFF45206A};
 	private static final Map<BorealTheme, Bitmap> pictures = new EnumMap<>(BorealTheme.class);
 
 	/** @param words a context in the language of the app */
@@ -122,7 +123,7 @@ final class ThemePicker extends LinearLayout {
 		return Math.round(value * getResources().getDisplayMetrics().density);
 	}
 
-	/** The phone home in small: picture, button, four tiles. */
+	/** The phone home in small: picture, button, six tiles. */
 	private static final class Phone extends Drawable {
 		private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint photo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -185,7 +186,8 @@ final class ThemePicker extends LinearLayout {
 			fill(canvas, b.right - gap - h * .07F, y + h * .03F, h * .025F, h * .025F, h * .0125F, accent);
 			y += h * .115F;
 			float tw = (w - 3 * gap) / 2;
-			float th = (b.bottom - h * .10F - y - gap * .7F) / 2;
+			int rows = TILES.length / 2;
+			float th = (b.bottom - h * .10F - y - (rows - 1) * gap * .7F) / rows;
 			for (int i = 0; i < TILES.length; i++) {
 				fill(canvas, b.left + gap + (i % 2) * (tw + gap), y + (i / 2) * (th + gap * .7F), tw, th,
 						5 * density, TILES[i]);

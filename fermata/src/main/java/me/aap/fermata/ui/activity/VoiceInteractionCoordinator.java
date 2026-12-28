@@ -80,6 +80,10 @@ final class VoiceInteractionCoordinator {
 		transactionTimeout.cancel();
 		voiceSession.clear();
 		List<String> results = assistant.prepare(List.of(text));
+		if ((activity.getCinema() != null) && !results.isEmpty()) {
+			onHeardInCar(activity.getCinema(), results, 0L);
+			return true;
+		}
 		if (assistant.intercept(results, true)) return true;
 		if (results.isEmpty()) return false;
 		VoiceIntent intent = VoiceIntentParser.parse(results.get(0),
