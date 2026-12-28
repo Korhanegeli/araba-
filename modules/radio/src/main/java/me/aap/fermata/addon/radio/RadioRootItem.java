@@ -88,11 +88,8 @@ public class RadioRootItem extends ExtRoot implements RadioItem {
 			items.add(new RadioReadyFolder(this, group));
 		}
 		for (RadioSource source : sources) items.add(new RadioSourceItem(this, source));
+		// The groups by kind of music and all Turkish stations; the world's directory only made the list long.
 		items.add(turkey());
-		items.add(RadioStationFolder.popular(this));
-		items.add(RadioStationFolder.topVoted(this));
-		items.add(RadioDirectoryFolder.countries(this));
-		items.add(RadioDirectoryFolder.tags(this));
 		return items;
 	}
 

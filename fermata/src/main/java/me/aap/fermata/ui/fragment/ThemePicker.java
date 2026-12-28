@@ -101,8 +101,9 @@ final class ThemePicker extends LinearLayout {
 		name.setText(words.getText(theme.title));
 		name.setTextSize(11);
 		name.setGravity(Gravity.CENTER);
-		name.setSingleLine(true);
-		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(name, 8, 11, 1,
+		// Not setSingleLine: such a text is cut instead of made smaller.
+		name.setMaxLines(1);
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(name, 7, 11, 1,
 				android.util.TypedValue.COMPLEX_UNIT_SP);
 		name.setPadding(0, dp(3), 0, 0);
 		name.setTypeface(Typeface.create("sans-serif-medium", selected ? Typeface.BOLD : Typeface.NORMAL));

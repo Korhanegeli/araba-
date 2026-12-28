@@ -61,7 +61,8 @@ int house(float f){ return f < .2616 ? 0 : f < .4987 ? 1 : f < .7540 ? 2 : 3; }
 vec3 paintOf(float id){ return mix(vec3(.93, .98, 1.05), vec3(1.07, 1.00, .92), hash(vec2(id, 3.))) * mix(.88, 1.08, hash(vec2(id, 8.))); }
 vec3 airOf(vec3 o, float z){ return mix(o * wtint, haze, (1. - exp(-pow(z / D, 1.25))) * .96) + vec3(.5, .58, .72) * flash * .10; }
 vec4 houses(vec2 px, float blur){
-	float cx = clamp(px.x, 0., 1279.) / 4.; vec2 iz = mix(texelFetch(sides, ivec2(clamp(int(cx), 0, 319), 0), 0).rg, texelFetch(sides, ivec2(clamp(int(cx) + 1, 0, 319), 0), 0).rg, fract(cx)); int side = px.x < 640. + shift.x ? 0 : 1; float q = side == 0 ? iz.r : iz.g, dir = side == 0 ? 1. : -1.; if (q < .0034) return vec4(0.);
+	float cx = clamp(px.x, 0., 1279.) / 4.; vec2 iz = mix(texelFetch(sides, ivec2(clamp(int(cx), 0, 319), 0), 0).rg, texelFetch(sides, ivec2(clamp(int(cx) + 1, 0, 319), 0), 0).rg, fract(cx)); int side = iz.r > iz.g ? 0 : 1; // in a bend the outer houses reach across the middle
+	 float q = side == 0 ? iz.r : iz.g, dir = side == 0 ? 1. : -1.; if (q < .0034) return vec4(0.);
 	float z = 1. / q, away = side == 0 ? 18.23 : 14.97, h = CAM - (px.y - yh) * z / F; if (h < -.03 || h > 25.) return vec4(0.); float run = (side == 0 ? posw + z + 17. : 11850. - posw - z) / LONG, rep = floor(run), f0 = run - rep, m = mod(rep, 2.) > .5 ? 1. : 0., f = m > .5 ? 1. - f0 : f0; int hs = house(f); float id = float(hs) + rep * 4. + float(side) * 977.;
 	float px1 = 1280. / res.x, along = min(z * z / (F * away) * px1 + speed * .011, 14.) / LONG; vec2 T = vec2(max(h, .02) / 26., f), dx = vec2(z / F / 26. * px1 * .8 * blur, 0.), dy = vec2(0., along);
 	vec4 c = vec4(0.); for (int k = 0; k < 5; k++) c += textureGrad(wall, T + dy * ((float(k) + hash(gl_FragCoord.xy + float(k))) / 5. - .5), dx, dy / 4. * blur); c /= 5.; vec3 o = c.rgb; float solid = smoothstep(.10, .42, c.a), lit = clamp((c.a - .52) * 2.2, 0., 1.);

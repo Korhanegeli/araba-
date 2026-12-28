@@ -115,6 +115,11 @@
   by day under a clear sky and closes by itself otherwise (`V.sunny`, `S.open`). Six gauges in `gauges.js` (his own drawing).
   Chosen on the phone under Arayüz, "Yol, araba ve gösterge" (`RoadLook`, pictures to touch, no drop-down lists: he dislikes them; `RoadView.GAUGE/PAINT/PLATE/PLATE_TEXT`, names in `RoadPolicy`).
   His own plate text stays on the phone, never in the repo. Compass: `DriveGuard.bearing`.
+- **The car reacts like the real one (his wish, 28 Dec 2026, all from GPS, about 1 s late):** `launch` in `scene.js`: hard start (over 2.6 m/s²
+  below 26 km/h) spins the wheels with smoke and tyre marks, a full braking dives and flashes the lamps, the change of
+  `bearing` bends the road and leans the body. Stations are grouped by kind of music in `tv/radyo.m3u`.
+- **Before a release open EVERY phone page and every list in his size** (560x1244 at 240 dpi, dark and light theme): he found a cut
+  bottom menu and an ugly drop-down list himself and was angry ("Tasarım ajanı uyuyor mu").
 - **Radio:** key "Radyo" lists `tv/radyo.m3u` (packed in the APK, refreshed once a day from `boreal`,
   `ReadyStations`; a station is known by its name) over the road, a station plays over the road with its
   name, lights follow its sound (`SoundBands`, fed by `SoundTap` in `ExoPlayerEngine`; the sink is about a

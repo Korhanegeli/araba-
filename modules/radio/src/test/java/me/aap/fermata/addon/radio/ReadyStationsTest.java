@@ -43,7 +43,7 @@ public class ReadyStationsTest {
 		try (Reader in = Files.newBufferedReader(file.toPath())) {
 			List<Station> all = ReadyStations.parse(in);
 			assertTrue("stations: " + all.size(), all.size() >= 50);
-			assertEquals("Müzik", ReadyStations.groups(all).keySet().iterator().next());
+			assertEquals("Türkçe pop", ReadyStations.groups(all).keySet().iterator().next());
 			for (String name : new String[]{"Kral FM", "Power Türk", "TRT FM", "NTV Radyo", "TRT Türkü"}) {
 				assertNotNull(name, ReadyStations.find(all, name));
 			}

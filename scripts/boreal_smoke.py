@@ -232,9 +232,9 @@ def road():
     assert colours() > 60, 'the road is not drawn'
     alive('road')
     radio = {'text': labels('strings.xml', 'addon_name_radio')}
-    car_tap('car-radio-key', lambda: find(nodes(), text={'Kral FM'}) is not None, 1, **radio)
+    car_tap('car-radio-key', lambda: find(nodes(), text={'Power Türk'}) is not None, 1, **radio)
     playing = False
-    for name in ('Kral FM', 'Power Türk', 'Süper FM', 'Best FM'):
+    for name in ('Power Türk', 'Süper FM', 'Kral Pop', 'Best FM'):
         tap(car_wait('car-station', text={name}))
         deadline = time.time() + 30
         while time.time() < deadline and not playing:
@@ -378,7 +378,7 @@ def car_screen():
     # The radio is one touch away while the car drives.
     car_tap('car-speed-radio', lambda: not is_shown('drive_cover') and is_shown('cinema_menu'),
             text=labels('strings.xml', 'addon_name_radio'))
-    car_tap('car-speed-station', is_playing, 30, text={'Power Türk', 'Kral FM', 'Süper FM'})
+    car_tap('car-speed-station', is_playing, 30, text={'Power Türk', 'Süper FM', 'Best FM'})
     wait_shown('car-speed-radio-alone', 'cinema_bar', False, 60)
     time.sleep(3)
     show('14-car-speed-radio')
@@ -520,10 +520,10 @@ def music():
         car.on = False
         alive('music')
         # A station takes over from the page.
-        car_tap('music-radio-key', lambda: find(nodes(), text={'Kral FM'}) is not None, 1,
+        car_tap('music-radio-key', lambda: find(nodes(), text={'Power Türk'}) is not None, 1,
                 text=labels('strings.xml', 'addon_name_radio'))
-        tap(car_wait('music-station', text={'Kral FM'}))
-        wait_session('music-to-radio', 'Kral FM')
+        tap(car_wait('music-station', text={'Power Türk'}))
+        wait_session('music-to-radio', 'Power Türk')
         alive('music to radio')
     finally:
         page.close()
@@ -559,9 +559,9 @@ def moving_road():
     time.sleep(20)
     start('--es', 'boreal_road', 'slow')
     time.sleep(20)
-    car_tap('road-radio-key', lambda: find(nodes(), text={'Kral FM'}) is not None, 1,
+    car_tap('road-radio-key', lambda: find(nodes(), text={'Power Türk'}) is not None, 1,
             text=labels('strings.xml', 'addon_name_radio'))
-    car_tap('road-station', is_playing, 30, text={'Kral FM', 'Power Türk'})
+    car_tap('road-station', is_playing, 30, text={'Power Türk', 'Süper FM'})
     wait_shown('road-alone', 'cinema_bar', False, 60)
     time.sleep(10)
     show('20-road-radio')
@@ -607,7 +607,7 @@ def offline_channels():
     time.sleep(4)
     car_wait('offline-channel', text={'2. ATV', 'ATV'})
     show('19-car-offline')
-    car_tap('offline-radio', lambda: find(nodes(), text={'Kral FM'}) is not None, 1,
+    car_tap('offline-radio', lambda: find(nodes(), text={'Power Türk'}) is not None, 1,
             text=labels('strings.xml', 'addon_name_radio'))
     alive('offline channels')
     adb('shell', 'wm', 'size', 'reset')

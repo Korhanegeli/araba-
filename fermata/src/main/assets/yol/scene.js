@@ -5,8 +5,8 @@ const BEAMS = { forest: [beamOf('#7dffb8'), beamOf('#7de9ff')], coast: [beamOf('
 // Colours of the music: of the landscape, or two that the app takes from the theme or the cover of the song.
 const TONES = { forest: ['#5dffb0', '#58c8ff'], coast: ['#ffb052', '#ff6f91'], city: ['#ff8a5c', '#5ff0da'], street: ['#ff9d4d', '#c86bff'] }, BEAM2 = {};
 const toneOf = (land, own) => { const c = own || TONES[land], k = c.join(); if (S.toneKey !== k) { S.toneKey = k; S.goal = c.map(h => rgb(h).map(v => (v / 255) ** 1.5)); const K = Object.keys(BEAM2); if (!BEAM2[k]) { if (K.length > 5) delete BEAM2[K[0]]; BEAM2[k] = c.map(h => ({ beam: beamOf(h), glow: glow(h, .34), cap: css(blend(h, '#ffffff', .45)) })); } S.lights = BEAM2[k]; } };
-const S = { spin: 0, want: 0, wantAt: 0, marks: [], smoke: [], open: 0, dial: 'plain', bearing: 0, slide: 0, near: 0, waves: [], slow: .2, rest: 0, turn: 0, caps: new Float32Array(24), tone: [[1, .5, .3], [.6, .3, 1]], goal: null, lights: null, toneKey: '', own: null, halt: 1, left: 0, up: 0, heard: null, known: 1, t: 0, sky: 40, pos: 0, v: 0, shown: 0, acc: 0, brake: 1, calm: 0, gauge: 0, go: 0, keys: 0, music: 0, flash: 0, hit: 0, bolt: null, next: 3, bands: new Float32Array(24).fill(.2), bass: .2, cam: 0, dist: 6.5, puffs: [], sprays: [], wipe: 0 };
-const BEND = .34, bend = s => BEND * (.0010 * Math.sin(s * .0071) + .0008 * Math.sin(s * .0137 + 1.3)), heading = s => BEND * (-.0010 / .0071 * Math.cos(s * .0071) - .0008 / .0137 * Math.cos(s * .0137 + 1.3));
+const S = { seen: -1, seenAt: 0, curve: 0, yaw: 0, slam: 0, slamAt: 0, spin: 0, want: 0, wantAt: 0, marks: [], smoke: [], open: 0, dial: 'plain', bearing: 0, slide: 0, near: 0, waves: [], slow: .2, rest: 0, turn: 0, caps: new Float32Array(24), tone: [[1, .5, .3], [.6, .3, 1]], goal: null, lights: null, toneKey: '', own: null, halt: 1, left: 0, up: 0, heard: null, known: 1, t: 0, sky: 40, pos: 0, v: 0, shown: 0, acc: 0, brake: 1, calm: 0, gauge: 0, go: 0, keys: 0, music: 0, flash: 0, hit: 0, bolt: null, next: 3, bands: new Float32Array(24).fill(.2), bass: .2, cam: 0, dist: 6.5, puffs: [], sprays: [], wipe: 0 };
+const BEND = .34, bend = s => S.curve + BEND * (.0010 * Math.sin(s * .0071) + .0008 * Math.sin(s * .0137 + 1.3)), heading = s => BEND * (-.0010 / .0071 * Math.cos(s * .0071) - .0008 / .0137 * Math.cos(s * .0137 + 1.3));
 const hill = s => 1.15 * Math.sin(s * .0113) + .5 * Math.sin(s * .0231 + 2), slope = s => 1.15 * .0113 * Math.cos(s * .0113) + .5 * .0231 * Math.cos(s * .0231 + 2);
 
 // Every beat sends a ring of light over the road. While the car drives fast there are fewer and softer ones.
@@ -38,7 +38,11 @@ const listen = (dt, on) => {
 // A hard start: the wheels spin, smoke and leave black lines. Told from two speeds of the GPS, one second apart.
 const START = { below: 26, hard: 2.6, jump: 7.5 };
 const launch = (dt, v, E) => {
-	if (v !== S.want) { const g = (v - S.want) / 3.6 / clamp(S.t - S.wantAt, .5, 1.2); if (S.known && S.want < START.below && g > START.hard && g < START.jump) S.spin = 1; else if (g < .8) S.spin = Math.min(S.spin, .25); S.want = v; S.wantAt = S.t; }
+	if (v !== S.want) { const g = (v - S.want) / 3.6 / clamp(S.t - S.wantAt, .5, 1.2); if (g < -5 && S.known && S.want > 25) S.slam = 1.6; if (S.known && S.want < START.below && g > START.hard && g < START.jump) S.spin = 1; else if (g < .8) S.spin = Math.min(S.spin, .25); S.want = v; S.wantAt = S.t; }
+	// A full braking: the nose dives and shivers, the lamps flash like those of a real car.
+	S.slam = Math.max(0, S.slam - dt); if (S.slam > 0) { S.brake = 1; RIDE.vp += (-1.5 + Math.sin(S.t * 62) * 1.6) * dt; }
+	// A real bend: the road curves the same way and the body leans outwards.
+	const rate = S.v > 7 ? clamp(S.yaw, -28, 28) : 0; S.curve += (clamp(rate * .0174 / Math.max(S.v / 3.6, 5) * .11, -.0021, .0021) - S.curve) * Math.min(1, dt * 1.7); RIDE.vr -= clamp(rate * S.v / 700, -.8, .8) * 6.2 * dt;
 	S.spin = Math.max(0, S.spin - dt / 1.5); const on = S.spin > .05, k = S.spin, soft1 = E.wet || E.snow, last = S.marks[0];
 	if (on) {
 		RIDE.vs += Math.cos(S.t * 8.5) * 2.6 * k * dt; RIDE.vr += Math.cos(S.t * 8.5) * .5 * k * dt; RIDE.vp += 1.5 * k * dt;
@@ -133,7 +137,7 @@ const VIGN = layer(320, 180, g => { const r = g.createRadialGradient(160, 96, 70
 const UNDER = layer(536, 118, g => { g.filter = 'blur(9px)'; g.fillStyle = 'rgba(8,9,11,.95)'; g.beginPath(); g.ellipse(268, 52, 228, 26, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(8,9,11,.5)'; g.beginPath(); g.ellipse(268, 62, 236, 40, 0, 0, TAU); g.fill(); });
 
 const car = (g, V) => {
-	const E = V.E, t = S.t, C = V.carK, P = V.parts || (V.parts = partsOf(V.car, V.kind)), Q = P.Q, z = S.dist, k = bend(S.pos + 12), [cx0, cy, p] = at(z, LANE + S.slide), cx = cx0 - k * 5200 * clamp(S.v / 60), im = V.car, q = p / C.s, w = im.width * q, h = im.height * q, X = cx - C.x * q, Y = cy - C.y * q, u = p / 100, stop = S.brake, tail = V.dark ? .25 + .6 * E.lamps : 0, R = RIDE;
+	const E = V.E, t = S.t, C = V.carK, P = V.parts || (V.parts = partsOf(V.car, V.kind)), Q = P.Q, z = S.dist, k = bend(S.pos + 12), [cx0, cy, p] = at(z, LANE + S.slide), cx = cx0 - k * 5200 * clamp(S.v / 60), im = V.car, q = p / C.s, w = im.width * q, h = im.height * q, X = cx - C.x * q, Y = cy - C.y * q, u = p / 100, stop = S.brake * (S.slam > 0 ? .35 + .65 * (Math.sin(t * 30) > 0) : 1), tail = V.dark ? .25 + .6 * E.lamps : 0, R = RIDE;
 	const up = (R.h - R.p * 1.35) * p - (S.v > 1 ? 0 : Math.sin(t * 27) * .10), nod = R.p * 2.1 * p, on = S.music * mix(1, .8, S.calm), neon = S.music > .02 && S.lights;
 	if (V.shadow) { const s = V.shadowK; g.globalAlpha = s.a; g.drawImage(V.shadow, cx + s.x * p, cy + s.y * p, s.w * p, s.h * p); g.globalAlpha = 1; }
 	g.globalAlpha = (E.wet ? .72 : V.shadow ? .5 : .9) * (1 - .45 * S.music) * clamp(1 - R.h * 2.2); g.drawImage(UNDER, cx - 1.26 * p, cy - .27 * p, 2.52 * p, .555 * p); g.globalAlpha = 1;

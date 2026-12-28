@@ -25,7 +25,7 @@
 		// A hitch at the start must not cost the sharp picture for good.
 		else if (quality < 1 && raised < 3 && slow < .02 && ++good > 450) { quality = Math.min(1, quality + .16); good = 0; raised++; size(); }
 		if (now - heardAt > 600) S.heard = null; S.known = want.known ? 1 : 0; S.left = wide / pw * W; S.up += ((want.up + high) / pw * W - S.up) * Math.min(1, dt * 7);
-		S.own = want.tone; S.dial = want.dial; S.bearing += (((want.bearing - S.bearing) % 360 + 540) % 360 - 180) * Math.min(1, dt * 2.5); step(dt, want.speed, !!want.now, V); for (const c of TRAFFIC) { c.s -= c.v * dt; if (c.s - S.pos < -8 || c.s - S.pos > 420) c.s = S.pos + 250 + rnd(S.t, c.c) * 150; }
+		if (want.bearing !== S.seen) { const d = ((want.bearing - S.seen) % 360 + 540) % 360 - 180; S.yaw = S.v > 7 && S.seen >= 0 ? d / clamp(S.t - S.seenAt, .5, 1.5) : 0; S.seen = want.bearing; S.seenAt = S.t; } else if (S.t - S.seenAt > 1.6) S.yaw = 0; S.own = want.tone; S.dial = want.dial; S.bearing += (((want.bearing - S.bearing) % 360 + 540) % 360 - 180) * Math.min(1, dt * 2.5); step(dt, want.speed, !!want.now, V); for (const c of TRAFFIC) { c.s -= c.v * dt; if (c.s - S.pos < -8 || c.s - S.pos > 420) c.s = S.pos + 250 + rnd(S.t, c.c) * 150; }
 		g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); draw(g, V); ph.draw(V, S, ox, oy); card.move();
 		if (cross > 0) { cross = Math.max(0, cross - dt * 1.2); old.style.opacity = soft(0, 1, cross); if (!cross) old.width = old.height = 1; }
 		if (!shown) { shown = true; $('box').classList.add('on'); host.ready(); }
