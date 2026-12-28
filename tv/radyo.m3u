@@ -2,108 +2,108 @@
 # Boreal: the free live radio streams of the Turkish stations themselves, all played on 27 Dec 2026.
 # The app reads this file from the "boreal" branch once a day, so a changed address is corrected here
 # without a new app. A station is known by its name: keep the name when only the address changes.
-#EXTINF:-1 group-title="Müzik",Kral FM
-https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8
-#EXTINF:-1 group-title="Müzik",Power Türk
+#EXTINF:-1 group-title="Türkçe pop",Power Türk
 https://listen.powerapp.com.tr/powerturk/mpeg/icecast.audio
-#EXTINF:-1 group-title="Müzik",Süper FM
+#EXTINF:-1 group-title="Türkçe pop",Süper FM
 https://playerservices.streamtheworld.com/api/livestream-redirect/SUPER_FM_SC
-#EXTINF:-1 group-title="Müzik",Joy Türk
-https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC
-#EXTINF:-1 group-title="Müzik",Metro FM
-https://playerservices.streamtheworld.com/api/livestream-redirect/METRO_FM_SC
-#EXTINF:-1 group-title="Müzik",Best FM
-https://ssldyg.radyotvonline.com/best/bestfm.stream/playlist.m3u8
-#EXTINF:-1 group-title="Müzik",Alem FM
-https://turkmedya.radyotvonline.net/alemfmaac
-#EXTINF:-1 group-title="Müzik",SlowTürk
-https://stream.radyotvonline.net/hls/play/slowturk.m3u8
-#EXTINF:-1 group-title="Müzik",Radyo D
-https://moondigitaledge2.radyotvonline.net/radyod/playlist.m3u8
-#EXTINF:-1 group-title="Müzik",Kral Pop
+#EXTINF:-1 group-title="Türkçe pop",Kral Pop
 https://ssldyg.radyotvonline.com/smil/smil:kralpop.smil/playlist.m3u8
-#EXTINF:-1 group-title="Müzik",Radyo Fenomen
-https://live.radyofenomen.com/fenomen/128/icecast.audio
-#EXTINF:-1 group-title="Müzik",Fenomen Türk
+#EXTINF:-1 group-title="Türkçe pop",Best FM
+https://ssldyg.radyotvonline.com/best/bestfm.stream/playlist.m3u8
+#EXTINF:-1 group-title="Türkçe pop",Alem FM
+https://turkmedya.radyotvonline.net/alemfmaac
+#EXTINF:-1 group-title="Türkçe pop",Radyo D
+https://moondigitaledge2.radyotvonline.net/radyod/playlist.m3u8
+#EXTINF:-1 group-title="Türkçe pop",Fenomen Türk
 https://live.radyofenomen.com/fenomenturk/128/icecast.audio
-#EXTINF:-1 group-title="Müzik",Show Radyo
+#EXTINF:-1 group-title="Türkçe pop",Show Radyo
 https://showradyo.radyotvonline.net/showradyoaac/
-#EXTINF:-1 group-title="Müzik",Pal FM
+#EXTINF:-1 group-title="Türkçe pop",Pal FM
 https://ssl4.radyotvonline.com/radyohome/palfmhome.stream/playlist.m3u8
-#EXTINF:-1 group-title="Müzik",Pal Station
-https://moondigitaledge.radyotvonline.net/palstation/playlist.m3u8
-#EXTINF:-1 group-title="Müzik",Radyo Viva
+#EXTINF:-1 group-title="Türkçe pop",Radyo Viva
 https://edge1.radyotvonline.net/shoutcast/play/radyoviva
-#EXTINF:-1 group-title="Müzik",Kafa Radyo
-https://moondigitalmaster.radyotvonline.net/kafaradyo/playlist.m3u8
-#EXTINF:-1 group-title="Müzik",TRT FM
+#EXTINF:-1 group-title="Türkçe pop",TRT FM
 https://trt.radyotvonline.net/trtfm
-#EXTINF:-1 group-title="Müzik",Radyo 7
-https://moondigitaledge.radyotvonline.net/radyo7/playlist.m3u8
-#EXTINF:-1 group-title="Müzik",Radyo Mydonose
-https://29083.live.streamtheworld.com/RADIO_MYDONOSE128AAC.aac
-#EXTINF:-1 group-title="Müzik",İstanbul FM
+#EXTINF:-1 group-title="Türkçe pop",İstanbul FM
 https://yayin.istanbulfm.com.tr/istanbulfm/playlist.m3u8
-#EXTINF:-1 group-title="Müzik",Power Türk Akustik
-https://listen.powerapp.com.tr/powerturkakustik/mpeg/icecast.audio
-#EXTINF:-1 group-title="Haber ve spor",TRT Radyo Haber
-https://trt.radyotvonline.net/trthaber
-#EXTINF:-1 group-title="Haber ve spor",NTV Radyo
-http://46.20.3.207/;
-#EXTINF:-1 group-title="Haber ve spor",A Haber Radyo
-https://trkvz-radyolar.ercdn.net/ahaberradyo/playlist.m3u8
-#EXTINF:-1 group-title="Haber ve spor",Bloomberg HT Radyo
-https://bloomberghtradyo.radyotvonline.net/bloomberghtradyo
-#EXTINF:-1 group-title="Haber ve spor",Radyo Spor
-https://moondigitaledge.radyotvonline.net/radyospor/playlist.m3u8
-#EXTINF:-1 group-title="Haber ve spor",A Spor Radyo
-https://trkvz-radyolar.ercdn.net/asporradyo/chunklist.m3u8
-#EXTINF:-1 group-title="Haber ve spor",Radyo Gol
-https://edge1.radyotvonline.net/shoutcast/play/radyogol
-#EXTINF:-1 group-title="Haber ve spor",TRT Radyo 1
-https://trt.radyotvonline.net/trt1
-#EXTINF:-1 group-title="Haber ve spor",TGRT FM
-https://icecasttgrt.ihlasdigitalassets.com/tgrtfm
-#EXTINF:-1 group-title="Türkü ve arabesk",TRT Türkü
-https://rd-trtturku.medya.trt.com.tr/master_128.m3u8
-#EXTINF:-1 group-title="Türkü ve arabesk",TRT Nağme
-https://rd-trtnagme.medya.trt.com.tr/master.m3u8
-#EXTINF:-1 group-title="Türkü ve arabesk",Baba Radyo
-https://officialbabaradyo.radyotvonline.net/babaofficial
-#EXTINF:-1 group-title="Türkü ve arabesk",Karadeniz FM
-https://moondigitaledge.radyotvonline.net/karadenizfm/playlist.m3u8
-#EXTINF:-1 group-title="Türkü ve arabesk",Radyo 7 Türkü
-https://moondigitaledge2.radyotvonline.net/radyo7turku/playlist.m3u8
-#EXTINF:-1 group-title="Türkü ve arabesk",Radyo 7 Arabesk
-https://moondigitaledge2.radyotvonline.net/radyo7arabesk/playlist.m3u8
-#EXTINF:-1 group-title="Türkü ve arabesk",Radyo Turkuvaz
+#EXTINF:-1 group-title="Türkçe pop",Radyo 7
+https://moondigitaledge.radyotvonline.net/radyo7/playlist.m3u8
+#EXTINF:-1 group-title="Türkçe pop",Radyo Turkuvaz
 https://trkvz-radyolar.ercdn.net/radyoturkuvaz/playlist.m3u8
-#EXTINF:-1 group-title="Türkü ve arabesk",Turkuvaz Nostalji
-https://trkvz-radyolar.ercdn.net/turkuvaznostalji/playlist.m3u8
-#EXTINF:-1 group-title="Türkü ve arabesk",Turkuvaz Anadolu
+#EXTINF:-1 group-title="Slow ve akustik",Joy Türk
+https://playerservices.streamtheworld.com/api/livestream-redirect/JOY_TURK_SC
+#EXTINF:-1 group-title="Slow ve akustik",SlowTürk
+https://stream.radyotvonline.net/hls/play/slowturk.m3u8
+#EXTINF:-1 group-title="Slow ve akustik",Power Türk Akustik
+https://listen.powerapp.com.tr/powerturkakustik/mpeg/icecast.audio
+#EXTINF:-1 group-title="Arabesk",Kral FM
+https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8
+#EXTINF:-1 group-title="Arabesk",Baba Radyo
+https://officialbabaradyo.radyotvonline.net/babaofficial
+#EXTINF:-1 group-title="Arabesk",Radyo 7 Arabesk
+https://moondigitaledge2.radyotvonline.net/radyo7arabesk/playlist.m3u8
+#EXTINF:-1 group-title="Türkü",TRT Türkü
+https://rd-trtturku.medya.trt.com.tr/master_128.m3u8
+#EXTINF:-1 group-title="Türkü",Radyo 7 Türkü
+https://moondigitaledge2.radyotvonline.net/radyo7turku/playlist.m3u8
+#EXTINF:-1 group-title="Türkü",Turkuvaz Anadolu
 https://trkvz-radyolar.ercdn.net/turkuvazanadolu/playlist.m3u8
-#EXTINF:-1 group-title="Türkü ve arabesk",Pal Nostalji
+#EXTINF:-1 group-title="Türkü",Karadeniz FM
+https://moondigitaledge.radyotvonline.net/karadenizfm/playlist.m3u8
+#EXTINF:-1 group-title="Nostalji ve sanat müziği",TRT Nağme
+https://rd-trtnagme.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 group-title="Nostalji ve sanat müziği",Turkuvaz Nostalji
+https://trkvz-radyolar.ercdn.net/turkuvaznostalji/playlist.m3u8
+#EXTINF:-1 group-title="Nostalji ve sanat müziği",Pal Nostalji
 https://moondigitalmaster.radyotvonline.net/palnostalji/playlist.m3u8
-#EXTINF:-1 group-title="Yabancı müzik",Power FM
+#EXTINF:-1 group-title="Yabancı pop",Metro FM
+https://playerservices.streamtheworld.com/api/livestream-redirect/METRO_FM_SC
+#EXTINF:-1 group-title="Yabancı pop",Power FM
 https://live.powerapp.com.tr/powerfmadver/mpeg/icecast.audio
-#EXTINF:-1 group-title="Yabancı müzik",Virgin Radio
+#EXTINF:-1 group-title="Yabancı pop",Virgin Radio
 https://playerservices.streamtheworld.com/api/livestream-redirect/VIRGIN_RADIO_ITUNES.mp3
-#EXTINF:-1 group-title="Yabancı müzik",Joy FM
+#EXTINF:-1 group-title="Yabancı pop",Joy FM
 https://21633.live.streamtheworld.com/JOY_FM128AAC.aac
-#EXTINF:-1 group-title="Yabancı müzik",Power Pop
+#EXTINF:-1 group-title="Yabancı pop",Radyo Fenomen
+https://live.radyofenomen.com/fenomen/128/icecast.audio
+#EXTINF:-1 group-title="Yabancı pop",Radyo Mydonose
+https://29083.live.streamtheworld.com/RADIO_MYDONOSE128AAC.aac
+#EXTINF:-1 group-title="Yabancı pop",Power Pop
 https://listen.powerapp.com.tr/powerpop/mpeg/icecast.audio
-#EXTINF:-1 group-title="Yabancı müzik",Power Dance
-https://listen.powerapp.com.tr/powerdance/mpeg/icecast.audio
-#EXTINF:-1 group-title="Yabancı müzik",Power Love
+#EXTINF:-1 group-title="Yabancı pop",Power Love
 https://listen.powerapp.com.tr/powerlove/mpeg/icecast.audio
-#EXTINF:-1 group-title="Yabancı müzik",TRT Radyo 3
-https://rd-trtradyo3.medya.trt.com.tr/master.m3u8
-#EXTINF:-1 group-title="Yabancı müzik",Radyo Voyage
-https://dygedge.radyotvonline.net/radyovoyage/playlist.m3u8
-#EXTINF:-1 group-title="Yabancı müzik",FG 93.8
+#EXTINF:-1 group-title="Dans ve elektronik",Pal Station
+https://moondigitaledge.radyotvonline.net/palstation/playlist.m3u8
+#EXTINF:-1 group-title="Dans ve elektronik",Power Dance
+https://listen.powerapp.com.tr/powerdance/mpeg/icecast.audio
+#EXTINF:-1 group-title="Dans ve elektronik",FG 93.8
 https://edge1.radyotvonline.net/shoutcast/play/fg
-#EXTINF:-1 group-title="Yabancı müzik",Radyo Eksen
+#EXTINF:-1 group-title="Rock, caz ve klasik",Radyo Eksen
 https://dygedge.radyotvonline.net/radyoeksen/playlist.m3u8
+#EXTINF:-1 group-title="Rock, caz ve klasik",TRT Radyo 3
+https://rd-trtradyo3.medya.trt.com.tr/master.m3u8
+#EXTINF:-1 group-title="Rock, caz ve klasik",Radyo Voyage
+https://dygedge.radyotvonline.net/radyovoyage/playlist.m3u8
+#EXTINF:-1 group-title="Haber ve sohbet",TRT Radyo Haber
+https://trt.radyotvonline.net/trthaber
+#EXTINF:-1 group-title="Haber ve sohbet",NTV Radyo
+http://46.20.3.207/;
+#EXTINF:-1 group-title="Haber ve sohbet",A Haber Radyo
+https://trkvz-radyolar.ercdn.net/ahaberradyo/playlist.m3u8
+#EXTINF:-1 group-title="Haber ve sohbet",Bloomberg HT Radyo
+https://bloomberghtradyo.radyotvonline.net/bloomberghtradyo
+#EXTINF:-1 group-title="Haber ve sohbet",Kafa Radyo
+https://moondigitalmaster.radyotvonline.net/kafaradyo/playlist.m3u8
+#EXTINF:-1 group-title="Haber ve sohbet",TRT Radyo 1
+https://trt.radyotvonline.net/trt1
+#EXTINF:-1 group-title="Haber ve sohbet",TGRT FM
+https://icecasttgrt.ihlasdigitalassets.com/tgrtfm
+#EXTINF:-1 group-title="Spor",Radyo Spor
+https://moondigitaledge.radyotvonline.net/radyospor/playlist.m3u8
+#EXTINF:-1 group-title="Spor",A Spor Radyo
+https://trkvz-radyolar.ercdn.net/asporradyo/chunklist.m3u8
+#EXTINF:-1 group-title="Spor",Radyo Gol
+https://edge1.radyotvonline.net/shoutcast/play/radyogol
 #EXTINF:-1 group-title="Dini",Diyanet Radyo
 https://eustr73.mediatriple.net/videoonlylive/mtikoimxnztxlive/broadcast_5e3c1171d7d2a.smil/playlist.m3u8
 #EXTINF:-1 group-title="Dini",Diyanet Kur'an Radyo
