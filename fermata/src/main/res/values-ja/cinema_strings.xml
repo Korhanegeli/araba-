@@ -80,4 +80,25 @@
     <string name="boreal_tv_quality_auto_sub">by speed</string>
     <string name="boreal_gb_hour">%s GB/h</string>
     <string name="boreal_assistant_sub">Microphone, addresses, Gemini</string>
+    <string name="road_look">Car and speed</string>
+    <string name="road_look_sub">Gauge, colour, number plate</string>
+    <string name="road_gauge">Speed gauge</string>
+    <string name="road_gauge_plain">Plain number</string>
+    <string name="road_gauge_ruler">Ruler</string>
+    <string name="road_gauge_dial">Dial</string>
+    <string name="road_gauge_pair">Dial and compass</string>
+    <string name="road_gauge_wings">Side bars</string>
+    <string name="road_gauge_road">On the road</string>
+    <string name="road_paint">Colour of the car</string>
+    <string name="road_paint_green">Cedar green</string>
+    <string name="road_paint_white">White</string>
+    <string name="road_paint_blue">Coral blue</string>
+    <string name="road_paint_red">Fire red</string>
+    <string name="road_paint_stone">Rock grey</string>
+    <string name="road_paint_mineral">Mineral grey</string>
+    <string name="road_plate">Number plate</string>
+    <string name="road_plate_boreal">06 BOREAL</string>
+    <string name="road_plate_own">My own text</string>
+    <string name="road_plate_off">No plate</string>
+    <string name="road_plate_hint">Write here</string>
 </resources>

@@ -25,6 +25,9 @@ public class SettingsMenuContractTest {
 		String shown = source.substring(source.indexOf("top = set.subSet("), source.indexOf("// Hidden from here on."));
 		assertTrue(shown.contains("new ThemePicker("));
 		assertTrue(shown.contains("RoadView.SCENERY"));
+		assertTrue(shown.contains("RoadLook.gauges("));
+		assertTrue(shown.contains("RoadLook.paints("));
+		assertTrue(shown.contains("RoadLook.plate("));
 		assertTrue(shown.contains("DrivePrefsBuilder.add(a, top)"));
 		assertFalse(source.substring(source.indexOf("// Hidden from here on.")).contains("top.add"));
 		assertTrue(source.contains("adapter.setPreferenceSet(isHiddenPage(p) ? top : p)"));

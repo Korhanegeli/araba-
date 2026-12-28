@@ -127,7 +127,7 @@ public class RoadPolicyTest {
 		for (String f : new String[]{"index.html", "app.js", "lands.js", "core.js", "photo.js", "scene.js",
 				"gauges.js"}) assertTrue(f, new File(dir, f).isFile());
 		String[] pictures = new File(dir, "img").list();
-		assertTrue((pictures != null) && (pictures.length == 106));
+		assertTrue((pictures != null) && (pictures.length == 103));
 	}
 
 	private static String hour(String time) {
@@ -136,5 +136,28 @@ public class RoadPolicyTest {
 
 	private static long millis(String time) {
 		return Instant.parse(time).toEpochMilli();
+	}
+
+	@Test
+	public void thePlateSaysWhatTheOwnerChose() {
+		assertEquals("06 BOREAL", RoadPolicy.plate(RoadPolicy.PLATE_BOREAL, "34 abc"));
+		assertEquals("BERAAT 06", RoadPolicy.plate(RoadPolicy.PLATE_OWN, " beraat-06 "));
+		assertEquals("DENİZ", RoadPolicy.plate(RoadPolicy.PLATE_OWN, "deniz"));
+		assertEquals("06 BOREAL", RoadPolicy.plate(RoadPolicy.PLATE_OWN, " '); "));
+		assertEquals("", RoadPolicy.plate(RoadPolicy.PLATE_OFF, "34 abc"));
+		assertEquals("ABCDEFGHIJKL", RoadPolicy.plateText("abcdefghijklmnop".replace("i", "I")));
+	}
+
+	@Test
+	public void everyChoiceIsKnownToThePage() throws Exception {
+		java.nio.file.Path yol = java.nio.file.Paths.get("src/main/assets/yol");
+		String gauges = new String(java.nio.file.Files.readAllBytes(yol.resolve("gauges.js")),
+				java.nio.charset.StandardCharsets.UTF_8);
+		String core = new String(java.nio.file.Files.readAllBytes(yol.resolve("core.js")),
+				java.nio.charset.StandardCharsets.UTF_8);
+		for (String g : RoadPolicy.GAUGES) assertTrue(g, gauges.contains("\t" + g + ": (g, V, v, a) =>"));
+		for (String p : RoadPolicy.PAINTS) assertTrue(p, p.equals("green") || core.contains(p + ": ["));
+		assertEquals("pair", RoadPolicy.GAUGES[RoadPolicy.WITH_COMPASS]);
+		assertEquals("plain", RoadPolicy.choice(RoadPolicy.GAUGES, 99));
 	}
 }

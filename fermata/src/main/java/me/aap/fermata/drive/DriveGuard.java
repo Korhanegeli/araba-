@@ -120,6 +120,11 @@ public final class DriveGuard implements Runnable {
 		return speed.kmh();
 	}
 
+	/** Where the car heads, in degrees from the north. */
+	public static float bearing() {
+		return speed.bearing();
+	}
+
 	/** Above the picture lock speed, as far as the last confident fixes tell. */
 	public static boolean isDriving() {
 		return speed.isDriving();

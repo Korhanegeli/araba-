@@ -12,7 +12,34 @@ final class RoadPolicy {
 	/** A short gap in the reception does not stop the car. */
 	static final long HOLD_MILLIS = 15_000L;
 
+	/** Names of the page for the ways to show the speed and for the colours of the car. */
+	static final String[] GAUGES = {"plain", "ruler", "dial", "pair", "wings", "road"};
+	static final int WITH_COMPASS = 3;
+	static final String[] PAINTS = {"green", "white", "blue", "red", "stone", "mineral"};
+	static final int PLATE_BOREAL = 0;
+	static final int PLATE_OWN = 1;
+	static final int PLATE_OFF = 2;
+	static final int PLATE_LENGTH = 12;
+
 	private RoadPolicy() {
+	}
+
+	static String choice(String[] names, int index) {
+		return names[((index < 0) || (index >= names.length)) ? 0 : index];
+	}
+
+	/** The words on the plate, empty for a car without one. */
+	static String plate(int mode, String own) {
+		if (mode == PLATE_OFF) return "";
+		String text = (mode == PLATE_OWN) ? plateText(own) : "";
+		return text.isEmpty() ? "06 BOREAL" : text;
+	}
+
+	/** Capital letters, digits and single spaces, no longer than a plate. */
+	static String plateText(String own) {
+		if (own == null) return "";
+		String s = own.toUpperCase(new java.util.Locale("tr")).replaceAll("[^\\p{L}\\p{Nd}]+", " ").trim();
+		return (s.length() > PLATE_LENGTH) ? s.substring(0, PLATE_LENGTH).trim() : s;
 	}
 
 	/** @param code WMO weather code as sent by Open-Meteo */

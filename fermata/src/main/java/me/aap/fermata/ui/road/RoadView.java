@@ -42,6 +42,7 @@ import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.activity.MainActivityPrefs;
 import me.aap.utils.app.App;
 import me.aap.utils.function.IntSupplier;
+import me.aap.utils.function.Supplier;
 import me.aap.utils.log.Log;
 import me.aap.utils.pref.PreferenceStore.Pref;
 
@@ -56,6 +57,14 @@ import me.aap.utils.pref.PreferenceStore.Pref;
 public final class RoadView extends FrameLayout {
 	/** Which road is shown, see {@link RoadPolicy.Land}: by the place, avenue, bridge, coast, forest. */
 	public static final Pref<IntSupplier> SCENERY = Pref.i("BOREAL_ROAD_SCENERY", RoadPolicy.Land.AUTO);
+	/** How the speed is shown, an index of {@link RoadPolicy#GAUGES}. */
+	public static final Pref<IntSupplier> GAUGE = Pref.i("BOREAL_ROAD_GAUGE", 0);
+	/** The colour of the car, an index of {@link RoadPolicy#PAINTS}. */
+	public static final Pref<IntSupplier> PAINT = Pref.i("BOREAL_ROAD_PAINT", 0);
+	/** What stands on the plate, see {@link RoadPolicy#plate}. */
+	public static final Pref<IntSupplier> PLATE = Pref.i("BOREAL_ROAD_PLATE", RoadPolicy.PLATE_BOREAL);
+	/** The owner's own words for the plate; they stay on his phone. */
+	public static final Pref<Supplier<String>> PLATE_TEXT = Pref.s("BOREAL_ROAD_PLATE_TEXT", "");
 	private static final String HOST = "appassets.androidplatform.net";
 	private static final String ROOT = "/assets/yol/";
 	private static final long TICK = 500L;
@@ -264,9 +273,16 @@ public final class RoadView extends FrameLayout {
 		if (!loaded || (web == null)) return;
 
 		String air = weather.air(time);
+		MainActivityPrefs prefs = MainActivityPrefs.get();
+		int gauge = prefs.getIntPref(GAUGE);
 		JSONObject o = new JSONObject();
 		try {
-			o.put("land", land.name(air, MainActivityPrefs.get().getIntPref(SCENERY)));
+			o.put("land", land.name(air, prefs.getIntPref(SCENERY)));
+			o.put("dial", RoadPolicy.choice(RoadPolicy.GAUGES, gauge));
+			// Only one of the ways to show the speed has a compass.
+			o.put("bearing", (gauge == RoadPolicy.WITH_COMPASS) ? Math.round(DriveGuard.bearing()) : 0);
+			o.put("paint", RoadPolicy.choice(RoadPolicy.PAINTS, prefs.getIntPref(PAINT)));
+			o.put("plate", RoadPolicy.plate(prefs.getIntPref(PLATE), prefs.getStringPref(PLATE_TEXT)));
 			o.put("hour", RoadPolicy.hour(latitude, longitude, time));
 			o.put("air", air);
 			o.put("speed", Math.round(kmh * 10) / 10.0);

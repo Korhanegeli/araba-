@@ -107,6 +107,14 @@
   its colours in place (`CinemaOverlay.onThemeChanged`). `HomePicture` shows the theme's picture above the
   tiles when the phone has room; the pictures are already faded into the page colour, so a changed colour
   needs a new picture. `BorealThemeTest` checks that all words are readable.
+- **Boulevard, new car, choices (28 Dec 2026, approved by him; he wants ONE version with everything, never several):**
+  the avenue (`street`, LAND 3) is a six lane boulevard from his Gemini pictures: `street_ground` (two lanes, repeated),
+  `street_field` (kerb and pavement, computed), `street_wall*` (four houses, 47.4 m by 26 m, alpha 0 = sky, 128 = wall, 255 = lit window).
+  `roadOf` in `core.js` gives the avenue its own width and lane. One car for all roads: `car_b_day/night`, `tail_b` (lamps),
+  `roof_b` (open glass roof), `paint_mask`; `dress` paints colour, plate and the word BOREAL (no Renault logo). The roof is open
+  by day under a clear sky and closes by itself otherwise (`V.sunny`, `S.open`). Six gauges in `gauges.js` (his own drawing).
+  Chosen on the phone under Arayüz, "Araba ve gösterge" (`RoadLook`; `RoadView.GAUGE/PAINT/PLATE/PLATE_TEXT`, names in `RoadPolicy`).
+  His own plate text stays on the phone, never in the repo. Compass: `DriveGuard.bearing`.
 - **Radio:** key "Radyo" lists `tv/radyo.m3u` (packed in the APK, refreshed once a day from `boreal`,
   `ReadyStations`; a station is known by its name) over the road, a station plays over the road with its
   name, lights follow its sound (`SoundBands`, fed by `SoundTap` in `ExoPlayerEngine`; the sink is about a

@@ -80,4 +80,25 @@
     <string name="boreal_tv_quality_auto_sub">hıza göre</string>
     <string name="boreal_gb_hour">%s GB/sa</string>
     <string name="boreal_assistant_sub">Mikrofon, adresler, Gemini</string>
+    <string name="road_look">Araba ve gösterge</string>
+    <string name="road_look_sub">Hız göstergesi, renk, plaka</string>
+    <string name="road_gauge">Hız göstergesi</string>
+    <string name="road_gauge_plain">Sade sayı</string>
+    <string name="road_gauge_ruler">Altta cetvel</string>
+    <string name="road_gauge_dial">Kadran</string>
+    <string name="road_gauge_pair">Kadran ve pusula</string>
+    <string name="road_gauge_wings">Yan çubuklar</string>
+    <string name="road_gauge_road">Yolda yazı</string>
+    <string name="road_paint">Araba rengi</string>
+    <string name="road_paint_green">Sedir Yeşili</string>
+    <string name="road_paint_white">Beyaz</string>
+    <string name="road_paint_blue">Mercan Mavi</string>
+    <string name="road_paint_red">Ateş Kırmızı</string>
+    <string name="road_paint_stone">Kaya Gri</string>
+    <string name="road_paint_mineral">Mineral Gri</string>
+    <string name="road_plate">Plaka</string>
+    <string name="road_plate_boreal">06 BOREAL</string>
+    <string name="road_plate_own">Kendi yazım</string>
+    <string name="road_plate_off">Kapalı</string>
+    <string name="road_plate_hint">Buraya yaz</string>
 </resources>

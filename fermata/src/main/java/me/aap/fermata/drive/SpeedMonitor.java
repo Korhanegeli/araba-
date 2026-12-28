@@ -34,6 +34,7 @@ final class SpeedMonitor implements LocationListener {
 	private boolean running;
 	/** The previous accurate fix. */
 	@Nullable private Location last;
+	private float bearing;
 
 	static boolean hasPermission(Context ctx) {
 		return ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -82,6 +83,11 @@ final class SpeedMonitor implements LocationListener {
 		return motion.kmh(SystemClock.elapsedRealtime());
 	}
 
+	/** Where the car heads, in degrees from the north; the last one known while it stands. */
+	float bearing() {
+		return bearing;
+	}
+
 	/** Latitude and longitude rounded to a tenth of a degree, or null. */
 	@Nullable
 	double[] roughPosition() {
@@ -104,6 +110,8 @@ final class SpeedMonitor implements LocationListener {
 				speedError ? location.getSpeedAccuracyMetersPerSecond() : Float.NaN,
 				way);
 		if (accurate) last = location;
+		// A standing receiver turns at random.
+		if (accurate && location.hasBearing() && (location.getSpeed() > 2)) bearing = location.getBearing();
 		// Only the car's own drive: the phone in a pocket or on a bus is nobody's trip.
 		if (accurate && (app != null) && DriveGuard.isCarScreenActive()) {
 			trip.fix(app, time, way, motion.kmh(SystemClock.elapsedRealtime()) >= ParkedPolicy.MOVING_KMH);

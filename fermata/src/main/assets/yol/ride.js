@@ -1,12 +1,9 @@
 // The car on its springs: the wheels stay on the road, the body rises, sinks, leans and nods above them.
 // Outlines in the pictures: where the body ends and the wheels begin, the mirrors, the front edge of the roof.
 const SHAPES = {
-	n: { w: 920, base: 755, m: 424.6, cut: 104, roof: 70, tyre: [[55, 166], [742, 866]], fold: 692, band: 40, dark: [150, 768], axle: 712, spring: [196, 726],
-		edge: [[31, 622], [36, 630], [55, 636.5], [95, 641.5], [108, 644], [125, 653], [140, 666], [160, 681], [172, 688], [180, 689.6], [240, 690], [270, 692], [650, 692], [680, 690], [738, 689], [742, 690.5], [755, 685], [760, 681], [780, 662], [795, 652], [808, 644.5], [830, 641.5], [866, 637], [880, 632], [888, 627], [891, 620]],
-		mirror: [[[50, 138], [157, 138], [132, 214], [50, 214]], [[870, 138], [765, 138], [790, 214], [870, 214]]] },
-	o: { w: 540, base: 396, m: 212.5, cut: 84, roof: 36, tyre: [[48, 124], [416, 493]], fold: 385, band: 17, dark: [116, 424], axle: 375, spring: [136, 404],
-		edge: [[46, 344], [49, 350], [62, 372], [72, 378], [86, 381], [116, 381.5], [121, 384], [134, 384.6], [406, 384.6], [417, 384], [424, 381.5], [452, 380.5], [464, 378], [478, 374], [484, 365], [492, 349], [494, 344]],
-		mirror: [[[60, 98], [110, 98], [97, 136], [60, 136]], [[480, 98], [431, 98], [443, 136], [480, 136]]] }
+	b: { w: 920, base: 755, m: 424.6, cut: 146, roof: 106, tyre: [[73, 201], [719, 847]], fold: 688, band: 30, dark: [190, 730], axle: 708, spring: [216, 704],
+		edge: [[48, 560], [60, 600], [72, 636], [84, 658], [106, 674], [150, 688], [200, 692], [225, 691], [695, 691], [720, 692], [770, 688], [814, 674], [836, 658], [848, 636], [860, 600], [872, 560]],
+		mirror: [[[72, 142], [164, 142], [150, 214], [72, 214]], [[848, 142], [756, 142], [770, 214], [848, 214]]] }
 };
 // The same picture in three layers. Put on top of each other they are the picture again.
 const partsOf = (im, kind) => {
@@ -17,7 +14,7 @@ const partsOf = (im, kind) => {
 		// what the body hides: the upper part of the tyres, darker towards the arch
 		for (const [a, b] of Q.tyre) for (let i = 0; i < 4; i++) { const y1 = (Q.fold - i * Q.band) * k, h = Q.band * k; g.save(); if (i % 2) g.drawImage(im, a * k, Q.fold * k, (b - a) * k, h, a * k, y1 - h, (b - a) * k, h + .6); else { g.translate(0, y1); g.scale(1, -1); g.drawImage(im, a * k, Q.fold * k, (b - a) * k, h, a * k, 0, (b - a) * k, h + .6); } g.restore(); }
 		g.globalCompositeOperation = 'source-atop'; g.fillStyle = grad(g, 0, (Q.fold - Q.m * .32) * k, 0, (Q.fold - Q.m * .06) * k, [[0, 'rgba(3,4,5,.95)'], [1, 'rgba(3,4,5,0)']]); g.fillRect(0, 0, W, Q.fold * k); g.globalCompositeOperation = 'source-over';
-		g.save(); way(g, [[-9, Q.edge[0][1]], ...Q.edge, [Q.w + 9, Q.edge[Q.edge.length - 1][1]], [Q.w + 9, Q.w], [-9, Q.w]]); g.clip(); g.drawImage(im, 0, 0); if (kind === 'n') { g.clearRect(174 * k, 600 * k, 568 * k, 98 * k); g.fillStyle = '#17191c'; g.fillRect(174 * k, 686 * k, 568 * k, 13 * k); } g.clearRect(0, 0, Q.tyre[0][0] * k, (Q.edge[2][1] + 14) * k); g.clearRect((Q.tyre[1][1] + 1) * k, 0, W, (Q.edge[2][1] + 14) * k); g.restore();
+		g.save(); way(g, [[-9, Q.edge[0][1]], ...Q.edge, [Q.w + 9, Q.edge[Q.edge.length - 1][1]], [Q.w + 9, Q.w], [-9, Q.w]]); g.clip(); g.drawImage(im, 0, 0); g.clearRect(0, 0, Q.tyre[0][0] * k, (Q.edge[2][1] + 14) * k); g.clearRect((Q.tyre[1][1] + 1) * k, 0, W, (Q.edge[2][1] + 14) * k); g.restore();
 	});
 	// the dark room under the car with the axle, only seen when the body rises
 	const floor = layer(W, H, g => { const [a, b] = Q.dark, y0 = Q.fold - Q.m * .34, y1 = Q.base - Q.m * .075; g.fillStyle = grad(g, 0, y0 * k, 0, y1 * k, [[0, 'rgba(8,10,12,1)'], [.88, 'rgba(10,12,14,1)'], [1, 'rgba(10,12,14,0)']]); g.fillRect(a * k, y0 * k, (b - a) * k, (y1 - y0) * k); const h = Q.m * .05, y = Q.axle; g.fillStyle = grad(g, 0, (y - h / 2) * k, 0, (y + h / 2) * k, [[0, '#3a4147'], [.35, '#5b646b'], [1, '#14181b']]); g.beginPath(); g.roundRect((a + 6) * k, (y - h / 2) * k, (b - a - 12) * k, h * k, h * k / 2); g.fill(); });

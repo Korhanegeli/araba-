@@ -817,6 +817,15 @@ def main():
     assert find(tree, text=hidden) is None, 'a hidden setting is shown'
     show('04-interface')
     alive('interface page')
+    # How the speed is shown, the colour of the car and its plate.
+    tap(wait_for('interface-look', text=labels('cinema_strings.xml', 'road_look'), scroll=True))
+    tap(wait_for('look-gauge', text=labels('cinema_strings.xml', 'road_gauge_dial')))
+    tap(wait_for('look-paint', text=labels('cinema_strings.xml', 'road_paint_red')))
+    tap(wait_for('look-plate', text=labels('cinema_strings.xml', 'road_plate_own'), scroll=True))
+    wait_for('look-plate-text', text=labels('cinema_strings.xml', 'road_plate_hint'), scroll=True)
+    show('04-look')
+    alive('car look')
+    adb('shell', 'input', 'keyevent', 'BACK')
     tap(wait_for('interface-assistant-open', text=labels('cinema_strings.xml', 'boreal_assistant'), scroll=True))
     wait_for('assistant-key', text=labels('cinema_strings.xml', 'boreal_ai_get'))
     show('04-assistant')
