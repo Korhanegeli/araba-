@@ -5,7 +5,7 @@ const BEAMS = { forest: [beamOf('#7dffb8'), beamOf('#7de9ff')], coast: [beamOf('
 // Colours of the music: of the landscape, or two that the app takes from the theme or the cover of the song.
 const TONES = { forest: ['#5dffb0', '#58c8ff'], coast: ['#ffb052', '#ff6f91'], city: ['#ff8a5c', '#5ff0da'], street: ['#ff9d4d', '#c86bff'] }, BEAM2 = {};
 const toneOf = (land, own) => { const c = own || TONES[land], k = c.join(); if (S.toneKey !== k) { S.toneKey = k; S.goal = c.map(h => rgb(h).map(v => (v / 255) ** 1.5)); const K = Object.keys(BEAM2); if (!BEAM2[k]) { if (K.length > 5) delete BEAM2[K[0]]; BEAM2[k] = c.map(h => ({ beam: beamOf(h), glow: glow(h, .34), cap: css(blend(h, '#ffffff', .45)) })); } S.lights = BEAM2[k]; } };
-const S = { open: 0, dial: 'plain', bearing: 0, slide: 0, near: 0, waves: [], slow: .2, rest: 0, turn: 0, caps: new Float32Array(24), tone: [[1, .5, .3], [.6, .3, 1]], goal: null, lights: null, toneKey: '', own: null, halt: 1, left: 0, up: 0, heard: null, known: 1, t: 0, sky: 40, pos: 0, v: 0, shown: 0, acc: 0, brake: 1, calm: 0, gauge: 0, go: 0, keys: 0, music: 0, flash: 0, hit: 0, bolt: null, next: 3, bands: new Float32Array(24).fill(.2), bass: .2, cam: 0, dist: 6.5, puffs: [], sprays: [], wipe: 0 };
+const S = { spin: 0, want: 0, wantAt: 0, marks: [], smoke: [], open: 0, dial: 'plain', bearing: 0, slide: 0, near: 0, waves: [], slow: .2, rest: 0, turn: 0, caps: new Float32Array(24), tone: [[1, .5, .3], [.6, .3, 1]], goal: null, lights: null, toneKey: '', own: null, halt: 1, left: 0, up: 0, heard: null, known: 1, t: 0, sky: 40, pos: 0, v: 0, shown: 0, acc: 0, brake: 1, calm: 0, gauge: 0, go: 0, keys: 0, music: 0, flash: 0, hit: 0, bolt: null, next: 3, bands: new Float32Array(24).fill(.2), bass: .2, cam: 0, dist: 6.5, puffs: [], sprays: [], wipe: 0 };
 const BEND = .34, bend = s => BEND * (.0010 * Math.sin(s * .0071) + .0008 * Math.sin(s * .0137 + 1.3)), heading = s => BEND * (-.0010 / .0071 * Math.cos(s * .0071) - .0008 / .0137 * Math.cos(s * .0137 + 1.3));
 const hill = s => 1.15 * Math.sin(s * .0113) + .5 * Math.sin(s * .0231 + 2), slope = s => 1.15 * .0113 * Math.cos(s * .0113) + .5 * .0231 * Math.cos(s * .0231 + 2);
 
@@ -35,13 +35,27 @@ const listen = (dt, on) => {
 	}
 	S.bass = (S.bands[0] + S.bands[1] + S.bands[2]) / 3;
 };
+// A hard start: the wheels spin, smoke and leave black lines. Told from two speeds of the GPS, one second apart.
+const START = { below: 26, hard: 2.6, jump: 7.5 };
+const launch = (dt, v, E) => {
+	if (v !== S.want) { const g = (v - S.want) / 3.6 / clamp(S.t - S.wantAt, .5, 1.2); if (S.known && S.want < START.below && g > START.hard && g < START.jump) S.spin = 1; else if (g < .8) S.spin = Math.min(S.spin, .25); S.want = v; S.wantAt = S.t; }
+	S.spin = Math.max(0, S.spin - dt / 1.5); const on = S.spin > .05, k = S.spin, soft1 = E.wet || E.snow, last = S.marks[0];
+	if (on) {
+		RIDE.vs += Math.cos(S.t * 8.5) * 2.6 * k * dt; RIDE.vr += Math.cos(S.t * 8.5) * .5 * k * dt; RIDE.vp += 1.5 * k * dt;
+		if (last && last.on) { last.b = S.pos; last.path.push([S.pos, S.slide]); } else S.marks.unshift({ on: true, a: S.pos, b: S.pos, path: [[S.pos, S.slide]], k: soft1 ? .25 : .75 });
+		for (const s of [-1, 1]) for (let i = 0; i < 2; i++) if (rnd(S.t, 31 + s + i * 7) < dt * 34 * k) S.smoke.push({ x: s * (.70 + rnd(S.t, 41 + i) * .2), y: .10, z: 0, r: .16 + rnd(S.t, 42 + s) * .16, a: (soft1 ? .4 : .62) * (.6 + .4 * k), k: rnd(S.t, 43 + s * 2 + i), s });
+	} else if (last) last.on = false;
+	for (const p of S.smoke) { p.x += p.s * (.30 + p.k * .75) * dt; p.y += (.35 + p.k * .55) * dt; p.z -= (S.v / 3.6 * .45 + .4) * dt; p.r += (1.0 + p.k * .7) * dt; p.a -= .46 * dt; }
+	S.smoke = S.smoke.filter(p => p.a > 0 && p.z > -4); S.marks = S.marks.filter(m => m.b > S.pos - 6 || m.on).slice(0, 4);
+};
+const tyreMarks = g => { for (const m of S.marks) { if (m.path.length < 2) continue; g.save(); g.lineCap = 'butt'; for (const s of [-1, 1]) for (let i = 1; i < m.path.length; i++) { const z0 = m.path[i - 1][0] - S.pos + S.dist, z1 = m.path[i][0] - S.pos + S.dist; if (z0 < NEAR + .3) continue; const A = at(z0, LANE + s * .78 + m.path[i - 1][1]), B = at(Math.max(z1, z0 + .02), LANE + s * .78 + m.path[i][1]), w = .21; g.globalAlpha = m.k * soft(0, .12, i / m.path.length); g.fillStyle = 'rgba(14,14,16,.82)'; poly(g, [A[0] - w / 2 * A[2], A[1] + .6, A[0] + w / 2 * A[2], A[1] + .6, B[0] + w / 2 * B[2], B[1], B[0] - w / 2 * B[2], B[1]]); g.fill(); } g.restore(); } };
 // v is the speed of the GPS in km/h. It comes once a second; the picture glides between two values.
 const step = (dt, v, radio, V) => {
 	const E = V.E, before = S.v; S.t += dt; S.sky += dt * (E.bolt ? 2.6 : E.rain ? 1.8 : 1); S.v += (v - S.v) * Math.min(1, dt * 2.2); if (Math.abs(v - S.v) < .15) S.v = v; if (S.v < .4 && v < 1) S.v = 0;
 	const a = (S.v - before) / Math.max(dt, .001) / 3.6; S.acc += (clamp(a, -6, 4) - S.acc) * Math.min(1, dt * 3); S.shown = S.v; S.pos += S.v / 3.6 * dt;
 	S.brake += ((S.v < 1.5 || a < -.7 ? 1 : 0) - S.brake) * Math.min(1, dt * 9); S.calm += (soft(16, 34, S.v) - S.calm) * Math.min(1, dt * 2); S.gauge += ((radio ? 0 : 1) - S.gauge) * Math.min(1, dt * 3.5);
 	const still = 1 - soft(0, 26, S.v); S.cam += (still * (.62 * Math.sin(S.t * .16) + .12 * Math.sin(S.t * .37)) - S.cam) * Math.min(1, dt * .8); S.dist += (6.45 - .95 * S.music * (1 - S.calm * .6) + S.v * .0066 + S.acc * .13 + still * .12 * Math.sin(S.t * .21) - S.dist) * Math.min(1, dt * 1.6); S.wipe = (S.wipe + dt * (E.rain ? 1.1 * E.rain : E.snow ? .45 : 0)) % 6.283;
-	S.open += clamp(V.sunny - S.open, -dt / 2.2, dt / 2.2); toneOf(E.land, S.own); listen(dt, radio); beats(dt);
+	S.open += clamp(V.sunny - S.open, -dt / 2.2, dt / 2.2); launch(dt, v, E); toneOf(E.land, S.own); listen(dt, radio); beats(dt);
 	S.hit *= Math.exp(-dt * 5.5); S.flash += (S.hit * .62 * (1 - S.calm * .85) - S.flash) * Math.min(1, dt * 13); S.go += ((S.v > 1.5 && S.known ? 1 : 0) - S.go) * Math.min(1, dt * 3.2); S.halt += ((v < 1 ? 1 : 0) - S.halt) * Math.min(1, dt * 6); if (E.bolt) { S.next -= dt; if (S.next < 0) { S.next = 2.6 + rnd(S.t, 3) * 5; S.hit = 1; const x0 = 120 + rnd(S.t, 4) * 1040, L = [[x0, 0]]; let x = x0, y = 20; while (y < 268) { y += 10 + rnd(y, S.t) * 16; x += (rnd(y, S.t + 1) - .5) * 38; L.push([x, y]); } const B = L[Math.floor(L.length * .4)], K = [B]; let bx = B[0], by = B[1]; for (let i = 0; i < 7; i++) { bx += 8 + rnd(i, S.t) * 20; by += 9 + rnd(i, S.t + 2) * 12; K.push([bx, by]); } S.bolt = { a: 1, L, K }; } } if (S.bolt) { S.bolt.a -= dt * 2.6; if (S.bolt.a < 0) S.bolt = null; }
 	// breath of the exhaust while it is cold, spray of the tyres while it is wet
 	if ((E.snow || E.night || E.fog) && S.v < 12 && rnd(S.t, 9) < dt * 16) S.puffs.push({ x: -.62, y: .3, z: 0, r: .1, a: .5, k: rnd(S.t, 8) }); const wet = E.wet || E.snow; if (wet && S.v > 14) for (const s of [-1, 1]) if (rnd(S.t, 11 + s) < dt * (10 + S.v * .34)) S.sprays.push({ x: s * .72, y: .16, z: 0, r: .18 + rnd(S.t, 5) * .14, a: clamp(S.v / 130, .1, .55) * (E.snow ? .8 : 1), k: rnd(S.t, 6 + s), s });
@@ -110,7 +124,7 @@ const draw = (g, V) => {
 			const y = b - (.10 + S.caps[i] * top) * p - .10 * p; g.globalAlpha = al * .8 * soft(75, 40, z); g.fillStyle = L.cap; g.fillRect(a - w / 2, y, w, Math.max(1.5, .055 * p)); g.restore(); g.globalAlpha = 1;
 		}
 	}
-	car(g, V); fall(g, V, lift);
+	tyreMarks(g); car(g, V); fall(g, V, lift);
 	g.globalAlpha = .3; g.drawImage(VIGN, 0, 0, W, H); g.globalAlpha = 1; if (S.flash > .03) { g.fillStyle = `rgba(190,208,255,${S.flash * .10 * (1 - S.calm * .8)})`; g.fillRect(0, 0, W, H); }
 	if (S.calm > .01) { g.fillStyle = `rgba(3,10,12,${S.calm * mix(.2, .1, E.night)})`; g.fillRect(0, 0, W, H); }
 	if (S.go > .01) (GAUGES[S.dial] || GAUGES.plain)(g, V, S.v, S.go);
@@ -145,6 +159,7 @@ const car = (g, V) => {
 	for (const s of [-1, 1]) { add(g, RED, cx + s * C.lx * q, ly, (28 + 24 * stop) * u, (.16 + .36 * stop) * mix(.5, 1, L)); if (stop > .1) add(g, HOT, cx + s * C.lx * .97 * q, ly, 12 * u, .22 * stop); } if (stop > .1) add(g, RED, cx, y + C.top * q, 34 * u, .32 * stop, 7 * u);
 	g.restore();
 	g.save(); g.globalCompositeOperation = 'lighter'; add(g, RED, cx, cy + 22 * u, 150 * u, (.05 + .15 * stop) * (E.wet ? 1.4 : 1) * mix(.6, 1.3, L), 30 * u); if (E.wet) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const n = noise(t * 2.2 + i * 3.1 + S.pos * .8, 21 + s) - .5; add(g, RED, cx + (s * 88 + n * 9) * u, cy + (16 + i * 19) * u, (17 + i * 3) * u, (.20 + .24 * stop) * (1 - i * .13) * (.7 + n), 15 * u); } g.restore(); g.globalAlpha = 1;
+	if (S.smoke.length) { const im2 = V.smoke || (V.smoke = tinted(puff, blend(E.haze, '#ffffff', E.night ? .35 : .72))); for (const e of S.smoke) { const r = e.r * p; g.globalAlpha = e.a * (E.night ? .55 : .8); g.drawImage(im2, cx + e.x * p - r, cy - e.y * p - r * .85 - e.z * 24, r * 2, r * 1.7); } }
 	for (const e of S.sprays) { const r = e.r * p; g.globalAlpha = e.a * .6; g.drawImage(V.spray, cx + e.x * p - r, cy - e.y * p - r * .8 - e.z * 26, r * 2, r * 1.6); } g.globalAlpha = 1;
 };
 

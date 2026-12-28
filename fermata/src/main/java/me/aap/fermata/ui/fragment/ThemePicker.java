@@ -101,12 +101,14 @@ final class ThemePicker extends LinearLayout {
 		name.setText(words.getText(theme.title));
 		name.setTextSize(11);
 		name.setGravity(Gravity.CENTER);
-		name.setMaxLines(1);
+		name.setSingleLine(true);
+		androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(name, 8, 11, 1,
+				android.util.TypedValue.COMPLEX_UNIT_SP);
 		name.setPadding(0, dp(3), 0, 0);
 		name.setTypeface(Typeface.create("sans-serif-medium", selected ? Typeface.BOLD : Typeface.NORMAL));
 		name.setTextColor(selected ? accent :
 				MediaHubStyle.color(ctx, android.R.attr.textColorPrimary, 0xFFFFFFFF));
-		card.addView(name, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+		card.addView(name, new LayoutParams(LayoutParams.MATCH_PARENT, dp(19)));
 		card.setContentDescription(name.getText());
 		card.setSelected(selected);
 		card.setFocusable(true);

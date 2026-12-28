@@ -47,7 +47,10 @@
         app:layout_constraintEnd_toStartOf="@id/nav_bar"
         app:layout_constraintHorizontal_weight="1"
         app:layout_constraintStart_toStartOf="parent"
-        android:layout_margin="8dp" />
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="8dp" />
 
     <me.aap.fermata.ui.view.BodyLayout
         android:id="@+id/body_layout"

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-	<string name="sub_ch">Kanallar: %1$d.</string>
+	<string name="sub_ch">%1$d kanal</string>
 	<string name="sub_movies">Filmler: %1$d.</string>
 	<string name="sub_series">Diziler: %1$d.</string>
 	<string name="sub_seasons">Sezonlar: %1$d.</string>
 	<string name="sub_episodes">Bölümler: %1$d.</string>
-	<string name="sub_gr">Gruplar: %1$d.</string>
-	<string name="sub_ch_gr">Kanallar: %1$d. Gruplar: %2$d.</string>
+	<string name="sub_gr">%1$d grup</string>
+	<string name="sub_ch_gr">%1$d kanal, %2$d grup</string>
 	<string name="add_tv_source">IPTV kaynağı ekle</string>
 	<string name="add_xtream_source">Xtream Codes kaynağını ekle</string>
 	<string name="tv_source_name">Kaynak adı</string>

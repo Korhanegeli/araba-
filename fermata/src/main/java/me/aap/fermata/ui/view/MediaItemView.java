@@ -220,7 +220,7 @@ public class MediaItemView extends ConstraintLayout
 						getTitle().setText(ifNull(md.getTitle(), i::getName));
 					}
 					if ((p == PROGRESS_DONE) || (p == 2)) {
-						getSubtitle().setText(md.getSubtitle());
+						setSubtitle(md.getSubtitle());
 					}
 					if ((p == PROGRESS_DONE) || (p == 3)) {
 						Bundle b = md.getExtras();
@@ -296,6 +296,12 @@ public class MediaItemView extends ConstraintLayout
 		}
 	}
 
+	/** Without a second line the name stands in the middle of its card. */
+	private void setSubtitle(CharSequence text) {
+		getSubtitle().setText(text);
+		getSubtitle().setVisibility(((text == null) || (text.length() == 0)) ? GONE : VISIBLE);
+	}
+
 	private void setDefaults(Item i, boolean loading) {
 		ImageView icon = getIcon();
 		getTitle().setText(i.getName());
@@ -305,12 +311,12 @@ public class MediaItemView extends ConstraintLayout
 			rotate.setRepeatCount(Animation.INFINITE);
 			icon.setImageDrawable(getLoadingDrawable(getContext()));
 			icon.startAnimation(rotate);
-			getSubtitle().setText(R.string.loading);
+			setSubtitle(getContext().getText(R.string.loading));
 		} else {
 			icon.clearAnimation();
 			icon.setImageTintList(iconTint);
 			icon.setImageResource(i.getIcon());
-			getSubtitle().setText("");
+			setSubtitle("");
 		}
 	}
 
@@ -322,18 +328,21 @@ public class MediaItemView extends ConstraintLayout
 		icon.setBackground(MediaHubStyle.badge(getContext(), MediaHubStyle.routeAccent(a)));
 
 		if (sourceHeader) {
-			setMinimumHeight(toIntPx(getContext(), 96));
+			setMinimumHeight(toIntPx(getContext(), 80));
 			setBackground(MediaHubStyle.card(getContext(), MediaHubStyle.routeAccent(a), true));
 			icon.setVisibility(VISIBLE);
-			getTitle().setTextSize(COMPLEX_UNIT_SP, 22);
+			getTitle().setTextSize(COMPLEX_UNIT_SP, 18);
 			getTitle().setTypeface(null, Typeface.BOLD);
 			getSubtitle().setTextSize(COMPLEX_UNIT_SP, 13);
 		} else {
-			setMinimumHeight(toIntPx(getContext(), 80));
+			setMinimumHeight(toIntPx(getContext(), 68));
 			setBackground(MediaHubStyle.card(getContext(), MediaHubStyle.routeAccent(getMainActivity()), false));
 			icon.setVisibility(VISIBLE);
 			setSize(getContext(), a.isGridView(), a.getPrefs().getTextIconSizePref(a));
 		}
+		int text = MediaHubStyle.color(getContext(), android.R.attr.textColorPrimary, 0xFFFFFFFF);
+		getTitle().setTextColor(text);
+		getSubtitle().setTextColor(text);
 	}
 
 	private static boolean isTvSourceItem(Item item) {

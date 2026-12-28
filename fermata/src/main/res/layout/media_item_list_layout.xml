@@ -29,6 +29,7 @@
         app:layout_constraintEnd_toStartOf="@id/media_item_checkbox"
         app:layout_constraintStart_toEndOf="@id/media_item_icon"
         app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_chainStyle="packed"
         tools:ignore="RtlSymmetry" />
 
     <com.google.android.material.textview.MaterialTextView

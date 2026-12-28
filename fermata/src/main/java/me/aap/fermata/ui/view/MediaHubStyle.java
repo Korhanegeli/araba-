@@ -11,6 +11,7 @@ import android.util.TypedValue;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
+import me.aap.fermata.ui.policy.PhoneRootPolicy;
 import me.aap.fermata.R;
 import me.aap.fermata.addon.AddonCapability;
 import me.aap.fermata.addon.AddonInfo;
@@ -39,6 +40,10 @@ public final class MediaHubStyle {
 	}
 
 	public static int routeAccent(MainActivityDelegate activity) {
+		// On the phone the lists wear the colour of the chosen theme.
+		if (PhoneRootPolicy.usesPhoneRoots(activity.getRuntimeHostMode())) {
+			return color(activity.getContext(), android.R.attr.colorAccent, 0xFF7FD3A9);
+		}
 		return destinationAccent(activity.getActiveNavItemId());
 	}
 
@@ -52,6 +57,21 @@ public final class MediaHubStyle {
 		mask.setColor(0xFFFFFFFF);
 		mask.setCornerRadius(dp(context, featured ? 26 : 20));
 		return new RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 55)), states, mask);
+	}
+
+	/** Only seen while it is touched or focused. */
+	static Drawable quiet(Context context) {
+		int accent = color(context, android.R.attr.colorAccent, 0xFF7FD3A9);
+		StateListDrawable states = new StateListDrawable();
+		GradientDrawable ring = new GradientDrawable();
+		ring.setCornerRadius(dp(context, 28));
+		ring.setStroke(Math.round(dp(context, 2)), accent);
+		states.addState(new int[]{android.R.attr.state_focused}, ring);
+		states.addState(new int[0], new android.graphics.drawable.ColorDrawable(0));
+		GradientDrawable mask = new GradientDrawable();
+		mask.setColor(0xFFFFFFFF);
+		mask.setCornerRadius(dp(context, 28));
+		return new RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 70)), states, mask);
 	}
 
 	public static Drawable badge(Context context, int accent) {

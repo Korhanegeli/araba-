@@ -14,6 +14,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import me.aap.fermata.ui.policy.PhoneRootPolicy;
 import me.aap.fermata.R;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.utils.ui.UiUtils;
@@ -102,9 +103,12 @@ public class FermataToolBarView extends ToolBarView {
 		for (int i = 0; i < getChildCount(); i++) {
 			View child = getChildAt(i);
 			if (child instanceof ImageButton button) {
-				button.setBackground(MediaHubStyle.card(getContext(),
-						MediaHubStyle.routeAccent(MainActivityDelegate.get(getContext())), false));
-				button.setElevation(UiUtils.toIntPx(getContext(), 2));
+				MainActivityDelegate activity = MainActivityDelegate.get(getContext());
+				// The phone's bar is one pill; a frame around every sign in it is too much.
+				boolean plain = PhoneRootPolicy.usesPhoneRoots(activity.getRuntimeHostMode());
+				button.setBackground(plain ? MediaHubStyle.quiet(getContext()) :
+						MediaHubStyle.card(getContext(), MediaHubStyle.routeAccent(activity), false));
+				button.setElevation(plain ? 0 : UiUtils.toIntPx(getContext(), 2));
 				// Car: the buttons float over the screen without a bar, slightly see-through.
 				button.setAlpha(isFloatingCarBar() ? FLOATING_BUTTON_ALPHA : 1F);
 			} else if ((child.getId() == me.aap.utils.R.id.tool_bar_title) && isFloatingCarBar() &&

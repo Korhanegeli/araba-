@@ -23,6 +23,7 @@ import androidx.annotation.IdRes;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import me.aap.fermata.ui.policy.PhoneRootPolicy;
 import me.aap.fermata.BuildConfig;
 import me.aap.fermata.R;
 import me.aap.fermata.addon.AddonManager;
@@ -177,7 +178,12 @@ public class ToolBarMediator implements ToolBarView.Mediator.BackTitleFilter {
 			setButtonVisibility(tb, R.id.tool_sort, b.sortChildrenEnabled() ? VISIBLE : GONE);
 		}
 
-		setButtonVisibility(tb, R.id.tool_add_source, ((MediaLibFragment) f).isAddSourceSupported() ?
+		// The phone keeps back, name, search and the grid; the rest crowded the bar.
+		boolean phone = PhoneRootPolicy.usesPhoneRoots(activity.getRuntimeHostMode());
+		if (phone) {
+			for (int id : new int[]{R.id.tool_view, R.id.tool_sort, R.id.tool_voice}) setButtonVisibility(tb, id, GONE);
+		}
+		setButtonVisibility(tb, R.id.tool_add_source, (!phone && ((MediaLibFragment) f).isAddSourceSupported()) ?
 				VISIBLE : GONE);
 	}
 

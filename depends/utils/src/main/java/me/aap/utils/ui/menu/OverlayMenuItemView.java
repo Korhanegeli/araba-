@@ -113,7 +113,9 @@ public class OverlayMenuItemView extends AppCompatTextView implements OverlayMen
 		int inset = Math.round(16 * getResources().getDisplayMetrics().density);
 		setPadding(inset, inset, inset, inset);
 		setCompoundDrawablePadding(inset);
-		setMinHeight(Math.round(64 * getResources().getDisplayMetrics().density));
+		// Without this the words stand at the top of the taller row.
+		setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+		setMinHeight(Math.round(56 * getResources().getDisplayMetrics().density));
 		lp.setMargins(0, Math.round(4 * getResources().getDisplayMetrics().density), 0, 0);
 		setMovementMethod(new ScrollingMovementMethod());
 
