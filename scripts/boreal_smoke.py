@@ -312,9 +312,9 @@ def car_screen():
 
     # The ready made channel list.
     television = {'text': labels('strings.xml', 'addon_name_tv')}
-    car_tap('car-tv-key', lambda: find(nodes(), text={'2. ATV', 'ATV'}) is not None, 1, **television)
+    car_tap('car-tv-key', lambda: find(nodes(), text={'ATV'}) is not None, 1, **television)
     # No location permission yet: the picture must be covered, the keys stay usable.
-    car_tap('car-cover', lambda: is_shown('drive_cover'), text={'2. ATV', 'ATV'})
+    car_tap('car-cover', lambda: is_shown('drive_cover'), text={'ATV'})
     wait_shown('car-cover-keys', 'cinema_bar', True)
     wait_shown('car-cover-menu', 'cinema_menu', False)
     show('12-car-cover')
@@ -323,7 +323,7 @@ def car_screen():
     wait_shown('car-uncover', 'drive_cover', False)
     # Some stations do not always answer abroad: take the first one that does.
     playing = moves(40)
-    for name in ('3. Kanal D', '8. Kanal 7', '1. TRT 1', '7. TV8'):
+    for name in ('Kanal D', 'Kanal 7', 'TRT 1', 'TV8'):
         if playing:
             break
         print('no picture, next channel', name)
@@ -597,7 +597,7 @@ def offline_channels():
     adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
         '--ez', 'boreal_car_preview', 'true', '--es', 'boreal_road', 'off')
     time.sleep(8)
-    car_wait('offline-channel', text={'2. ATV', 'ATV'})
+    car_wait('offline-channel', text={'ATV'})
     # Seen once on 28 Dec 2026: the task bar of the emulator itself stayed over the keys. A car has
     # no such bar; coming back to the window puts it away.
     adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
@@ -605,7 +605,7 @@ def offline_channels():
     adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
         '--ez', 'boreal_car_preview', 'true', '--es', 'boreal_road', 'off')
     time.sleep(4)
-    car_wait('offline-channel', text={'2. ATV', 'ATV'})
+    car_wait('offline-channel', text={'ATV'})
     show('19-car-offline')
     car_tap('offline-radio', lambda: find(nodes(), text={'Power Türk'}) is not None, 1,
             text=labels('strings.xml', 'addon_name_radio'))
