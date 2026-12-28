@@ -598,6 +598,14 @@ def offline_channels():
         '--ez', 'boreal_car_preview', 'true', '--es', 'boreal_road', 'off')
     time.sleep(8)
     car_wait('offline-channel', text={'2. ATV', 'ATV'})
+    # Seen once on 28 Dec 2026: the task bar of the emulator itself stayed over the keys. A car has
+    # no such bar; coming back to the window puts it away.
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+    time.sleep(2)
+    adb('shell', 'am', 'start', '-n', f'{PKG}/me.aap.fermata.ui.activity.MainActivity',
+        '--ez', 'boreal_car_preview', 'true', '--es', 'boreal_road', 'off')
+    time.sleep(4)
+    car_wait('offline-channel', text={'2. ATV', 'ATV'})
     show('19-car-offline')
     car_tap('offline-radio', lambda: find(nodes(), text={'Kral FM'}) is not None, 1,
             text=labels('strings.xml', 'addon_name_radio'))
@@ -811,7 +819,9 @@ def main():
     adb('shell', 'input', 'keyevent', 'BACK')
     tap(wait_for('interface-update', text=labels('cinema_strings.xml', 'boreal_update'), scroll=True))
     wait_for('update-page', ident='update_status')
-    time.sleep(6)
+    time.sleep(14)
+    status = find(nodes(), ident='update_status')
+    print('update page:', status.get('text') if status is not None else 'not readable')
     show('04-update')
     alive('update page')
     tap(wait_for('update-close', ident='update_close'))

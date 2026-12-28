@@ -38,6 +38,29 @@ public record UpdateManifest(int versionCode, String versionName, String package
         return null;
     }
 
+    /**
+     * The same answer from the public feed of the releases page. GitHub's API only answers 60 times an
+     * hour per address, and a mobile network lets many phones share one address. The feed does not say
+     * what is a prerelease, so only the handed over versions are taken from it, the highest number first.
+     */
+    public static JSONObject newestInFeed(String feed) throws JSONException {
+        var link = java.util.regex.Pattern.compile("/releases/tag/(boreal-[0-9.]+-build([0-9]{1,9}))\"").matcher(feed);
+        String newest = null;
+        int build = -1;
+        while (link.find()) {
+            int number = Integer.parseInt(link.group(2));
+            if (number <= build) continue;
+            build = number;
+            newest = link.group(1);
+        }
+        if (newest == null) return null;
+        JSONArray assets = new JSONArray();
+        for (String name : new String[]{APK_ASSET, MANIFEST_ASSET})
+            assets.put(new JSONObject().put("name", name).put("state", "uploaded").put("browser_download_url",
+                    "https://github.com/" + REPOSITORY + "/releases/download/" + newest + "/" + name));
+        return new JSONObject().put("tag_name", newest).put("prerelease", true).put("assets", assets);
+    }
+
     public static String assetUrl(JSONObject release, String name) throws JSONException {
         if (isUnpublished(release))
             throw new JSONException("Unpublished release");

@@ -925,7 +925,9 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/diagnostics_file_paths" />
         </provider>
-        <activity android:name="me.aap.fermata.update.UpdateActivity" android:exported="false" />
+        <!-- Turning the phone must not end a running download. -->
+        <activity android:name="me.aap.fermata.update.UpdateActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden" />
         <activity android:name="me.aap.fermata.setup.SetupGuideActivity" android:exported="false" />
         <activity android:name="me.aap.fermata.setup.RepairActivity" android:exported="false" />
         <!-- Wireless debugging pairing; reachable only from our own screen and notification. -->

@@ -20,6 +20,9 @@
   `boreal-<version>-build<run>` (the manual "publish" run; pushing tags is refused in agent sessions), newest first
   (`Boreal-universal.apk` + `update-boreal.json`); CI sets versionCode = 1000 + run number.
   Updating over an installed build needs the stable signing secret.
+  The permission to install is asked before the download, because Android ends the app the moment it changes
+  (`UpdateActivity.WANTED`, the download then starts by itself). When GitHub's API refuses (60 requests an hour per
+  address, shared on mobile networks) the releases feed is read (`UpdateManifest.newestInFeed`).
 - Names: user-visible strings are in `fermata/src/{main,auto}/res/values*`. Boreal additions go in
   `values*/boreal_strings.xml` (every locale needs each key; only en and tr are translated). Left as
   "Mola" on purpose: attribution lines and the dashboard tile for the original Mola website

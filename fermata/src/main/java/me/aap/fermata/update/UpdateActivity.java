@@ -23,6 +23,8 @@ import me.aap.fermata.R;
 
 /** Phone-only update screen. Installation always goes through Android's confirmation UI. */
 public final class UpdateActivity extends AppCompatActivity {
+    private static final String WANTED = "install_wanted";
+    private static final long WANTED_FOR = 10 * 60 * 1000L;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private TextView status;
     private Button install;
@@ -74,6 +76,7 @@ public final class UpdateActivity extends AppCompatActivity {
                             getString(R.string.github_update_available) + "\n" + getString(
                                     R.string.github_update_version, update.versionName() + " (" + update.versionCode() + ")"));
                     show(update != null);
+                    if (update != null && isWanted() && getPackageManager().canRequestPackageInstalls()) download();
                 });
             } catch (Exception error) { failed(); }
         });
@@ -90,13 +93,20 @@ public final class UpdateActivity extends AppCompatActivity {
     private void download() {
         UpdateManifest update = available;
         if (update == null) return;
-        check.setEnabled(false);
-        install.setEnabled(false);
-        status.setText(R.string.github_updates_downloading);
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            askPermission();
+            return;
+        }
+        GithubUpdater.prefs(this).edit().remove(WANTED).apply();
+        check.setVisibility(android.view.View.GONE);
+        install.setVisibility(android.view.View.GONE);
+        status.setKeepScreenOn(true);
+        progress(0);
         executor.submit(() -> {
-            File directory = new File(getCacheDir(), "updates");
+            File directory = GithubUpdater.directory(this);
             File apk = null;
             try {
+                GithubUpdater.deleteDownloads(this, 0);
                 if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Cache unavailable");
                 apk = File.createTempFile("verified-", ".apk", directory);
                 var connection = GithubUpdater.connect(update.apkUrl());
@@ -105,12 +115,18 @@ public final class UpdateActivity extends AppCompatActivity {
                 try (var input = connection.getInputStream(); var output = new FileOutputStream(apk)) {
                     byte[] buffer = new byte[64 * 1024];
                     int count;
+                    int shown = 0;
                     while ((count = input.read(buffer)) != -1) {
                         if (Thread.currentThread().isInterrupted()) throw new IOException("Cancelled");
                         total += count;
                         if (total > update.size()) throw new IOException("Unexpected APK size");
                         output.write(buffer, 0, count);
                         digest.update(buffer, 0, count);
+                        int percent = (int) (total * 100 / update.size());
+                        if (percent != shown) {
+                            shown = percent;
+                            ui(() -> progress(percent));
+                        }
                     }
                 } finally { connection.disconnect(); }
                 StringBuilder hash = new StringBuilder();
@@ -125,27 +141,45 @@ public final class UpdateActivity extends AppCompatActivity {
                         installed.signingInfo == null || !Arrays.equals(archive.signingInfo.getApkContentsSigners(),
                         installed.signingInfo.getApkContentsSigners())) throw new IOException("APK identity mismatch");
                 File downloaded = apk;
-                ui(() -> { verifiedApk = downloaded; installVerified(); });
+                ui(() -> { status.setKeepScreenOn(false); show(true); verifiedApk = downloaded; installVerified(); });
             } catch (Exception error) { if (apk != null) apk.delete(); failed(); }
         });
+    }
+
+    private void progress(int percent) {
+        status.setText(getString(R.string.github_updates_downloading) + "\n" +
+                java.text.NumberFormat.getPercentInstance(getResources().getConfiguration().getLocales().get(0))
+                        .format(percent / 100d));
+    }
+
+    /**
+     * Asked before the download, never after it: Android ends the app as soon as this permission
+     * changes, and everything downloaded so far would be fetched again. The wish is remembered, so
+     * that the download starts by itself when this screen is opened again.
+     */
+    private void askPermission() {
+        GithubUpdater.prefs(this).edit().putLong(WANTED, System.currentTimeMillis()).apply();
+        waitingPermission = true;
+        status.setText(R.string.github_updates_permission);
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException noSuchPage) {
+            waitingPermission = false;
+        }
+    }
+
+    private boolean isWanted() {
+        return Math.abs(System.currentTimeMillis() - GithubUpdater.prefs(this).getLong(WANTED, 0)) < WANTED_FOR;
     }
 
     private void installVerified() {
         if (verifiedApk == null || !verifiedApk.isFile()) return;
         try {
-            if (!getPackageManager().canRequestPackageInstalls()) {
-                waitingPermission = true;
-                status.setText(R.string.github_updates_permission);
-                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + getPackageName())));
-                return;
-            }
             Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".UpdateFileProvider", verifiedApk);
             startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
             status.setText(R.string.github_updates_confirm);
-            check.setEnabled(true);
-            install.setEnabled(true);
         } catch (Exception error) { failed(); }
     }
 
@@ -153,12 +187,16 @@ public final class UpdateActivity extends AppCompatActivity {
         super.onResume();
         if (waitingPermission) {
             waitingPermission = false;
-            if (getPackageManager().canRequestPackageInstalls()) installVerified();
+            if (getPackageManager().canRequestPackageInstalls()) download();
             else { status.setText(R.string.github_updates_permission); show(true); }
         }
     }
     private void failed() {
-        ui(() -> { status.setText(R.string.github_updates_error); show(available != null); });
+        ui(() -> {
+            status.setKeepScreenOn(false);
+            status.setText(R.string.github_updates_error);
+            show(available != null);
+        });
     }
     private void ui(Runnable action) {
         runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) action.run(); });

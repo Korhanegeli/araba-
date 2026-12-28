@@ -46,6 +46,18 @@ public class UpdateManifestTest {
         rejected(release().put("draft", true), manifest());
         rejected(release().put("prerelease", true), manifest());
     }
+    @Test public void findsTheHighestHandedOverVersionInTheFeed() throws Exception {
+        String base = "<link rel=\"alternate\" type=\"text/html\" href=\"https://github.com/" +
+                UpdateManifest.REPOSITORY + "/releases/tag/";
+        JSONObject release = UpdateManifest.newestInFeed("<feed>" + base + "v2.2.3\"/>" + base +
+                "boreal-3.0-build99\"/>" + base + "boreal-3.0-build123\"/>" + base + "boreal-final-9\"/>" +
+                base + "boreal-3.0-build116\"/></feed>");
+        assertEquals("boreal-3.0-build123", release.getString("tag_name"));
+        assertEquals("https://github.com/" + UpdateManifest.REPOSITORY +
+                "/releases/download/boreal-3.0-build123/" + UpdateManifest.APK_ASSET,
+                UpdateManifest.parse(release, manifest(), "me.app.fermataX.auto.debug", 36).apkUrl());
+        assertNull(UpdateManifest.newestInFeed("<feed>" + base + "v2.2.3\"/></feed>"));
+    }
     @Test public void rejectsTooLargeApkAndNewerAndroidRequirement() throws Exception {
         rejected(release(), manifest().put("size", 1024L * 1024 * 1024));
         rejected(release(), manifest().put("minSdkVersion", 37));

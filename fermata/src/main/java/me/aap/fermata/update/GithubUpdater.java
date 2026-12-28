@@ -13,6 +13,7 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -51,11 +52,30 @@ public final class GithubUpdater {
         if (scheduler != null) scheduler.cancel(JOB);
     }
 
+    static File directory(Context context) {
+        return new File(context.getCacheDir(), "updates");
+    }
+
+    /** An installed or abandoned download would keep 200 MB of the phone. */
+    static void deleteDownloads(Context context, long olderThan) {
+        File[] files = directory(context).listFiles();
+        if (files == null) return;
+        long limit = System.currentTimeMillis() - olderThan;
+        for (File file : files) if (file.lastModified() <= limit) file.delete();
+    }
+
     /** Called off the UI thread; errors do not affect playback or the last successful check. */
     public static UpdateManifest check(Context context) throws Exception {
-        JSONObject release = UpdateManifest.newestFinalRelease(new org.json.JSONArray(text(
-                "https://api.github.com/repos/" + UpdateManifest.REPOSITORY + "/releases?per_page=20",
-                2 * 1024 * 1024)));
+        JSONObject release;
+        try {
+            release = UpdateManifest.newestFinalRelease(new org.json.JSONArray(text(
+                    "https://api.github.com/repos/" + UpdateManifest.REPOSITORY + "/releases?per_page=20",
+                    2 * 1024 * 1024)));
+        } catch (IOException limited) {
+            release = UpdateManifest.newestInFeed(text(
+                    "https://github.com/" + UpdateManifest.REPOSITORY + "/releases.atom", 2 * 1024 * 1024));
+            if (release == null) throw limited;
+        }
         if (release == null) {
             prefs(context).edit().putLong("last_check", System.currentTimeMillis()).apply();
             return null;
@@ -82,6 +102,7 @@ public final class GithubUpdater {
     private static long lastAttempt;
 
     public static synchronized void checkAndNotify(Context context) {
+        deleteDownloads(context, 60 * 60 * 1000L);
         if (!prefs(context).getBoolean("enabled", true)) return;
         long now = System.currentTimeMillis();
         if (!due(now, prefs(context).getLong("last_check", 0), lastAttempt)) return;
@@ -119,7 +140,7 @@ public final class GithubUpdater {
         connection.setConnectTimeout(15_000);
         connection.setReadTimeout(30_000);
         connection.setRequestProperty("User-Agent", "FermataX/" + BuildConfig.VERSION_NAME);
-        connection.setRequestProperty("Accept", "application/vnd.github+json");
+        connection.setRequestProperty("Accept", "application/vnd.github+json, */*;q=0.5");
         if (connection.getResponseCode() != 200) {
             connection.disconnect();
             throw new IOException("Release request failed");
