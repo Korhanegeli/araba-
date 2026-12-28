@@ -51,7 +51,9 @@ import me.aap.fermata.media.service.ControlOnlyPresentation;
 import me.aap.fermata.media.service.MediaSessionCallback;
 import me.aap.fermata.media.service.PlaybackSnapshot;
 import me.aap.fermata.media.service.PlaybackTimelineSnapshot;
+import me.aap.fermata.setup.RepairActivity;
 import me.aap.fermata.setup.SetupGuideActivity;
+import me.aap.fermata.setup.VisibilityReport;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
 import me.aap.fermata.ui.smarttop.SmartTopAction;
 import me.aap.fermata.ui.smarttop.SmartTopBinder;
@@ -180,10 +182,12 @@ public class DashboardFragment extends MainActivityFragment
 			status.setFocusable(false);
 			return;
 		}
-		status.setText(ctx.getString(SetupGuideActivity.wasCarOpened(ctx) ?
+		// An update may have cost Boreal its entry in the car: one touch leads straight to the repair.
+		boolean hidden = SetupGuideActivity.wasCarOpened(ctx) && VisibilityReport.isHiddenInCar(ctx);
+		status.setText(ctx.getString(hidden ? R.string.repair_easy : SetupGuideActivity.wasCarOpened(ctx) ?
 				R.string.boreal_setup_button : R.string.boreal_setup_missing));
 		status.setOnClickListener(v -> v.getContext().startActivity(
-				new Intent(v.getContext(), SetupGuideActivity.class)));
+				new Intent(v.getContext(), hidden ? RepairActivity.class : SetupGuideActivity.class)));
 	}
 
 	/** One quiet line under the button: a new version, else today's drive, else nothing. */

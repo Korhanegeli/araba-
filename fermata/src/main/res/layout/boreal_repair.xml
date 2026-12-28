@@ -55,6 +55,27 @@
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/repair_easy"
+                android:layout_width="match_parent"
+                android:layout_height="64dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/boreal_button_primary"
+                android:text="@string/repair_easy"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/repair_easy_note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/repair_easy_note"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="16sp" />
+
             <TextView
                 android:id="@+id/repair_report"
                 android:layout_width="match_parent"

@@ -10,7 +10,6 @@ import android.provider.Settings;
 import android.widget.Button;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -176,9 +175,7 @@ public final class UpdateActivity extends AppCompatActivity {
     private void installVerified() {
         if (verifiedApk == null || !verifiedApk.isFile()) return;
         try {
-            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".UpdateFileProvider", verifiedApk);
-            startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            startActivity(StoreRecord.request(StoreRecord.share(this, verifiedApk)));
             status.setText(R.string.github_updates_confirm);
         } catch (Exception error) { failed(); }
     }

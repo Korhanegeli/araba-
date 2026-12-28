@@ -15,7 +15,7 @@ import me.aap.fermata.privileged.ShellCommand;
  * What the phone itself can tell about whether Android Auto will list Boreal. Android Auto's own
  * "unknown sources" switch and launcher list cannot be read.
  */
-final class VisibilityReport {
+public final class VisibilityReport {
 	static final String ANDROID_AUTO = "com.google.android.projection.gearhead";
 
 	/** Android Auto shows apps with such a service under "Customize launcher". */
@@ -60,6 +60,11 @@ final class VisibilityReport {
 		boolean developer = Settings.Global.getInt(context.getContentResolver(),
 				Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0;
 		return new VisibilityReport(version, installer(packages, own), entry, developer);
+	}
+
+	/** The car hides "Boreal" and shows only its empty media entry. */
+	public static boolean isHiddenInCar(@NonNull Context context) {
+		return !ShellCommand.INSTALLER.equals(installer(context.getPackageManager(), context.getPackageName()));
 	}
 
 	@SuppressWarnings("deprecation")

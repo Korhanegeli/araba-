@@ -36,6 +36,7 @@ import me.aap.fermata.privileged.PrivilegedChannel;
 import me.aap.fermata.privileged.SelfReinstall;
 import me.aap.fermata.privileged.ShizukuChannel;
 import me.aap.fermata.ui.activity.MainActivityDelegate;
+import me.aap.fermata.update.StoreRecord;
 import me.aap.utils.log.Log;
 
 /**
@@ -43,6 +44,7 @@ import me.aap.utils.log.Log;
  * wireless debugging or Shizuku, and holds the consent for touch control.
  */
 public class RepairActivity extends AppCompatActivity {
+	private static final String EASY = "boreal_store_record";
 	private static final int NOTIFICATIONS = 71;
 	private static final int SHIZUKU = 72;
 	private static final String SHIZUKU_URL = "https://shizuku.rikka.app/download/";
@@ -73,6 +75,7 @@ public class RepairActivity extends AppCompatActivity {
 			return insets;
 		});
 		findViewById(R.id.repair_close).setOnClickListener(v -> finish());
+		findViewById(R.id.repair_easy).setOnClickListener(v -> easy());
 		findViewById(R.id.repair_developer).setOnClickListener(v -> open(
 				new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)));
 		findViewById(R.id.repair_pair).setOnClickListener(v -> pair());
@@ -98,6 +101,13 @@ public class RepairActivity extends AppCompatActivity {
 	private void show() {
 		VisibilityReport report = VisibilityReport.read(this);
 		((TextView) findViewById(R.id.repair_status)).setText(verdictText(report.verdict));
+		int easy = VisibilityReport.isHiddenInCar(this) ? View.VISIBLE : View.GONE;
+		findViewById(R.id.repair_easy).setVisibility(easy);
+		TextView easyNote = findViewById(R.id.repair_easy_note);
+		easyNote.setVisibility(easy);
+		// Newer Google installers drop the record on purpose; then only the ways below are left.
+		if ((easy == View.VISIBLE) && getSharedPreferences(EASY, MODE_PRIVATE).getBoolean(EASY, false))
+			easyNote.setText(R.string.repair_easy_refused);
 		boolean shizuku = ShizukuChannel.isReady();
 		boolean available = PrivilegedChannel.isAvailable(this);
 		String none = getString(R.string.repair_unknown);
@@ -115,6 +125,39 @@ public class RepairActivity extends AppCompatActivity {
 		View run = findViewById(R.id.repair_run);
 		run.setEnabled(available && !repairing);
 		run.setAlpha(run.isEnabled() ? 1F : .4F);
+	}
+
+	/** Boreal is installed over itself with the store's record; nothing is lost and no computer is needed. */
+	private void easy() {
+		TextView note = findViewById(R.id.repair_easy_note);
+		if (!getPackageManager().canRequestPackageInstalls()) {
+			// Android closes the app when this changes: the button is touched once more afterwards.
+			note.setText(R.string.repair_easy_permission);
+			open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+			return;
+		}
+		View button = findViewById(R.id.repair_easy);
+		button.setEnabled(false);
+		note.setText(R.string.repair_working);
+		Context app = getApplicationContext();
+		new Thread(() -> {
+			Intent request = null;
+			try {
+				request = StoreRecord.ownApp(app);
+			} catch (IOException | RuntimeException e) {
+				Log.e(e, "The app can not be copied");
+			}
+			Intent install = request;
+			handler.post(() -> {
+				if (isFinishing() || isDestroyed()) return;
+				button.setEnabled(true);
+				note.setText((install == null) ? R.string.setup_open_failed : R.string.repair_easy_confirm);
+				if (install == null) return;
+				// The app ends when it is replaced, so this has to be written before.
+				getSharedPreferences(EASY, MODE_PRIVATE).edit().putBoolean(EASY, true).commit();
+				open(install);
+			});
+		}, "boreal-store-record").start();
 	}
 
 	static int verdictText(VisibilityReport.Verdict verdict) {

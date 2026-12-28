@@ -169,4 +169,9 @@
     <string name="boreal_tile_home_go">Eve git</string>
     <string name="boreal_tile_work_go">İşe git</string>
     <string name="boreal_tile_place_add">Adres ekle</string>
+    <string name="repair_easy">Boreal’i arabada göster</string>
+    <string name="repair_easy_note">Arabada Boreal yok, yalnız boş “Boreal Medya” varsa: düğmeye dokun, çıkan ekranda “Güncelle” ya da “Yükle”ye bas. Hiçbir şeyin silinmez.</string>
+    <string name="repair_easy_permission">Boreal’in uygulama yüklemesine izin ver, geri gel ve düğmeye bir kez daha dokun.</string>
+    <string name="repair_easy_confirm">Çıkan ekranda “Güncelle” ya da “Yükle”ye bas. Sonra Boreal’i aç ve telefonu arabaya yeniden bağla.</string>
+    <string name="repair_easy_refused">Telefon bunu henüz kabul etmedi. Bir kez daha dene; bu yazı yine çıkarsa aşağıdaki 1. yolu yap.</string>
 </resources>

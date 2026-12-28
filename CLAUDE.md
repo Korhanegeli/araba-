@@ -199,6 +199,11 @@
   guide starts with the repair): `AutoFermataMediaService` carries the MediaBrowserService filter like the published
   Mola (3.0 had removed it; on the owner's phone Android Auto knew Boreal but did not list it).
   Unverified on the car whether this is enough.
+- **"Boreal" gone from the car, only the empty "Boreal Medya" left (28 Dec 2026, after his update to build 125):** an update over the
+  installed app loses the store's record. `update/StoreRecord` asks the installer for the record (updates and the button "Boreal'i
+  arabada göster" on the home and the repair page, which installs the app over itself). Tried: works on Android 11; Android 14 with
+  Google's installer drops it on purpose ("The given installer package name ... is invalid"), then the page says so and wireless
+  debugging / Shizuku is left. Unknown on his HyperOS phone. The media entry is drawn by Android Auto and can never be full screen.
 - Games (`games/`, `values*/games_strings.xml`): native offline games. In a car they and video are
   blocked while `drive/MotionTracker` is confident the car moves (video above 20 km/h, games above
   3; weak or no GPS keeps the last confident state, initially standing; reopens after 15 s

@@ -169,4 +169,9 @@
     <string name="boreal_tile_home_go">Go home</string>
     <string name="boreal_tile_work_go">Go to work</string>
     <string name="boreal_tile_place_add">Add address</string>
+    <string name="repair_easy">Show Boreal in the car</string>
+    <string name="repair_easy_note">If the car shows only the empty “Boreal Medya” and not Boreal: touch the button and confirm with “Update” or “Install”. Nothing is deleted.</string>
+    <string name="repair_easy_permission">Allow Boreal to install apps, come back and touch the button again.</string>
+    <string name="repair_easy_confirm">Confirm with “Update” or “Install”. Then open Boreal and connect the phone to the car again.</string>
+    <string name="repair_easy_refused">The phone did not accept it yet. Try once more; if this text stays, use way 1 below.</string>
 </resources>
