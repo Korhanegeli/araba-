@@ -1323,6 +1323,9 @@ public class MainActivityDelegate extends ActivityDelegate
 		floatingButton = a.findViewById(R.id.floating_button);
 		phoneBottomMenuController = new PhoneBottomMenuController(this,
 				a.findViewById(R.id.phone_bottom_menu));
+		// The page already keeps clear of the system's bar; the menu must not add the same space inside
+		// itself again, that pushed its words out of it (seen on the owner's phone, 28 Dec 2026).
+		ViewCompat.setOnApplyWindowInsetsListener(a.findViewById(R.id.phone_bottom_menu), (v, insets) -> insets);
 		if (PhoneRootPolicy.usesPhoneRoots(getRuntimeHostMode())) {
 			// The player panel sits under the list instead of covering its last rows.
 			androidx.constraintlayout.widget.ConstraintLayout root =
