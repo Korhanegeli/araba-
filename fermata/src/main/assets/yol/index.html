@@ -5,8 +5,8 @@
 html,body{margin:0;height:100%;overflow:hidden;font-family:Roboto,sans-serif;color:#fff;user-select:none}
 #box{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .6s}
 #box.on{opacity:1}
-/* the picture is 16:9; a wider or narrower screen shows a part of it */
-#pic{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max(100vw,177.78vh);height:max(100vh,56.25vw)}
+/* the picture is 16:9; a wider screen shows a part of it, and loses more of the sky than of the road with the car */
+#pic{position:absolute;left:50%;top:50%;translate:-50% calc(-50% - max(0px,56.25vw - 100vh) * .22);width:max(100vw,177.78vh);height:max(100vh,56.25vw)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #old{opacity:0}
 #now{position:absolute;left:0;top:0;display:flex;align-items:center;gap:1.7vw;padding:3.6vh 9vw 10vh 3vw;max-width:64vw;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse 82% 88% at 0 0,#020c0acc,#020c0a00);text-shadow:0 .1em .7em #000a08cc}

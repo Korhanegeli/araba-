@@ -119,6 +119,7 @@ final class MusicPage implements PageMusic.Page, MediaSessionCallback.ControlOnl
 		PageMusic.open(this);
 		// The new document knows nothing of the old one's watchers.
 		run("watch(" + PageMusic.isWatched() + ")");
+		run("cover(" + PageMusic.isCovered() + ")");
 		if (PageMusic.takeFirstAnswer()) run("first()");
 	}
 
@@ -209,6 +210,11 @@ final class MusicPage implements PageMusic.Page, MediaSessionCallback.ControlOnl
 	@Override
 	public void watchLevels(boolean on) {
 		run("watch(" + on + ")");
+	}
+
+	@Override
+	public void setCovered(boolean on) {
+		run("cover(" + on + ")");
 	}
 
 	@Override

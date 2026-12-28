@@ -60,12 +60,12 @@ vec3 signOf(float k){ return k < 1. ? vec3(.16, .24, .46) : k < 2. ? vec3(.10, .
 int house(float f){ return f < .2616 ? 0 : f < .4987 ? 1 : f < .7540 ? 2 : 3; }
 vec3 paintOf(float id){ return mix(vec3(.93, .98, 1.05), vec3(1.07, 1.00, .92), hash(vec2(id, 3.))) * mix(.88, 1.08, hash(vec2(id, 8.))); }
 vec3 airOf(vec3 o, float z){ return mix(o * wtint, haze, (1. - exp(-pow(z / D, 1.25))) * .96) + vec3(.5, .58, .72) * flash * .10; }
-vec4 houses(vec2 px, float blur){
+vec4 houses(vec2 px, float blur, int many){
 	float cx = clamp(px.x, 0., 1279.) / 4.; vec2 iz = mix(texelFetch(sides, ivec2(clamp(int(cx), 0, 319), 0), 0).rg, texelFetch(sides, ivec2(clamp(int(cx) + 1, 0, 319), 0), 0).rg, fract(cx)); int side = iz.r > iz.g ? 0 : 1; // in a bend the outer houses reach across the middle
 	 float q = side == 0 ? iz.r : iz.g, dir = side == 0 ? 1. : -1.; if (q < .0034) return vec4(0.);
 	float z = 1. / q, away = side == 0 ? 18.23 : 14.97, h = CAM - (px.y - yh) * z / F; if (h < -.03 || h > 25.) return vec4(0.); float run = (side == 0 ? posw + z + 17. : 11850. - posw - z) / LONG, rep = floor(run), f0 = run - rep, m = mod(rep, 2.) > .5 ? 1. : 0., f = m > .5 ? 1. - f0 : f0; int hs = house(f); float id = float(hs) + rep * 4. + float(side) * 977.;
 	float px1 = 1280. / res.x, along = min(z * z / (F * away) * px1 + speed * .011, 14.) / LONG; vec2 T = vec2(max(h, .02) / 26., f), dx = vec2(z / F / 26. * px1 * .8 * blur, 0.), dy = vec2(0., along);
-	vec4 c = vec4(0.); for (int k = 0; k < 5; k++) c += textureGrad(wall, T + dy * ((float(k) + hash(gl_FragCoord.xy + float(k))) / 5. - .5), dx, dy / 4. * blur); c /= 5.; vec3 o = c.rgb; float solid = smoothstep(.10, .42, c.a), lit = clamp((c.a - .52) * 2.2, 0., 1.);
+	vec4 c = vec4(0.); float nk = float(many); for (int k = 0; k < many; k++) c += textureGrad(wall, T + dy * ((float(k) + hash(gl_FragCoord.xy + float(k))) / nk - .5), dx, dy / (nk - 1.) * blur); c /= nk; vec3 o = c.rgb; float solid = smoothstep(.10, .42, c.a), lit = clamp((c.a - .52) * 2.2, 0., 1.);
 	vec4 back = vec4(0.);
 	if (solid < .98) { // above a low roof the bare side of the higher house behind it may show
 		float d = 9.; for (int i = 0; i < 5; i++) { float e = m > .5 ? 1. - edgeOf(i) : edgeOf(i), g = (e - f0) * dir; if (g > 1e-4) d = min(d, g); }
@@ -91,9 +91,13 @@ vec3 floor1(vec2 px){
 #if LAND == 3
 	T = vec2(u / 6.52 + .5, s / at.z); dx = dFdx(T); dy = dFdy(T); dy.y = sign(dy.y + 1e-9) * (abs(dy.y) + smear);
 #endif
-	vec3 c = vec3(0.); for (int k = 0; k < 6; k++) c += textureGrad(ground, T + dy * ((float(k) + hash(gl_FragCoord.xy + float(k))) / 6. - .5), dx, dy / 6.).rgb; c /= 6.; if (wet > .01) { vec3 lo = textureLod(ground, T, 5.2).rgb, me = textureLod(ground, vec2(T.x, .5), 9.).rgb; float k = smoothstep(HALF - .2, HALF + .5, au) * wet; float gr = dot(c, vec3(.33)) / max(dot(lo, vec3(.33)), .02); c = mix(c, vec3(dot(textureLod(ground, vec2(T.x, .1), 7.).rgb, vec3(.33))) * vec3(1.05, 1., .92) * gr, k * .85); } c *= gl(u, z); float mid = noise(W * vec2(1.7, .8) + 9.);
+	vec3 c = vec3(0.);
 #if LAND == 3
-	{ float o3 = step(9.4, au); vec2 T3 = vec2(clamp((au - 9.4) / 8., .001, .999), s / at.z), a3 = vec2(dFdx(W).x / 8., 0.), b3 = vec2(dFdy(au) / 8., dy.y); vec3 f3 = vec3(0.); for (int k = 0; k < 4; k++) f3 += textureGrad(field, T3 + vec2(0., dy.y) * ((float(k) + hash(gl_FragCoord.xy + float(k))) / 4. - .5), a3, vec2(b3.x, b3.y / 4.)).rgb; c = mix(c, f3 * .25 * amb, o3); }
+	if (au < 9.45)
+#endif
+	{ for (int k = 0; k < 4; k++) c += textureGrad(ground, T + dy * ((float(k) + hash(gl_FragCoord.xy + float(k))) / 4. - .5), dx, dy / 4.).rgb; c *= .25; } if (wet > .01) { vec3 lo = textureLod(ground, T, 5.2).rgb, me = textureLod(ground, vec2(T.x, .5), 9.).rgb; float k = smoothstep(HALF - .2, HALF + .5, au) * wet; float gr = dot(c, vec3(.33)) / max(dot(lo, vec3(.33)), .02); c = mix(c, vec3(dot(textureLod(ground, vec2(T.x, .1), 7.).rgb, vec3(.33))) * vec3(1.05, 1., .92) * gr, k * .85); } c *= gl(u, z); float mid = noise(W * vec2(1.7, .8) + 9.);
+#if LAND == 3
+	vec2 a3 = vec2(dFdx(W).x / 8., 0.), b3 = vec2(dFdy(au) / 8., dy.y); if (au > 9.4) { vec2 T3 = vec2(clamp((au - 9.4) / 8., .001, .999), s / at.z); vec3 f3 = vec3(0.); for (int k = 0; k < 4; k++) f3 += textureGrad(field, T3 + vec2(0., dy.y) * ((float(k) + hash(gl_FragCoord.xy + float(k))) / 4. - .5), a3, vec2(b3.x, b3.y / 4.)).rgb; c = f3 * .25 * amb; }
 #endif
  c *= .93 + .14 * noise(W * vec2(.35, .11)); 
 	float fx = z / F, fz = z * z / (CAM * F) + smear * at.z; float ln = (LAND == 3 ? 0. : 1.) * snowy * clamp((.075 - au) / fx + .5, 0., 1.) * min(1., .165 / fx) * clamp((2. - abs(mod(s, 12.) - 2.)) / max(fz, .02) + .5, 0., 1.);
@@ -103,10 +107,10 @@ vec3 floor1(vec2 px){
 	float road = clamp((HALF + .2 + .1 * (mid - .5) - au) / max(fx * 1.5, .07) + .5, 0., 1.);
 	if (wet > .01) {
 		float trk = exp(-pow((abs((LAND == 3 ? mod(au, 3.26) - 1.63 : au - LANE)) - .78) / .30, 2.)), pud = smoothstep(.47, .60, noise(W * vec2(.55, .13) + 20.) * .70 + .20 * trk + .16 * mid), side = 1. - road; pud = mix(pud, smoothstep(.60, .70, noise(W * vec2(.8, .5) + 40.) * .8 + .2 * mid), side);
-		vec2 rg = rain > .1 ? rings(W) * smoothstep(.09, .01, fz) * rain : vec2(0.); float g = dot(c, vec3(.33)), rough = (1. - pud) * (g - .25) * .10 + (mid - .5) * .03 * (1. - pud); c *= mix(1., mix(.80, .55, pud), wet * mix(.7, 1., road));
+		vec2 rg = rain > .1 && fz < .09 ? rings(W) * smoothstep(.09, .01, fz) * rain : vec2(0.); float g = dot(c, vec3(.33)), rough = (1. - pud) * (g - .25) * .10 + (mid - .5) * .03 * (1. - pud); c *= mix(1., mix(.80, .55, pud), wet * mix(.7, 1., road));
 		float up = (px.y - yh), fr = .05 + .95 * pow(1. - CAM / sqrt(z * z + CAM * CAM), 3.6); vec2 m = vec2(px.x - shift.x + rg.x * 22. + rough * 200., 318. - up * (.85 + rg.y * 1.2) - 6. - abs(rough) * 260.); vec3 r = mix(P(clamp(m, vec2(4.), vec2(1276., 314.)), 3.4), P(clamp(m, vec2(4.), vec2(1276., 314.)), 1.8), pud); r = mix(r, haze / max(tint, vec3(.02)), mist * .6); 
 #if LAND == 3
-		{ vec4 w = houses(vec2(px.x + rg.x * 22. + rough * 160., yh - up * (.92 + rg.y * 1.1) - 1. - abs(rough) * 120.), mix(9., 3., pud)); r = mix(r, w.rgb / max(tint, vec3(.02)), w.a * .8); }
+		if (fr * wet * mix(.42, 1.05, pud) * mix(.5, 1., road) > .05) { vec4 w = houses(vec2(px.x + rg.x * 22. + rough * 160., yh - up * (.92 + rg.y * 1.1) - 1. - abs(rough) * 120.), mix(9., 3., pud), 2); r = mix(r, w.rgb / max(tint, vec3(.02)), w.a * .8); }
 #endif
 		
 		c = mix(c, r * vec3(.94, .97, 1.), clamp(fr * wet * mix(.42, 1.05, pud) * mix(.5, 1., road), 0., .9));
@@ -132,18 +136,22 @@ vec4 wallOf(vec2 px){
 	c *= textureLod(light, vec2(side == 0 ? .5 / 64. : 63.5 / 64., sqrt(clamp((CAM * F / z - 2.) / 400., 0., 1.)) * 63. / 64. + .5 / 64.), 0.).rgb * gain; float ds = (fract(s / 36. + .5) - .5) * 36.; c *= 1. + vec3(1., .78, .48) * exp(-ds * ds / 40.) * lamps * mix(.15, 1.3, night); if (wet > .1) c *= .80; float a = smoothstep(.915, .905, h); return vec4(veil(c, z), a);
 }
 #endif
-void main(){ vec2 px = vec2(gl_FragCoord.x / res.x * 1280., (1. - gl_FragCoord.y / res.y) * 720.); vec3 c = px.y > yh ? floor1(px) : sky(px); 
+void main(){ vec2 px = vec2(gl_FragCoord.x / res.x * 1280., (1. - gl_FragCoord.y / res.y) * 720.); vec3 c; 
+#if LAND == 3
+	// what stands behind a house is not drawn
+	vec4 w = houses(px, 1., 4); if (w.a > .99) c = w.rgb; else { c = px.y > yh ? floor1(px) : sky(px); c = mix(c, w.rgb, w.a); }
+#else
+	c = px.y > yh ? floor1(px) : sky(px);
+#endif
 #if LAND == 2
 	if (px.y > yh) { vec4 w = wallOf(px); c = mix(c, w.rgb, w.a); }
-#elif LAND == 3
-	{ vec4 w = houses(px, 1.); c = mix(c, w.rgb, w.a); }
 #endif
 	 Out = vec4(c + (hash(gl_FragCoord.xy + fract(t)) - .5) / 90., 1.); }`;
 const WAVES = new Float32Array(15);
 const LANDS_NO = { forest: 0, coast: 1, city: 2, street: 3 };
 class Photo {
 	constructor(canvas) {
-		const gl = this.gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }); this.cv = canvas; this.tex = {}; const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+		const gl = this.gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); this.cv = canvas; this.tex = {}; const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
 		// Every landscape has a program of its own: a small one is ready sooner and draws faster.
 		this.programs = {}; this.program = (land) => {
 			if (this.programs[land]) return this.programs[land];
@@ -157,7 +165,7 @@ class Photo {
 	keep(keys) { for (const k in this.tex) if (!keys.includes(k)) { this.gl.deleteTexture(this.tex[k]); delete this.tex[k]; } }
 	bind(unit, key, wrap) {
 		const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); if (!key) return gl.bindTexture(gl.TEXTURE_2D, this.none); if (this.tex[key]) return gl.bindTexture(gl.TEXTURE_2D, this.tex[key]); const x = this.tex[key] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, PICS[key]); const flat = unit === 3 || unit === 4; if (!flat) gl.generateMipmap(gl.TEXTURE_2D);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flat ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, unit === 2 && key === 'street_ground' ? gl.REPEAT : unit === 1 || unit === 4 ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, unit === 2 || unit > 4 ? gl.REPEAT : gl.CLAMP_TO_EDGE); if (this.an && (unit === 2 || unit > 4)) gl.texParameterf(gl.TEXTURE_2D, this.an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flat ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, unit === 2 && key === 'street_ground' ? gl.REPEAT : unit === 1 || unit === 4 ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, unit === 2 || unit > 4 ? gl.REPEAT : gl.CLAMP_TO_EDGE); if (this.an && (unit === 2 || unit > 4)) gl.texParameterf(gl.TEXTURE_2D, this.an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
 	}
 	draw(V, s, x, y) {
 		const gl = this.gl, { p, u } = this.program(V.land), E = V.E; gl.useProgram(p); gl.viewport(0, 0, this.cv.width, this.cv.height); const yh = HZ + y;

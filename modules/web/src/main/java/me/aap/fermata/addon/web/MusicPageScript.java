@@ -3,7 +3,8 @@ package me.aap.fermata.addon.web;
 /**
  * Runs inside YouTube Music on the car screen, before the page's own scripts. It tells what plays, how
  * loud the deep to high tones are and what the cover looks like, and passes on the keys of the
- * steering wheel. It changes nothing on the page, blocks nothing and reads nothing else.
+ * steering wheel. While the road covers the page it is not painted (the phone gets hot and slow
+ * otherwise). It changes nothing else on the page, blocks nothing and reads nothing else.
  */
 final class MusicPageScript {
 	static final String ORIGIN = "https://music.youtube.com";
@@ -140,6 +141,7 @@ final class MusicPageScript {
 			  pause:function(){ var v = media(); if (v) v.pause(); },
 			  next:function(){ press('nexttrack', '.next-button'); },
 			  previous:function(){ press('previoustrack', '.previous-button'); },
+			  cover:function(on){ document.documentElement.style.opacity = on ? '0' : ''; },
 			  first:function(){ tries = 0; search(); },
 			  watch:function(on){ if (watched === on) return; watched = on; clearInterval(timer); if (on) timer = setInterval(levels, 40); }
 			});

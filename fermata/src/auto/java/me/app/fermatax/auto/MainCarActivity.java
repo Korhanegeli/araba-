@@ -350,6 +350,12 @@ public class MainCarActivity extends CarActivity implements FermataActivity, Car
 	}
 
 	@androidx.annotation.Nullable
+	/** Boreal is what the car screen shows now. */
+	static boolean isInFront() {
+		MainCarActivity a = currentInstance;
+		return (a != null) && a.resumed;
+	}
+
 	static MainCarActivity current() {
 		return currentInstance;
 	}

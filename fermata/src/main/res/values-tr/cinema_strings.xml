@@ -101,4 +101,8 @@
     <string name="road_plate_own">Kendi yazım</string>
     <string name="road_plate_off">Kapalı</string>
     <string name="road_plate_hint">Buraya yaz</string>
+    <string name="boreal_other_music">Boreal: çalan şarkının adı</string>
+    <string name="boreal_other_music_sub">Spotify ve diğerleri için: açılan listede Boreal’i aç. Boreal bildirimlerini okumaz.</string>
+    <string name="boreal_music_plays">Müzik çalıyor</string>
+    <string name="boreal_music_name_hint">Adı için telefonda: Arayüz → Asistan ve yol</string>
 </resources>

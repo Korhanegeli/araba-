@@ -10,8 +10,9 @@ final class LiveRecovery {
 	/** This much smooth playback makes the next failure a new one. */
 	static final long STABLE_MILLIS = 20_000L;
 	private static final int MAX_AFTER_START = 40;
-	private static final int MAX_BEFORE_START = 2;
+	private static final int MAX_BEFORE_START = 6;
 	private static final long MAX_DELAY = 5_000L;
+	private static final long MAX_DELAY_BEFORE_START = 1_500L;
 
 	enum Failure {
 		/** The player fell out of the part of the broadcast that is still offered. */
@@ -36,8 +37,12 @@ final class LiveRecovery {
 		return Math.min(usual, Math.max(offered - RESERVE_MILLIS, OLD_END_MILLIS));
 	}
 
+	/**
+	 * Kanal D, HT Spor and others answer "not found" to one or two of eight requests and play at the
+	 * next one (measured on 28 Dec 2026): that is a busy server as well.
+	 */
 	static boolean isTemporary(int httpStatus) {
-		return (httpStatus >= 500) || (httpStatus == 408) || (httpStatus == 429);
+		return (httpStatus >= 500) || (httpStatus == 404) || (httpStatus == 408) || (httpStatus == 429);
 	}
 
 	void reset() {
@@ -64,6 +69,6 @@ final class LiveRecovery {
 		if (attempts >= max) return -1L;
 		int attempt = attempts++;
 		if ((attempt == 0) && (failure == Failure.BEHIND)) return 0L;
-		return Math.min(MAX_DELAY, 500L << Math.min(attempt, 4));
+		return Math.min(started ? MAX_DELAY : MAX_DELAY_BEFORE_START, 500L << Math.min(attempt, 4));
 	}
 }

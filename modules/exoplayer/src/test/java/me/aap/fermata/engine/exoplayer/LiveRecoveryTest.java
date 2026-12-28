@@ -52,19 +52,22 @@ public class LiveRecoveryTest {
 	}
 
 	@Test
-	public void aBusyServerIsAskedAgainAndAMissingChannelIsNot() {
+	public void aBusyServerIsAskedAgainAndARefusalIsNot() {
 		assertTrue(LiveRecovery.isTemporary(502));
 		assertTrue(LiveRecovery.isTemporary(429));
 		assertFalse(LiveRecovery.isTemporary(403));
-		assertFalse(LiveRecovery.isTemporary(404));
+		// Some stations say this now and then although the channel is there.
+		assertTrue(LiveRecovery.isTemporary(404));
 	}
 
 	@Test
 	public void channelThatNeverStartedIsReportedSoon() {
 		LiveRecovery recovery = new LiveRecovery();
 		assertEquals(-1L, recovery.next(Failure.OTHER));
-		assertTrue(recovery.next(Failure.NETWORK) >= 0L);
-		assertTrue(recovery.next(Failure.NETWORK) >= 0L);
+		for (int i = 0; i < 6; i++) {
+			long delay = recovery.next(Failure.NETWORK);
+			assertTrue((delay >= 0L) && (delay <= 1_500L));
+		}
 		assertEquals(-1L, recovery.next(Failure.NETWORK));
 	}
 }

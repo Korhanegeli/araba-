@@ -19,6 +19,9 @@ public final class PageMusic {
 
 		/** @param on whether somebody looks at the levels of the sound */
 		void watchLevels(boolean on);
+
+		/** The road covers the page: it plays on, but need not be painted. */
+		void setCovered(boolean on);
 	}
 
 	/**
@@ -38,6 +41,7 @@ public final class PageMusic {
 	private static final float[] levels = new float[SoundBands.COUNT];
 	private static long levelsAt;
 	private static boolean watched;
+	private static boolean covered;
 	private static long firstWantedAt;
 
 	private PageMusic() {
@@ -48,6 +52,7 @@ public final class PageMusic {
 		clear();
 		page = p;
 		p.watchLevels(watched);
+		p.setCovered(covered);
 	}
 
 	public static void close(@NonNull Page p) {
@@ -92,6 +97,16 @@ public final class PageMusic {
 		if (watched == on) return;
 		watched = on;
 		if (page != null) page.watchLevels(on);
+	}
+
+	public static void setCovered(boolean on) {
+		if (covered == on) return;
+		covered = on;
+		if (page != null) page.setCovered(on);
+	}
+
+	public static boolean isCovered() {
+		return covered;
 	}
 
 	public static boolean isWatched() {

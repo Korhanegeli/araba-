@@ -941,6 +941,19 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- Only so that the road may name the song of another app; no notification is delivered to it. -->
+        <service
+            android:name="me.aap.fermata.media.sound.OtherMusic$Listener"
+            android:exported="false"
+            android:label="@string/boreal_other_music"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types" android:value="" />
+            <meta-data android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting|ongoing|silent" />
+        </service>
         <service android:name="me.aap.fermata.update.UpdateCheckJob" android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider android:name="me.aap.fermata.provider.UpdateFileProvider"

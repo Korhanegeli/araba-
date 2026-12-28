@@ -9,6 +9,7 @@ import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
 
+import me.aap.fermata.media.sound.OtherMusic;
 import me.aap.fermata.R;
 import me.aap.fermata.action.VoiceTriggerKeys;
 import me.aap.fermata.assistant.AssistantKeys;
@@ -46,6 +47,13 @@ final class AssistantPrefsBuilder {
 		// The car screen offers no text fields.
 		if (activity.isCarActivityNotMirror()) return;
 		button(set, R.string.boreal_mic, R.string.boreal_mic_sub, () -> allowMicrophone(activity));
+		button(set, R.string.boreal_other_music, R.string.boreal_other_music_sub, () -> {
+			try {
+				activity.getContext().startActivity(OtherMusic.settings().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+			} catch (ActivityNotFoundException ex) {
+				UiUtils.showInfo(activity.getContext(), activity.getString(R.string.setup_open_failed));
+			}
+		});
 		text(set, store, CarMemory.HOME, R.string.boreal_home_address, 0);
 		text(set, store, CarMemory.WORK, R.string.boreal_work_address, 0);
 		button(set, R.string.boreal_ai_get, R.string.boreal_ai_get_sub, () -> {

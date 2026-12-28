@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.support.car.Car;
 import android.support.car.CarAppFocusManager;
 import android.support.car.CarConnectionCallback;
@@ -37,6 +38,13 @@ final class CarRouteStarter implements CarRoutes.Starter {
 	private static final long SEARCH_MILLIS = 8000;
 	/** From the first sign of guidance to a route that goes on without its screen. */
 	private static final long SETTLE_MILLIS = 900;
+	/** The map needs this long to come up; asked to come back earlier, it would open over Boreal afterwards. */
+	private static final long OPEN_MILLIS = 2000;
+	/** An old guidance has to end before the new one is asked for, or the map only adds a stop to it. */
+	private static final long END_MILLIS = 700;
+	private static final long FREE_MILLIS = 400;
+	/** Looks again whether Boreal really is back; the map sometimes comes up late. */
+	private static final long[] RETURN_AGAIN = {1500, 3500, 5500};
 
 	@Override
 	public void start(@NonNull Context app, @NonNull String uri, boolean certain,
@@ -85,6 +93,9 @@ final class CarRouteStarter implements CarRoutes.Starter {
 		private boolean finished;
 		/** Guidance was already running: its start can not be seen again. */
 		private boolean guided;
+		/** The old guidance was ended by us: the next one that starts is the new route. */
+		private boolean ended;
+		private long openedAt;
 
 		Attempt(Context app, List<Intent> maps, boolean comeBack, boolean certain,
 				Consumer<CarRoutes.Result> done) {
@@ -121,8 +132,8 @@ final class CarRouteStarter implements CarRoutes.Starter {
 					Log.e("The car gives no way to open the map: ", ex.getClass().getSimpleName());
 				}
 				watch(connected);
-				if (manager == null) fromScreen();
-				else ask(manager::startCarActivity);
+				if (comeBack) endOldGuidance();
+				else open();
 			});
 		}
 
@@ -131,6 +142,53 @@ final class CarRouteStarter implements CarRoutes.Starter {
 			handler.post(() -> {
 				if (!asked) fromScreen();
 			});
+		}
+
+		private void open() {
+			if (asked || finished) return;
+			if (manager == null) fromScreen();
+			else ask(manager::startCarActivity);
+		}
+
+		/**
+		 * Only one app guides at a time: when Boreal takes the guidance for a moment, the map ends its old
+		 * route. Boreal gives it back at once, it is never a navigation app itself.
+		 */
+		private void endOldGuidance() {
+			handler.removeCallbacks(tooLate);
+			handler.postDelayed(tooLate, CONNECT_MILLIS);
+			CarAppFocusManager f = focus;
+			if (f == null) {
+				open();
+				return;
+			}
+			CarAppFocusManager.OnAppFocusOwnershipCallback owner = new CarAppFocusManager.OnAppFocusOwnershipCallback() {
+				@Override
+				public void onAppFocusOwnershipGranted(CarAppFocusManager m, int type) {
+				}
+
+				@Override
+				public void onAppFocusOwnershipLost(CarAppFocusManager m, int type) {
+				}
+			};
+			try {
+				ended = f.requestAppFocus(CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION, owner) ==
+						CarAppFocusManager.APP_FOCUS_REQUEST_SUCCEEDED;
+			} catch (Exception | LinkageError ex) {
+				Log.w("The old route can not be ended: ", ex.getClass().getSimpleName());
+			}
+			if (!ended) {
+				open();
+				return;
+			}
+			handler.postDelayed(() -> {
+				try {
+					f.abandonAppFocus(owner, CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION);
+				} catch (RuntimeException | LinkageError ex) {
+					Log.w("The guidance was not given back: ", ex.getClass().getSimpleName());
+				}
+				handler.postDelayed(this::open, FREE_MILLIS);
+			}, END_MILLIS);
 		}
 
 		/** The second way: Boreal's own car window opens the map. */
@@ -157,6 +215,7 @@ final class CarRouteStarter implements CarRoutes.Starter {
 		}
 
 		private void opened() {
+			openedAt = SystemClock.elapsedRealtime();
 			if (!comeBack) {
 				finish(CarRoutes.Result.STARTED);
 			} else if (certain) {
@@ -164,7 +223,7 @@ final class CarRouteStarter implements CarRoutes.Starter {
 			} else {
 				handler.postDelayed(() -> {
 					// Without a sign of guidance the map probably asks which place is meant.
-					if (guided) back(CarRoutes.Result.STARTED);
+					if (guided && !ended) back(CarRoutes.Result.STARTED);
 					else finish(CarRoutes.Result.CHOOSE);
 				}, SEARCH_MILLIS);
 			}
@@ -186,24 +245,42 @@ final class CarRouteStarter implements CarRoutes.Starter {
 				if (finished || !active || (type != CarAppFocusManager.APP_FOCUS_TYPE_NAVIGATION)) return;
 				if (!asked) {
 					guided = true;
-				} else if (!guided && comeBack) {
+				} else if ((ended || !guided) && comeBack && (openedAt != 0)) {
+					long open = SystemClock.elapsedRealtime() - openedAt;
 					handler.removeCallbacks(settled);
-					handler.postDelayed(settled, SETTLE_MILLIS);
+					handler.postDelayed(settled, Math.max(SETTLE_MILLIS, OPEN_MILLIS - open));
 				}
 			});
 		}
 
 		private void back(CarRoutes.Result result) {
 			if (finished) return;
+			showBoreal();
+			Handler later = new Handler(Looper.getMainLooper());
+			for (long t : RETURN_AGAIN) {
+				later.postDelayed(() -> {
+					if (!MainCarActivity.isInFront()) showBoreal();
+				}, t);
+			}
+			finish(result);
+		}
+
+		private void showBoreal() {
 			Intent own = new Intent(Intent.ACTION_MAIN).addCategory(PROJECTION)
 					.setClassName(app, CarService.class.getName());
 			try {
-				if (manager != null) manager.startCarActivity(own);
-				else if (MainCarActivity.current() != null) MainCarActivity.current().startCarActivity(own);
+				if (manager != null) {
+					manager.startCarActivity(own);
+					return;
+				}
+			} catch (Exception | LinkageError ex) {
+				Log.e("The car did not bring Boreal back: ", ex.getClass().getSimpleName());
+			}
+			try {
+				if (MainCarActivity.current() != null) MainCarActivity.current().startCarActivity(own);
 			} catch (Exception | LinkageError ex) {
 				Log.e("Boreal could not come back by itself: ", ex.getClass().getSimpleName());
 			}
-			finish(result);
 		}
 
 		private void finish(CarRoutes.Result result) {
@@ -223,7 +300,7 @@ final class CarRouteStarter implements CarRoutes.Starter {
 					c.disconnect();
 				} catch (RuntimeException | LinkageError ignored) {
 				}
-			}, 4000);
+			}, 8000);
 			done.accept(result);
 		}
 	}

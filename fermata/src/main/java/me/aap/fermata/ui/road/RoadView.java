@@ -35,6 +35,7 @@ import me.aap.fermata.BuildConfig;
 import me.aap.fermata.R;
 import me.aap.fermata.drive.DriveGuard;
 import me.aap.fermata.media.lib.MediaLib.PlayableItem;
+import me.aap.fermata.media.sound.OtherMusic;
 import me.aap.fermata.media.sound.PageMusic;
 import me.aap.fermata.media.sound.SongTitle;
 import me.aap.fermata.media.sound.SoundBands;
@@ -71,7 +72,10 @@ public final class RoadView extends FrameLayout {
 	private static final long SOUND_TICK = 40L;
 	/** A hidden road is given up after this time; a page and its pictures need memory. */
 	private static final long RELEASE_AFTER = 3 * 60_000L;
-	private static final int MAX_FAILURES = 3;
+	private static final int MAX_FAILURES = 6;
+	private static final long SLOW_REST = 30_000L;
+	/** Without a new picture for this long the page hangs and is made anew. */
+	private static final long STANDS_STILL = 8000L;
 	/** Starts of this version of the app that were not yet drawn for this long. */
 	private static final String STARTS = "starts";
 	private static final String STARTED_BY = "started_by";
@@ -82,6 +86,7 @@ public final class RoadView extends FrameLayout {
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final RoadPolicy.Speed speed = new RoadPolicy.Speed();
 	private final RoadWeather weather;
+	private final OtherMusic others;
 	private final float[] bands = new float[SoundBands.COUNT];
 	private final StringBuilder script = new StringBuilder(96);
 	private final Runnable tick = this::tick;
@@ -93,6 +98,10 @@ public final class RoadView extends FrameLayout {
 	@Nullable private String sent;
 	@Nullable private String sentSong;
 	private boolean loaded;
+	private boolean low;
+	private String count = "";
+	private long countedAt;
+	private long movedAt;
 	private boolean drawn;
 	private boolean visible;
 	private boolean sound;
@@ -106,6 +115,7 @@ public final class RoadView extends FrameLayout {
 		super(ctx);
 		this.activity = activity;
 		weather = new RoadWeather(activity.getContext().getApplicationContext());
+		others = new OtherMusic(activity.getContext());
 		SharedPreferences prefs = weather.prefs();
 		// Every start shows the other landscape first, once the car leaves the town.
 		land = new RoadPolicy.Land(prefs.getInt("land", -1) + 1);
@@ -205,7 +215,7 @@ public final class RoadView extends FrameLayout {
 			w.addJavascriptInterface(new Page(w), "BorealHost");
 			web = w;
 			addView(w, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-			w.loadUrl("https://" + HOST + ROOT + ("slow".equals(testMode()) ? "index.html?slow" : "index.html"));
+			w.loadUrl("https://" + HOST + ROOT + ("slow".equals(testMode()) ? "index.html?slow" : low ? "index.html?low" : "index.html"));
 		} catch (RuntimeException ex) {
 			// No usable WebView on this phone: the still picture stays.
 			failures = MAX_FAILURES;
@@ -237,13 +247,14 @@ public final class RoadView extends FrameLayout {
 
 	private void failed(@Nullable String why) {
 		Log.e("The road stopped: ", why);
-		// A phone that is too slow for it stays too slow.
-		if ("too slow".equals(why)) failures = MAX_FAILURES;
-		else failures++;
+		// A phone in the sun gets slow and fast again: the road comes back later, with the smallest scenery.
+		boolean slow = "too slow".equals(why);
+		low |= slow;
+		failures++;
 		release();
 		if (visible) handler.postDelayed(() -> {
 			if (visible && (web == null)) create();
-		}, 2000L * failures);
+		}, slow ? SLOW_REST : 2000L * failures);
 	}
 
 	private void run() {
@@ -255,6 +266,30 @@ public final class RoadView extends FrameLayout {
 		if (!visible) return;
 		handler.postDelayed(tick, TICK);
 		send();
+		watchPictures();
+	}
+
+	/** The picture must never just stand there. */
+	private void watchPictures() {
+		long now = SystemClock.elapsedRealtime();
+		if (!drawn || (web == null) || "slow".equals(testMode())) {
+			movedAt = now;
+			return;
+		}
+		if (now - countedAt < 2000) return;
+		// After a pause of the screen the clock starts again.
+		if (now - countedAt > 5000) movedAt = now;
+		countedAt = now;
+		WebView asked = web;
+		asked.evaluateJavascript("borealRoad.count()", n -> {
+			if ((web != asked) || Objects.equals(n, count)) return;
+			count = n;
+			movedAt = SystemClock.elapsedRealtime();
+		});
+		if (now - movedAt > STANDS_STILL) {
+			movedAt = now;
+			failed("stands still");
+		}
 	}
 
 	/** Speed, sky, hour and song; the page is only told what changed. */
@@ -306,8 +341,20 @@ public final class RoadView extends FrameLayout {
 		listen((p != null) || radio, p != null);
 		if (!loaded || (web == null)) return;
 		// The page counts the seconds itself: it is told again only when song, place or cover changed.
+		boolean own = (p != null) || radio || PageMusic.isPlaying() || activity.getMediaServiceBinder().isPlaying();
+		PageMusic.Song other = null;
+		boolean unnamed = false;
+		if (own) {
+			others.forgetSteady();
+		} else {
+			others.look();
+			other = others.song();
+			// Below the road a film or a page of Boreal itself may be heard: only the free road counts.
+			unnamed = (other == null) && others.isSteady() && activity.getActiveFragmentId() == R.id.dashboard_fragment;
+		}
 		String key = (p != null) ? p + " " + PageMusic.cover().hashCode() :
-				radio ? item.getName() + SongTitle.get() : "";
+				radio ? item.getName() + SongTitle.get() :
+						(other != null) ? other + others.from() + others.cover().hashCode() : unnamed ? "?" : "";
 		if (key.equals(sentSong)) return;
 		sentSong = key;
 		JSONObject o = null;
@@ -321,6 +368,14 @@ public final class RoadView extends FrameLayout {
 				SongTitle.Song s = SongTitle.get();
 				o = (s == null) ? song(item.getName(), "", live) : song(s.title(), s.by(),
 						live.isEmpty() ? item.getName() : item.getName() + " · " + live);
+			} else if (other != null) {
+				o = song(other.title(), other.by(), others.from()).put("cover", others.cover()).put("long", other.seconds())
+						.put("spot", other.spot() + Math.max(0, now - other.at()) / 1000).put("guess", true);
+				if (others.tone() != null) o.put("tone", new JSONArray(others.tone()));
+			} else if (unnamed) {
+				Context words = activity.getContext();
+				o = song(words.getString(R.string.boreal_music_plays), OtherMusic.isAllowed(words) ? "" :
+						words.getString(R.string.boreal_music_name_hint), "").put("guess", true);
 			}
 		} catch (JSONException ex) {
 			return;

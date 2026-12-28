@@ -679,6 +679,7 @@ public final class CinemaOverlay extends FrameLayout
 		}
 		// At once, never half transparent: the driving guard relies on it.
 		setVisible(roadLayer, stage == Stage.LISTEN);
+		PageMusic.setCovered(stage == Stage.LISTEN);
 		boolean keysShown = (shown || !CinemaPolicy.mayHide(stage, covered)) && !inputActive;
 		Source open = (stage == Stage.HOME) || (menu.source() == null) || (menu.source() == Source.MAP) ?
 				home : menu.source();

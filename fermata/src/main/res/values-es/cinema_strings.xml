@@ -101,4 +101,8 @@
     <string name="road_plate_own">My own text</string>
     <string name="road_plate_off">No plate</string>
     <string name="road_plate_hint">Write here</string>
+    <string name="boreal_other_music">Boreal: name of the song</string>
+    <string name="boreal_other_music_sub">For Spotify and other apps: switch Boreal on in the list that opens. Boreal reads no notifications.</string>
+    <string name="boreal_music_plays">Music is playing</string>
+    <string name="boreal_music_name_hint">Its name: on the phone, Arayüz → Asistan ve yol</string>
 </resources>
