@@ -16,7 +16,8 @@
   (timing); the workflow retries the test step once.
 - Signing: optional secret `BOREAL_DEBUG_KEYSTORE_BASE64`; without it every build gets a new
   throwaway key (uninstall before installing a newer build).
-- Updater: reads `yazilimvar-design/araba-` releases tagged `boreal-final-*`
+- Updater (from the 28 Dec 2026 version on): reads `yazilimvar-design/araba-` releases tagged `boreal-final-*` and
+  `boreal-<version>-build<run>` (the manual "publish" run; pushing tags is refused in agent sessions), newest first
   (`Boreal-universal.apk` + `update-boreal.json`); CI sets versionCode = 1000 + run number.
   Updating over an installed build needs the stable signing secret.
 - Names: user-visible strings are in `fermata/src/{main,auto}/res/values*`. Boreal additions go in
@@ -62,7 +63,7 @@
     third: the phone's map. Key "Harita" lists speak, home, work, recent places, open map. No map is drawn by us.
   - **Gemini** (owner's own key, entered on the phone, never in chat or in the repo): questions that are no command.
     `PictureLimit.LOW` (switch "TV için az internet"), `TripLog` (today's km and time, only while a car screen is active),
-    updates: `UpdateActivity`, a line on the home when a newer `boreal-final-*` release was seen.
+    updates: `UpdateActivity`, a line on the home when a newer version was seen.
   - **Tests**: car preview takes `--es boreal_say "<sentence>"` (12 s after the start); `scripts/boreal_music_page.py` puts a stand-in
     page in the place of YouTube Music over DevTools, because the real one does not play for CI's addresses. The
     sandbox emulator cannot do this (its WebView is too old or crashes); use CI.

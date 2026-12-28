@@ -8,23 +8,38 @@ import org.json.JSONObject;
 public record UpdateManifest(int versionCode, String versionName, String packageId,
                              String sha256, String apkUrl, long size) {
     public static final String REPOSITORY = "yazilimvar-design/araba-";
-    /** Only releases published from tags with this prefix are offered as updates. */
+    /** Full releases published from tags with this prefix are offered as updates. */
     public static final String TAG_PREFIX = "boreal-final-";
+    /**
+     * The versions handed to the owner by the "publish" run of the workflow. They are marked as
+     * prereleases on GitHub, but only exist when that run was started on purpose and passed all tests.
+     */
+    private static final String BUILD = "boreal-[0-9.]+-build[0-9]+";
     public static final String MANIFEST_ASSET = "update-boreal.json";
     public static final String APK_ASSET = "Boreal-universal.apk";
 
-    /** The first final Boreal release of GitHub's newest-first release list, or null. */
+    private static boolean isOffered(JSONObject release) {
+        String tag = release.optString("tag_name");
+        if (release.optBoolean("draft")) return false;
+        return tag.matches(BUILD) || (!release.optBoolean("prerelease") && tag.startsWith(TAG_PREFIX));
+    }
+
+    private static boolean isUnpublished(JSONObject release) {
+        return release.optBoolean("draft") ||
+                (release.optBoolean("prerelease") && !release.optString("tag_name").matches(BUILD));
+    }
+
+    /** The first Boreal version for the owner in GitHub's newest-first release list, or null. */
     public static JSONObject newestFinalRelease(JSONArray releases) {
         for (int i = 0; i < releases.length(); i++) {
             JSONObject release = releases.optJSONObject(i);
-            if (release != null && !release.optBoolean("draft") && !release.optBoolean("prerelease")
-                    && release.optString("tag_name").startsWith(TAG_PREFIX)) return release;
+            if (release != null && isOffered(release)) return release;
         }
         return null;
     }
 
     public static String assetUrl(JSONObject release, String name) throws JSONException {
-        if (release.optBoolean("draft") || release.optBoolean("prerelease"))
+        if (isUnpublished(release))
             throw new JSONException("Unpublished release");
         String tag = release.getString("tag_name");
         if (!tag.matches("[A-Za-z0-9._-]+")) throw new JSONException("Invalid release tag");
@@ -39,7 +54,7 @@ public record UpdateManifest(int versionCode, String versionName, String package
     }
 
     public static String repositoryAssetUrl(JSONObject release, String name) throws JSONException {
-        if (release.optBoolean("draft") || release.optBoolean("prerelease"))
+        if (isUnpublished(release))
             throw new JSONException("Unpublished release");
         String tag = release.getString("tag_name");
         if (!tag.matches("[A-Za-z0-9._-]+")) throw new JSONException("Invalid release tag");
