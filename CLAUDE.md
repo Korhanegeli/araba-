@@ -120,6 +120,17 @@
   Bending the road with the real bends was built and taken out at once ("çok abartı, saçma"): do not build it again. Stations are grouped by kind of music in `tv/radyo.m3u`.
 - **Before a release open EVERY phone page and every list in his size** (560x1244 at 240 dpi, dark and light theme): he found a cut
   bottom menu and an ugly drop-down list himself and was angry ("Tasarım ajanı uyuyor mu").
+- **After his first drive with build 133 (28 Dec 2026; the work is on `boreal-sinema`, not released: "sürüme girme"):** the road was
+  blurred, stuttered and froze. Causes: `measure()` counted the way to the graphics chip as drawing (now two sizes are compared);
+  600 images a picture with music (now about 240, `S.lite` fewer); the covered music page was painted (`PageMusic.setCovered`);
+  "too slow" was final (now `?low` after 30 s, and `watchPictures` restarts a road that stands still). Steps in `app.js` (`STEPS`,
+  `judge`): only the scenery gets smaller, the canvas with car and plate stays sharp; a step that does not help is taken back.
+  His car window is about 2.9:1: `S.low` keeps the wheels on the screen, test pictures at 1280x450.
+  Music of other apps: `OtherMusic` (notification access, row in "Asistan ve yol"; no notifications are read), rhythm invented (`guess`).
+  Routes: `CarRouteStarter.endOldGuidance` takes the guidance for a moment so that the map drops its old route instead of adding a stop;
+  `RETURN_AGAIN` brings Boreal back when the map comes up late. Both untested in the car. TV: 404 is a busy server
+  (`LiveRecovery.isTemporary`). TRT 2, Spor, Spor Yıldız, Belgesel answer 403 outside Turkey: not checkable from here.
+  Waiting for his "olur" (picture shown): big microphone at the lower left, a plain music screen instead of YouTube Music's own page.
 - **Radio:** key "Radyo" lists `tv/radyo.m3u` (packed in the APK, refreshed once a day from `boreal`,
   `ReadyStations`; a station is known by its name) over the road, a station plays over the road with its
   name, lights follow its sound (`SoundBands`, fed by `SoundTap` in `ExoPlayerEngine`; the sink is about a
