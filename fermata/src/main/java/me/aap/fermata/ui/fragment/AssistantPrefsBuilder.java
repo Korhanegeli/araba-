@@ -35,7 +35,11 @@ final class AssistantPrefsBuilder {
 	/** The few things the owner sets himself, on the interface page. */
 	static void addShort(MainActivityDelegate activity, PreferenceSet parent) {
 		PreferenceStore store = AssistantPrefs.store();
-		PreferenceSet set = parent.subSet(o -> o.title = R.string.boreal_assistant);
+		PreferenceSet set = parent.subSet(o -> {
+			o.title = R.string.boreal_assistant;
+			o.subtitle = R.string.boreal_assistant_sub;
+			o.icon = R.drawable.boreal_ic_mic;
+		});
 		toggle(set, MainActivityPrefs.get(), VoiceTriggerKeys.pref(KeyEvent.KEYCODE_MEDIA_NEXT),
 				R.string.boreal_double_next, R.string.boreal_double_next_sub);
 		toggle(set, store, AssistantPrefs.SPEAK, R.string.assistant_speak, 0);

@@ -65,7 +65,7 @@
     found for sure go to the map's own search, which may stay open to choose. Second way: the car activity,
     third: the phone's map. Key "Harita" lists speak, home, work, recent places, open map. No map is drawn by us.
   - **Gemini** (owner's own key, entered on the phone, never in chat or in the repo): questions that are no command.
-    `PictureLimit.LOW` (switch "TV için az internet"), `TripLog` (today's km and time, only while a car screen is active),
+    `TripLog` (today's km and time, only while a car screen is active),
     updates: `UpdateActivity`, a line on the home when a newer version was seen.
   - **Tests**: car preview takes `--es boreal_say "<sentence>"` (12 s after the start); `scripts/boreal_music_page.py` puts a stand-in
     page in the place of YouTube Music over DevTools, because the real one does not play for CI's addresses. The
@@ -111,7 +111,7 @@
   `ReadyStations`; a station is known by its name) over the road, a station plays over the road with its
   name, lights follow its sound (`SoundBands`, fed by `SoundTap` in `ExoPlayerEngine`; the sink is about a
   second ahead, so values wait until they are heard). Keep `tv/radyo.m3u` equal on `boreal` and the release
-  branch too. The phone home has no radio tile (not asked for).
+  branch too.
 - Live TV (`modules/exoplayer`, `LiveRecovery`): stations keep 1 to 45 minutes, so a channel starts
   about 50 s behind the newest picture and loads that reserve (short losses are not seen); after an
   error, a busy server (5xx) or 15 s without any new data the same channel is loaded again for minutes
@@ -152,8 +152,15 @@
   themselves once and Android then closes every app that uses them: not a crash of Boreal.
 - Look (phone): theme "Boreal" is `values/theme_{dark,light}.xml` and follows the system day/night setting. Icon (his choice "koyu", 27 Dec 2026): pale "B" with a cut-out cedar on dark green, a picture
   (`boreal_icon`, `boreal_badge` with round corners; `dem_mark_mono` and `notification` are vectors).
+- **Phone look of 28 Dec 2026 (his own drawings, approved "Olur"; he wants to see and approve every design before it goes in):**
+  home without scrolling: picture, setup button, seven photo tiles with a sign and a coloured line (TV, Radyo, YouTube, Netflix,
+  Prime Video, TV+, wide beIN CONNECT), pill shaped bottom menu (`boreal_menu_bg/item`). `HomePicture.spaceDp` and
+  `DashboardGridPolicy.tileHeight` make it fit. Radio has a tile of its own and is no longer listed inside TV (`TvRootItem.isRadioSource`).
+  "Arayüz": name of the page at its top (`boreal_settings`, no tool bar), eight themes at once (`ThemePicker`, never scrolling),
+  "TV kalitesi" (`QualityPicker`, `PictureLimit`: automatic, 480, 720, 1080), rows with signs. Theme "Boreal" is dark by day too.
+  Gemini: `GeminiText` goes on to spare models when Google is busy (503 on his phone), "Düşünüyorum…" stays until the answer.
 - **Phone home (owner's decision, 26 Dec 2026, about the old tiles: "Bunları isteyen oldu mu?"):** the name, one setup
-  button (`boreal_setup`), one quiet line (`boreal_trip`: update ready, else today's drive, else nothing), six tiles TV,
+  button (`boreal_setup`), one quiet line (`boreal_trip`: update ready, else today's drive, else nothing), seven tiles TV, Radyo,
   YouTube, Netflix, Prime Video, TV+, beIN CONNECT (`DashboardModelBuilder`, pictures drawn by us in Blender,
   `dashboard_featured_item`, full photos `tile_*` without icons, gradient of `TilePalette` until they are
   decoded, height from `DashboardGridPolicy.tileHeight`) and the bottom menu (home, settings). Do not add anything to it and

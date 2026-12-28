@@ -782,7 +782,8 @@ public class PreferenceView extends ConstraintLayout {
 		} else {
 			iconView.setVisibility(VISIBLE);
 			iconView.setImageResource(opts.icon);
-			iconView.setPadding(0, 0, toIntPx(getContext(), 5), 0);
+			int pad = toIntPx(getContext(), 8);
+			iconView.setPadding(pad, pad, pad, pad);
 		}
 
 		if ((opts.csubtitle == null) && (opts.subtitle == ID_NULL)) {

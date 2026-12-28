@@ -417,8 +417,10 @@ public class ExoPlayerEngine extends MediaEngineBase implements Player.Listener 
 	private void limitPicture(boolean car) {
 		PictureLimit limit = PictureLimit.of(car);
 		var now = player.getTrackSelectionParameters();
-		if (now.maxVideoBitrate == limit.bitrate) return;
-		var next = now.buildUpon().setMaxVideoBitrate(limit.bitrate);
+		if ((now.maxVideoBitrate == limit.bitrate) &&
+				(now.forceHighestSupportedBitrate == limit.fixed)) return;
+		var next = now.buildUpon().setMaxVideoBitrate(limit.bitrate)
+				.setForceHighestSupportedBitrate(limit.fixed);
 		if (limit.width > 0) next.setMaxVideoSize(limit.width, limit.height);
 		else next.clearVideoSizeConstraints();
 		player.setTrackSelectionParameters(next.build());

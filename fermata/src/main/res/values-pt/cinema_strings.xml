@@ -51,8 +51,6 @@
     <string name="cinema_no_network">No internet connection, so I could not understand that.</string>
     <string name="cinema_no_microphone">The microphone is not allowed. Open Boreal on the phone once and allow it on the interface page.</string>
     <string name="cinema_music_driving">The song list opens when the car stands. While driving you can ask for a song by voice.</string>
-    <string name="boreal_low_data">Low data for television</string>
-    <string name="boreal_low_data_sub">A smaller picture, about a quarter of the internet</string>
     <string name="boreal_assistant">Assistant and routes</string>
     <string name="boreal_mic">Allow the microphone</string>
     <string name="boreal_mic_sub">Needed once, so that you can speak in the car</string>
@@ -77,4 +75,9 @@
     <string name="boreal_double_next">Double press “next” on the steering wheel to speak</string>
     <string name="boreal_double_next_sub">Pressed once it still goes to the next song or channel</string>
     <string name="cinema_map_close">End the route in the map: the Map key, then Open the map.</string>
+    <string name="boreal_tv_quality">TV quality</string>
+    <string name="boreal_tv_quality_auto">Automatic</string>
+    <string name="boreal_tv_quality_auto_sub">by speed</string>
+    <string name="boreal_gb_hour">%s GB/h</string>
+    <string name="boreal_assistant_sub">Microphone, addresses, Gemini</string>
 </resources>

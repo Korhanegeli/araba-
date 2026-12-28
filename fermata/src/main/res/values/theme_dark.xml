@@ -1,30 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Boreal night palette, built around cedar green (#1F5C45). -->
+<!-- Boreal night palette, cedar green on near black, as the owner drew it (28 Dec 2026). -->
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <style name="AppTheme.Dark">
-        <item name="android:colorBackground">#0A1C14</item>
-        <item name="colorPrimaryDark">#0A1C14</item>
-        <item name="colorPrimary">#0A1C14</item>
+        <item name="android:colorBackground">#0B1214</item>
+        <item name="colorPrimaryDark">#0B1214</item>
+        <item name="colorPrimary">#0B1214</item>
         <item name="colorOnPrimary">#EDF5EF</item>
         <item name="android:textColorPrimary">#EDF5EF</item>
         <item name="android:editTextColor">#EDF5EF</item>
-        <item name="colorSecondary">#15301F</item>
+        <item name="colorSecondary">#1A2226</item>
         <item name="colorOnSecondary">#7FD3A9</item>
-        <item name="android:textColorSecondary">#A9C4B5</item>
-        <item name="boxStrokeColor">#2F4F3F</item>
+        <item name="android:textColorSecondary">#AEBBB8</item>
+        <item name="boxStrokeColor">#36423F</item>
         <item name="alpha">1</item>
-        <item name="colorSecondaryVariant">#1F4535</item>
+        <item name="colorSecondaryVariant">#24463A</item>
         <item name="android:textColorTertiary">#EDF5EF</item>
-        <item name="colorSurface">#15301F</item>
+        <item name="colorSurface">#1A2226</item>
         <item name="colorOnSurface">#EDF5EF</item>
-        <item name="colorPrimarySurface">#1F4535</item>
+        <item name="colorPrimarySurface">#24463A</item>
         <item name="colorOnPrimarySurface">#7FD3A9</item>
         <item name="colorAccent">#7FD3A9</item>
         <item name="rippleColor">#407FD3A9</item>
-        <item name="android:textColorHint">#87A294</item>
-        <item name="colorControlNormal">#A9C4B5</item>
+        <item name="android:textColorHint">#8E9C98</item>
+        <item name="colorControlNormal">#AEBBB8</item>
         <item name="colorControlActivated">#7FD3A9</item>
+        <item name="borealButton">#CC313B3D</item>
+        <item name="borealButtonLine">#5C6967</item>
+        <item name="borealTop">#242C2F</item>
+        <item name="borealHero">@drawable/theme_boreal</item>
     </style>
 
 </resources>

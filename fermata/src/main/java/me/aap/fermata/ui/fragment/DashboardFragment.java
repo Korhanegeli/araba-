@@ -134,6 +134,9 @@ public class DashboardFragment extends MainActivityFragment
 		layoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
 			@Override
 			public int getSpanSize(int position) {
+				// The odd last tile of the phone takes the whole row.
+				if ((layoutManager.getSpanCount() == 2) && (position == dashboardAdapter.getItemCount() - 1) &&
+						(position % 2 == 0)) return 2;
 				return DashboardGridPolicy.itemSpan(dashboardAdapter.isSmall(position),
 						dashboardAdapter.isWide(position), layoutManager.getSpanCount());
 			}
@@ -856,23 +859,22 @@ public class DashboardFragment extends MainActivityFragment
 			if (DashboardItems.MIRROR.equals(item.name)) return true;
 			if (item.addonInfo == null) return false;
 			AddonUiMetadata.Role role = AddonUiMetadata.role(item.addonInfo);
-			return (role == AddonUiMetadata.Role.TV) || (role == AddonUiMetadata.Role.YOUTUBE);
+			return (role == AddonUiMetadata.Role.TV) || (role == AddonUiMetadata.Role.RADIO) ||
+					(role == AddonUiMetadata.Role.YOUTUBE);
 		}
 
 		private static boolean isLarge(HomeLaunchers.Launcher launcher) {
 			return BorealTiles.photo(launcher.palette) != 0;
 		}
 
-		/** Music, radio, map, saved places and settings are the small tiles. */
+		/** Music, map, saved places and settings are the small tiles. */
 		private boolean isSmall(int position) {
 			if ((position < 0) || (position >= cards.size())) return false;
 			DashboardCard card = cards.get(position);
 			if (card.launcher != null) return !isLarge(card.launcher);
 			DashboardItems.Item item = card.item;
 			if (item == null) return false;
-			if (DashboardItems.SETTINGS.equals(item.name)) return true;
-			return (item.addonInfo != null) &&
-					(AddonUiMetadata.role(item.addonInfo) == AddonUiMetadata.Role.RADIO);
+			return DashboardItems.SETTINGS.equals(item.name);
 		}
 
 		private int heightOf(int position) {
@@ -904,9 +906,12 @@ public class DashboardFragment extends MainActivityFragment
 			holder.icon.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
 			holder.icon.setBackground(BorealTiles.iconChip(ctx));
 			holder.icon.setPadding(pad, pad, pad, pad);
-			// The photos say it already; a small sign on them only disturbs.
 			boolean photo = BorealTiles.photo(palette) != 0;
-			holder.icon.setVisibility(photo ? View.GONE : View.VISIBLE);
+			if (photo) {
+				int small7 = Math.round(7 * ctx.getResources().getDisplayMetrics().density);
+				holder.icon.setBackground(BorealTiles.photoChip(ctx));
+				holder.icon.setPadding(small7, small7, small7, small7);
+			}
 			holder.title.setTextColor(TilePalette.TITLE);
 			holder.subtitle.setTextColor(TilePalette.SUBTITLE);
 			if (photo) return;

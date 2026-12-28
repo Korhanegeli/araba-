@@ -24,9 +24,11 @@ import me.aap.utils.app.App;
  * into one plain colour above, which the area behind the clock takes while the home is shown.
  */
 final class HomePicture {
-	/** Everything on the home but the picture: name, button, two rows of tiles, bottom menu, bars. */
-	private static final int CONTENT_DP = 640;
-	private static final int MAX_SPACE_DP = 118;
+	/** Everything on the home but the picture: name, button, one line, four rows of tiles, bottom menu. */
+	private static final int CONTENT_DP = 700;
+	private static final int MAX_SPACE_DP = 180;
+	/** Name, and the button that covers the lower edge of the picture. */
+	private static final int COVERED_DP = 56 + 60;
 	/** With less room than this the picture would be hidden behind the tiles. */
 	private static final int MIN_SPACE_DP = 40;
 	/** Decoded once, for the theme that is shown. */
@@ -63,6 +65,9 @@ final class HomePicture {
 		p.height = Math.round(spaceDp(c.screenWidthDp, c.screenHeightDp) *
 				res.getDisplayMetrics().density);
 		space.setLayoutParams(p);
+		ViewGroup.LayoutParams size = image.getLayoutParams();
+		size.height = p.height + Math.round(COVERED_DP * res.getDisplayMetrics().density);
+		image.setLayoutParams(size);
 		TextView title = view.findViewById(R.id.boreal_title);
 		float blur = 6 * res.getDisplayMetrics().density;
 		title.setShadowLayer(blur, 0, blur / 6, BorealTiles.isDark(view.getContext()) ?
@@ -82,6 +87,40 @@ final class HomePicture {
 		});
 	}
 
+	/** The clock stands on the colour of the picture, the gesture bar on the colour of the page. */
+	private static final class Halves extends android.graphics.drawable.Drawable {
+		private final android.graphics.Paint paint = new android.graphics.Paint();
+		private final int top;
+		private final int bottom;
+
+		Halves(int top, int bottom) {
+			this.top = top;
+			this.bottom = bottom;
+		}
+
+		@Override
+		public void draw(@androidx.annotation.NonNull android.graphics.Canvas canvas) {
+			android.graphics.Rect b = getBounds();
+			paint.setColor(top);
+			canvas.drawRect(b.left, b.top, b.right, b.centerY(), paint);
+			paint.setColor(bottom);
+			canvas.drawRect(b.left, b.centerY(), b.right, b.bottom, paint);
+		}
+
+		@Override
+		public void setAlpha(int alpha) {
+		}
+
+		@Override
+		public void setColorFilter(@Nullable android.graphics.ColorFilter filter) {
+		}
+
+		@Override
+		public int getOpacity() {
+			return android.graphics.PixelFormat.OPAQUE;
+		}
+	}
+
 	/** The area behind the clock continues the picture, and is the page's colour everywhere else. */
 	static void showTop(View view, MainActivityDelegate activity, boolean shown) {
 		Context ctx = view.getContext();
@@ -92,7 +131,7 @@ final class HomePicture {
 				MediaHubStyle.color(ctx, R.attr.borealTop, page) : page;
 		View root = a.findViewById(R.id.main_activity);
 		// Android 15 draws below the bars, older versions have a bar with a colour of its own.
-		if (root != null) root.setBackgroundColor(color);
+		if (root != null) root.setBackground(new Halves(color, page));
 		Window window = a.getWindow();
 		if (window != null) window.setStatusBarColor(color);
 	}

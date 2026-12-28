@@ -51,8 +51,6 @@
     <string name="cinema_no_network">İnternet yok, bu yüzden anlayamadım.</string>
     <string name="cinema_no_microphone">Mikrofon izni yok. Telefonda Boreal’i bir kez aç, Arayüz sayfasından izin ver.</string>
     <string name="cinema_music_driving">Şarkı listesi araba dururken açılır. Yolda şarkıyı sesle isteyebilirsin.</string>
-    <string name="boreal_low_data">TV için az internet</string>
-    <string name="boreal_low_data_sub">Görüntü yine tam ekran, sadece netliği azalır. İnternetin yaklaşık dörtte biri gider</string>
     <string name="boreal_assistant">Asistan ve yol</string>
     <string name="boreal_mic">Mikrofona izin ver</string>
     <string name="boreal_mic_sub">Arabada konuşabilmen için bir kez gerekli</string>
@@ -77,4 +75,9 @@
     <string name="boreal_double_next">Direksiyonda “sonraki” tuşuna iki kez basınca dinle</string>
     <string name="boreal_double_next_sub">Bir kez basınca yine sonraki şarkıya veya kanala geçer</string>
     <string name="cinema_map_close">Yolu haritadan bitirebilirsin: Harita tuşu, sonra Haritayı aç.</string>
+    <string name="boreal_tv_quality">TV kalitesi</string>
+    <string name="boreal_tv_quality_auto">Otomatik</string>
+    <string name="boreal_tv_quality_auto_sub">hıza göre</string>
+    <string name="boreal_gb_hour">%s GB/sa</string>
+    <string name="boreal_assistant_sub">Mikrofon, adresler, Gemini</string>
 </resources>

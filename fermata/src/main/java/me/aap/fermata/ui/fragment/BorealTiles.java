@@ -29,7 +29,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 import me.aap.fermata.R;
-import me.aap.fermata.ui.activity.BorealTheme;
 import me.aap.fermata.ui.view.MediaHubStyle;
 import me.aap.utils.app.App;
 
@@ -80,7 +79,7 @@ final class BorealTiles {
 	static String paletteKey(int destination, @Nullable AddonUiMetadata.Role role) {
 		if (role == AddonUiMetadata.Role.TV) return TilePalette.TV;
 		if (role == AddonUiMetadata.Role.YOUTUBE) return TilePalette.YOUTUBE;
-		if (role == AddonUiMetadata.Role.RADIO) return TilePalette.KID;
+		if (role == AddonUiMetadata.Role.RADIO) return TilePalette.RADIO;
 		if (role == AddonUiMetadata.Role.WEB) return TilePalette.BLUE;
 		if (destination == R.id.games_fragment) return TilePalette.GAMES;
 		if (destination == R.id.settings_fragment) return TilePalette.SETTINGS;
@@ -94,7 +93,7 @@ final class BorealTiles {
 	/** A photo (or a vivid gradient) with a gold ring for focus and a ripple. */
 	static Drawable accentTile(Context context, String key) {
 		int[] colors = TilePalette.of(key);
-		float radius = dp(context, 24);
+		float radius = dp(context, 17);
 		StateListDrawable states = new StateListDrawable();
 		states.addState(new int[]{android.R.attr.state_focused},
 				new TileArt(context, key, colors, radius, dp(context, 4)));
@@ -112,6 +111,7 @@ final class BorealTiles {
 	static int photo(String key) {
 		return switch (key) {
 			case TilePalette.TV -> R.drawable.tile_tv;
+			case TilePalette.RADIO -> R.drawable.tile_radio;
 			case TilePalette.YOUTUBE -> R.drawable.tile_youtube;
 			case TilePalette.NETFLIX -> R.drawable.tile_netflix;
 			case TilePalette.PRIME -> R.drawable.tile_prime;
@@ -119,6 +119,15 @@ final class BorealTiles {
 			case TilePalette.BEIN -> R.drawable.tile_bein;
 			default -> 0;
 		};
+	}
+
+	/** The small dark square with a line on a photo. */
+	static Drawable photoChip(Context context) {
+		GradientDrawable shape = new GradientDrawable();
+		shape.setColor(0x8C10181A);
+		shape.setStroke(Math.round(dp(context, 1)), 0x33FFFFFF);
+		shape.setCornerRadius(dp(context, 9));
+		return shape;
 	}
 
 	/** The translucent square behind a tile icon. */
@@ -135,34 +144,38 @@ final class BorealTiles {
 		return ((text >> 16 & 0xFF) + (text >> 8 & 0xFF) + (text & 0xFF)) > 3 * 128;
 	}
 
-	/** Text of the setup button: green in the Boreal theme, the text colour of every other one. */
+	/** Text of the setup button. */
 	static int statusText(Context context) {
-		if (BorealTheme.current(false) != BorealTheme.BOREAL) {
-			return MediaHubStyle.color(context, android.R.attr.textColorPrimary, 0xFFEDF5EF);
-		}
-		return isDark(context) ? 0xFF8FE0B5 : 0xFF14543A;
+		return MediaHubStyle.color(context, android.R.attr.textColorPrimary, 0xFFEDF5EF);
 	}
 
 	private static final class TileArt extends Drawable {
 		/** Decoded once, for as long as the home needs them. */
 		private static final Map<String, Bitmap> photos = new HashMap<>();
 		@Nullable private Bitmap photo;
+		/** How far down the photo the thing is. */
+		private final float low;
 		private final int[] colors;
 		private final float radius;
 		private final float ring;
 		private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint bubble = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+		private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final Paint picture = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 		private final Path clip = new Path();
 		private final RectF rect = new RectF();
 
 		TileArt(Context context, String key, int[] colors, float radius, float ring) {
+			low = TilePalette.RADIO.equals(key) ? .52F : .3F;
 			this.colors = colors;
 			this.radius = radius;
 			this.ring = ring;
 			bubble.setColor((TilePalette.BUBBLE_PERCENT * 255 / 100) << 24 | 0xFFFFFF);
+			edge.setStyle(Paint.Style.STROKE);
+			edge.setStrokeWidth(dp(context, 1) * 1.2F);
+			edge.setColor(androidx.core.graphics.ColorUtils.blendARGB(colors[0], 0xFFFFFFFF, .18F));
 			stroke.setStyle(Paint.Style.STROKE);
 			stroke.setColor(GOLD);
 			stroke.setStrokeWidth(ring);
@@ -186,13 +199,13 @@ final class BorealTiles {
 			Matrix m = new Matrix();
 			m.setScale(scale, scale);
 			m.postTranslate(to.left + (to.width() - b.getWidth() * scale) / 2,
-					to.top + (to.height() - b.getHeight() * scale) * .3F);
+					to.top + (to.height() - b.getHeight() * scale) * low);
 			BitmapShader shader = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
 			shader.setLocalMatrix(m);
 			picture.setShader(shader);
 			int dark = colors[1] & 0xFFFFFF;
 			// Dark behind the name, whatever part of the photo is there.
-			shade.setShader(new LinearGradient(0, to.top + to.height() * .3F, 0, to.bottom,
+			shade.setShader(new LinearGradient(0, to.top + to.height() * .25F, 0, to.bottom,
 					new int[]{dark, 0xB3000000 | dark, 0xE6000000 | dark}, new float[]{0, .6F, 1},
 					Shader.TileMode.CLAMP));
 		}
@@ -220,7 +233,11 @@ final class BorealTiles {
 				canvas.drawCircle(b.left + b.width() * .85F, b.bottom, b.width() * .36F, bubble);
 				canvas.restoreToCount(save);
 			}
-			if (ring > 0) {
+			if (ring == 0) {
+				float half = edge.getStrokeWidth() / 2;
+				canvas.drawRoundRect(rect.left + half, rect.top + half, rect.right - half,
+						rect.bottom - half, radius - half, radius - half, edge);
+			} else {
 				float half = ring / 2;
 				canvas.drawRoundRect(rect.left + half, rect.top + half, rect.right - half,
 						rect.bottom - half, radius - half, radius - half, stroke);

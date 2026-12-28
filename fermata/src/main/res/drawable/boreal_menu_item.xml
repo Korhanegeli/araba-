@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <inset android:inset="4dp">
+            <shape>
+                <solid android:color="?attr/colorPrimarySurface" />
+                <corners android:radius="26dp" />
+            </shape>
+        </inset>
+    </item>
+    <item android:state_focused="true">
+        <inset android:inset="4dp">
+            <shape>
+                <stroke android:width="2dp" android:color="?attr/colorAccent" />
+                <corners android:radius="26dp" />
+            </shape>
+        </inset>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

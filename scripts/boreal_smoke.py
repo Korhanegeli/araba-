@@ -788,8 +788,8 @@ def main():
     tap(wait_for('setup-close', ident='setup_close'))
 
     wait_for('home-again', ident='boreal_setup')
-    # The home is the setup button and six tiles; the older tiles and buttons are not shown.
-    for tile in ({'TV'}, {'YouTube', 'Youtube'}, {'Netflix'}, {'Prime Video'}, {'TV+'}, {'beIN CONNECT'}):
+    # The home is the setup button and seven tiles; the older tiles and buttons are not shown.
+    for tile in ({'TV'}, {'Radyo', 'Radio'}, {'YouTube', 'Youtube'}, {'Netflix'}, {'Prime Video'}, {'TV+'}, {'beIN CONNECT'}):
         wait_for(f'tile-{min(tile)}', text=tile, scroll=True)
     tree = nodes()
     gone = {'Spotify', 'YouTube Music'} | labels('games_strings.xml', 'games_title')
@@ -804,6 +804,10 @@ def main():
     wait_for('interface-page', text=labels('cinema_strings.xml', 'road_scenery'))
     wait_for('interface-themes', text=labels('cinema_strings.xml', 'boreal_theme_steppe'))
     show('04-interface-top')
+    tap(wait_for('interface-quality', text={'720p'}))
+    time.sleep(2)
+    show('04-interface-quality')
+    tap(wait_for('interface-quality-auto', text=labels('cinema_strings.xml', 'boreal_tv_quality_auto')))
     wait_for('interface-assistant', text=labels('cinema_strings.xml', 'boreal_assistant'), scroll=True)
     wait_for('interface-drive', text=labels('boreal_strings.xml', 'drive_settings'), scroll=True)
     tree = nodes()

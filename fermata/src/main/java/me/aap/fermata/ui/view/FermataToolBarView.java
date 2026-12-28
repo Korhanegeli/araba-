@@ -150,7 +150,7 @@ public class FermataToolBarView extends ToolBarView {
 
 		int height = getLayoutParams().height;
 		float heightDp = height / getResources().getDisplayMetrics().density;
-		float titleSize = (heightDp < 46F) ? 18F : ((heightDp >= 51F) ? 21F : 20F);
+		float titleSize = (heightDp < 46F) ? 16F : 17F;
 		int buttonSize = Math.max(0, height - UiUtils.toIntPx(getContext(), 4));
 
 		for (int i = 0, count = getChildCount(); i < count; i++) {

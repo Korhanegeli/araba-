@@ -6,14 +6,14 @@
                 <shape>
                     <solid android:color="?attr/borealButton" />
                     <stroke android:width="3dp" android:color="#FFF0C06A" />
-                    <corners android:radius="24dp" />
+                    <corners android:radius="17dp" />
                 </shape>
             </item>
             <item>
                 <shape>
                     <solid android:color="?attr/borealButton" />
                     <stroke android:width="1dp" android:color="?attr/borealButtonLine" />
-                    <corners android:radius="24dp" />
+                    <corners android:radius="17dp" />
                 </shape>
             </item>
         </selector>

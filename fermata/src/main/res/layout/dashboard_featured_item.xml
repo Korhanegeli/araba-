@@ -9,12 +9,12 @@
     android:clickable="true"
     android:focusable="true"
     android:minHeight="@dimen/dashboard_featured_height"
-    android:padding="16dp">
+    android:padding="10dp">
 
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/dashboard_item_icon"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
         android:contentDescription="@null"
         android:importantForAccessibility="no"
         android:scaleType="fitCenter"
@@ -30,10 +30,10 @@
         android:gravity="start"
         android:maxLines="1"
         android:textColor="#FFFFFFFF"
-        android:textSize="30sp"
+        android:textSize="17sp"
         android:textStyle="bold"
-        app:autoSizeMaxTextSize="30sp"
-        app:autoSizeMinTextSize="16sp"
+        app:autoSizeMaxTextSize="17sp"
+        app:autoSizeMinTextSize="11sp"
         app:autoSizeStepGranularity="1sp"
         app:autoSizeTextType="uniform"
         app:layout_constraintBottom_toTopOf="@id/dashboard_item_subtitle"
@@ -49,7 +49,7 @@
         android:gravity="start"
         android:maxLines="1"
         android:textColor="#FFEDEDED"
-        android:textSize="15sp"
+        android:textSize="12sp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />

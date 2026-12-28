@@ -27,17 +27,23 @@ final class DashboardModelBuilder {
 	}
 
 	/**
-	 * The home is TV, YouTube, Netflix, Prime Video, TV+ and beIN CONNECT, nothing else (owner's
-	 * decision, 26 and 28 Dec 2026).
+	 * The home is TV, radio, YouTube, Netflix, Prime Video, TV+ and beIN CONNECT, nothing else
+	 * (owner's decision, 26 and 28 Dec 2026).
 	 * The other tiles and shelves stay in the code but are not listed here, see CLAUDE.md.
 	 */
 	void rebuild(List<DashboardCard> cards, @Nullable DashboardCard smartTopCard) {
 		cards.clear();
+		DashboardCard radio = null;
 		for (DashboardItems.Item item : DashboardItems.getDashboardItems(ctx, store)) {
 			if (!isLeading(item)) continue;
 			DashboardCard card = DashboardCard.item(item);
-			cards.add(automotive ? card.withTitle(emphasizeAddonTitle(card.title)) : card);
+			if (automotive) card = card.withTitle(emphasizeAddonTitle(card.title));
+			AddonUiMetadata.Role role = AddonUiMetadata.role(item.addonInfo);
+			if (role == AddonUiMetadata.Role.TV) cards.add(0, card);
+			else if (role == AddonUiMetadata.Role.YOUTUBE) cards.add(card);
+			else radio = card;
 		}
+		if (radio != null) cards.add(Math.min(1, cards.size()), radio);
 		for (HomeLaunchers.Launcher launcher : HomeLaunchers.services(ctx).subList(0, 4)) {
 			cards.add(DashboardCard.launcher(launcher));
 		}
@@ -47,7 +53,8 @@ final class DashboardModelBuilder {
 	private static boolean isLeading(DashboardItems.Item item) {
 		if (item.addonInfo == null) return false;
 		AddonUiMetadata.Role role = AddonUiMetadata.role(item.addonInfo);
-		return (role == AddonUiMetadata.Role.TV) || (role == AddonUiMetadata.Role.YOUTUBE);
+		return (role == AddonUiMetadata.Role.TV) || (role == AddonUiMetadata.Role.RADIO) ||
+				(role == AddonUiMetadata.Role.YOUTUBE);
 	}
 
 	List<DashboardItems.Item> getDashboardItems(List<DashboardCard> cards) {

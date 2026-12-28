@@ -52,6 +52,8 @@ public final class TopBarController {
 		MainActivityDelegate activity = MainActivityDelegate.get(toolBar.getContext());
 		int visibility = TopBarPolicy.resolveTopBarVisibility(
 				fragment.getFragmentId(), activity.isBarsHidden());
+		// Its pages have their name at the top.
+		if (fragment instanceof me.aap.fermata.ui.fragment.SettingsFragment) visibility = View.GONE;
 		if (toolBar.getVisibility() != visibility) toolBar.setVisibility(visibility);
 		return visibility == View.VISIBLE;
 	}

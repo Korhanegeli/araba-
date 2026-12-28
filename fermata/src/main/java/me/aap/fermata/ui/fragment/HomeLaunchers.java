@@ -61,13 +61,13 @@ final class HomeLaunchers {
 		list.add(new Launcher(Kind.SERVICE, TilePalette.NETFLIX, netflix.name, movies,
 				R.drawable.boreal_ic_film, netflix));
 		list.add(new Launcher(Kind.SERVICE, TilePalette.PRIME, prime.name, movies,
-				R.drawable.boreal_ic_film, prime));
+				R.drawable.boreal_ic_reel, prime));
 		StreamingServices.Service tvPlus = StreamingServices.of(CinemaPolicy.Source.TVPLUS);
 		StreamingServices.Service bein = StreamingServices.of(CinemaPolicy.Source.BEIN);
 		list.add(new Launcher(Kind.SERVICE, TilePalette.TVPLUS, tvPlus.name,
-				ctx.getString(R.string.boreal_tile_tvplus), R.drawable.boreal_ic_tv, tvPlus));
+				ctx.getString(R.string.boreal_tile_tvplus), R.drawable.boreal_ic_remote, tvPlus));
 		list.add(new Launcher(Kind.SERVICE, TilePalette.BEIN, bein.name,
-				ctx.getString(R.string.boreal_tile_bein), R.drawable.boreal_ic_film, bein));
+				ctx.getString(R.string.boreal_tile_bein), R.drawable.boreal_ic_ball, bein));
 		list.add(new Launcher(Kind.SERVICE, TilePalette.YT_MUSIC, ytMusic.name, music,
 				R.drawable.boreal_ic_music, ytMusic));
 		list.add(new Launcher(Kind.SERVICE, TilePalette.SPOTIFY, spotify.name, music,

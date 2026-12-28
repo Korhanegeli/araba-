@@ -154,9 +154,9 @@ public class CinemaPolicyTest {
 
 	@Test
 	public void theHomePictureOnlyTakesFreeRoom() {
-		assertEquals(118, HomePicture.spaceDp(384, 800));
-		assertEquals(60, HomePicture.spaceDp(384, 700));
-		assertEquals(0, HomePicture.spaceDp(360, 640));
+		assertEquals(100, HomePicture.spaceDp(384, 800));
+		assertEquals(60, HomePicture.spaceDp(384, 760));
+		assertEquals(0, HomePicture.spaceDp(360, 700));
 		assertEquals(0, HomePicture.spaceDp(800, 1280));
 	}
 

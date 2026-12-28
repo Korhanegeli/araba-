@@ -7,6 +7,7 @@ package me.aap.fermata.ui.fragment;
  */
 final class TilePalette {
 	static final String TV = "tv";
+	static final String RADIO = "radio";
 	static final String YOUTUBE = "youtube";
 	static final String NETFLIX = "netflix";
 	static final String PRIME = "prime";
@@ -22,7 +23,7 @@ final class TilePalette {
 	static final String CEDAR = "cedar";
 	static final String PLACE = "place";
 
-	static final String[] KEYS = {TV, YOUTUBE, NETFLIX, PRIME, TVPLUS, BEIN, YT_MUSIC, SPOTIFY, ROUTE, GAMES,
+	static final String[] KEYS = {TV, RADIO, YOUTUBE, NETFLIX, PRIME, TVPLUS, BEIN, YT_MUSIC, SPOTIFY, ROUTE, GAMES,
 			KID, SETTINGS, BLUE, CEDAR};
 	/** Colour of the text on the tiles. */
 	static final int TITLE = 0xFFFFFFFF;
@@ -48,6 +49,7 @@ final class TilePalette {
 	static int[] of(String key) {
 		return switch (key) {
 			case TV -> new int[]{0xFF186A4E, 0xFF0E4634};
+			case RADIO -> new int[]{0xFF13606C, 0xFF0A3C46};
 			case YOUTUBE -> new int[]{0xFF9C3E35, 0xFF6E2421};
 			case NETFLIX -> new int[]{0xFF8E2648, 0xFF54152F};
 			case PRIME -> new int[]{0xFF1F618B, 0xFF123A64};

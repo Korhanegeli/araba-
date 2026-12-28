@@ -135,16 +135,10 @@ public class TvRootItem extends ItemContainer<TvSourceItem> implements TvItem {
 		sources.seedDefaultPlaylist(id -> new TvM3uFile(fs.toRid(id)).getUrl(), () ->
 				fs.toId(fs.newDefaultSource(TvSourceRepository.DEFAULT_PLAYLIST_URL,
 						getLib().getContext().getString(R.string.default_turkish_channels)).getRid()));
-		try {
-			sources.seedDefaultRadioPlaylist(id -> new TvM3uFile(fs.toRid(id)).getUrl(), () ->
-					fs.toId(fs.newDefaultSource(TvSourceRepository.DEFAULT_RADIO_URL,
-							getLib().getContext().getString(R.string.default_turkish_radios)).getRid()));
-		} catch (RuntimeException failure) {
-			Log.e(failure, "Failed to register the default radio list");
-		}
 		int[] ids = sources.getSourceIds();
 		List<Integer> idList = new ArrayList<>(ids.length);
-		for (int i : ids) idList.add(i);
+		// Radio is a tile of its own now; the radio list that older versions put here is not shown.
+		for (int i : ids) if (!isRadioSource(i)) idList.add(i);
 		List<String> failures = new ArrayList<>();
 		return loadAvailableSources(idList, this::createSource, (id, failure) -> {
 			String name = getSourceName(id);
@@ -155,6 +149,16 @@ public class TvRootItem extends ItemContainer<TvSourceItem> implements TvItem {
 			setFailedSourceNames(failures);
 			return new ArrayList<Item>(children);
 		});
+	}
+
+	private boolean isRadioSource(int id) {
+		try {
+			String m3u = sources.getM3uId(id);
+			return !isNullOrBlank(m3u) && TvSourceRepository.DEFAULT_RADIO_URL.equals(
+					new TvM3uFile(TvM3uFileSystem.getInstance().toRid(m3u)).getUrl());
+		} catch (RuntimeException failure) {
+			return false;
+		}
 	}
 
 	static <T> FutureSupplier<List<T>> loadAvailableSources(List<Integer> sourceIds,
@@ -282,12 +286,8 @@ public class TvRootItem extends ItemContainer<TvSourceItem> implements TvItem {
 		return hasM3uSource(TvSourceRepository.DEFAULT_PLAYLIST_URL);
 	}
 
-	boolean hasDefaultRadioPlaylist() {
-		return hasM3uSource(TvSourceRepository.DEFAULT_RADIO_URL);
-	}
-
 	boolean hasMissingDefaultPlaylist() {
-		return !hasDefaultPlaylist() || !hasDefaultRadioPlaylist();
+		return !hasDefaultPlaylist();
 	}
 
 	/** Registers an editable M3U source by link, exactly like the bundled default list. */
@@ -295,15 +295,11 @@ public class TvRootItem extends ItemContainer<TvSourceItem> implements TvItem {
 		addSource(TvM3uFileSystem.getInstance().newDefaultSource(url, name));
 	}
 
-	/** Adds back whichever bundled list (TV channels, radio stations) the user removed. */
+	/** Adds back the bundled channel list when the user removed it. */
 	void restoreDefaultPlaylists() {
 		if (!hasDefaultPlaylist()) {
 			addM3uSource(TvSourceRepository.DEFAULT_PLAYLIST_URL,
 					getLib().getContext().getString(R.string.default_turkish_channels));
-		}
-		if (!hasDefaultRadioPlaylist()) {
-			addM3uSource(TvSourceRepository.DEFAULT_RADIO_URL,
-					getLib().getContext().getString(R.string.default_turkish_radios));
 		}
 	}
 

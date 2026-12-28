@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,7 +24,6 @@ import java.util.function.BooleanSupplier;
 import me.aap.fermata.BuildConfig;
 import me.aap.fermata.FermataApplication;
 import me.aap.fermata.R;
-import me.aap.fermata.media.engine.PictureLimit;
 import me.aap.fermata.addon.AddonInfo;
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.AddonRegistry;
@@ -90,7 +90,7 @@ public class SettingsFragment extends MainActivityFragment
 	@Override
 	public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
 													 @Nullable Bundle savedInstanceState) {
-		return inflater.inflate(me.aap.utils.R.layout.pref_list_view, container, false);
+		return inflater.inflate(R.layout.boreal_settings, container, false);
 	}
 
 	@Override
@@ -148,11 +148,35 @@ public class SettingsFragment extends MainActivityFragment
 			listView.setHasFixedSize(true);
 			listView.setLayoutManager(new LinearLayoutManager(getContext()));
 			listView.setAdapter(adapter);
+			bindTitle(view, adapter);
 
 			PreferenceSet p = (state == null) ? null :
 					adapter.getPreferenceSet().find(state.getInt("id", ID_NULL));
 			adapter.setPreferenceSet(isHiddenPage(p) ? top : p);
 			openPendingSection();
+		});
+	}
+
+	/** The name of the page stands at its top; on the pages below it leads back. */
+	private void bindTitle(View view, PreferenceViewAdapter adapter) {
+		TextView title = view.findViewById(R.id.boreal_settings_title);
+		Runnable show = () -> {
+			if (this.adapter != adapter) return;
+			boolean root = isRootPage();
+			title.setText(root ? MainActivityDelegate.get(title.getContext()).getLocalizedContext(title.getContext())
+					.getText(R.string.interface_prefs) : getTitle());
+			title.setCompoundDrawablesRelativeWithIntrinsicBounds(root ? 0 : me.aap.utils.R.drawable.back, 0, 0, 0);
+			title.setClickable(!root);
+			title.setFocusable(!root);
+		};
+		title.setOnClickListener(v -> onBackPressed());
+		title.setClickable(false);
+		title.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(title.getCurrentTextColor()));
+		adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+			@Override
+			public void onChanged() {
+				show.run();
+			}
 		});
 	}
 
@@ -334,26 +358,24 @@ public class SettingsFragment extends MainActivityFragment
 		top = set.subSet(o -> o.title = R.string.interface_prefs);
 		top.addView(o -> o.view = () -> new ThemePicker(requireContext(),
 				a.getLocalizedContext(requireContext())));
+		top.addView(o -> o.view = () -> new QualityPicker(requireContext(),
+				a.getLocalizedContext(requireContext())));
 		top.addListPref(o -> {
 			o.store = MainActivityPrefs.get();
 			o.pref = RoadView.SCENERY;
 			o.title = R.string.road_scenery;
+			o.icon = R.drawable.boreal_ic_road;
 			o.subtitle = R.string.string_format;
 			o.formatSubtitle = true;
 			o.values = new int[]{R.string.road_scenery_auto, R.string.road_scenery_street,
 					R.string.road_scenery_bridge, R.string.road_scenery_coast, R.string.road_scenery_forest};
-		});
-		top.addBooleanPref(o -> {
-			o.store = MainActivityPrefs.get();
-			o.pref = PictureLimit.LOW_DATA;
-			o.title = R.string.boreal_low_data;
-			o.subtitle = R.string.boreal_low_data_sub;
 		});
 		AssistantPrefsBuilder.addShort(a, top);
 		DrivePrefsBuilder.add(a, top);
 		if (!isCar) {
 			top.addButton(o -> {
 				o.title = R.string.boreal_update;
+				o.icon = R.drawable.boreal_ic_download;
 				o.subtitle = R.string.boreal_update_sub;
 				o.onClick = () -> a.getContext().startActivity(new android.content.Intent(
 						a.getContext(), me.aap.fermata.update.UpdateActivity.class));

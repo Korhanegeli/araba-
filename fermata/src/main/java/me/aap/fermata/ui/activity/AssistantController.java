@@ -63,7 +63,7 @@ import me.aap.utils.ui.UiUtils;
  * while this host is in the foreground. Main thread only.
  */
 final class AssistantController {
-	private static final ExecutorService NETWORK = Executors.newSingleThreadExecutor();
+	private static final ExecutorService NETWORK = Executors.newCachedThreadPool();
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final MainActivityDelegate activity;
 	private final Runnable listen;
@@ -81,6 +81,11 @@ final class AssistantController {
 	private boolean unknownNameReported;
 	private int followUps;
 	private int request;
+	/** The question Google is thinking about; asked again, it goes on instead of starting anew. */
+	@Nullable private String asking;
+	private int askingRequest;
+	@Nullable private Toast thinking;
+	private final Runnable remind = this::showThinking;
 	@Nullable private Quiz quiz;
 	/** Child mode asked what to play; the next words answer that. */
 	private long childUntil;
@@ -128,6 +133,8 @@ final class AssistantController {
 		recognizing = false;
 		request++;
 		main.removeCallbacks(updateWake);
+		asking = null;
+		hideThinking();
 		stopWake();
 		stopLive();
 		if (speaker != null) speaker.close();
@@ -528,8 +535,11 @@ final class AssistantController {
 	}
 
 	private void ask(String key, String question, boolean typed) {
-		int id = ++request;
-		toast(replies().thinking());
+		askingRequest = ++request;
+		boolean same = question.equals(asking);
+		asking = question;
+		showThinking();
+		if (same) return;
 		String model = AssistantPrefs.model(AssistantPrefs.TEXT_MODEL, GeminiText.DEFAULT_MODEL);
 		String system = AssistantPrefs.systemPrompt(displayName(), AssistantPrefs.userName());
 		boolean search = AssistantPrefs.store().getBooleanPref(AssistantPrefs.SEARCH);
@@ -548,11 +558,34 @@ final class AssistantController {
 			String text = answer;
 			int max = failed ? 0 : ConversationPolicy.MAX_AI_FOLLOW_UPS;
 			main.post(() -> {
-				if ((id != request) || !resumed) return;
+				if (!question.equals(asking)) return;
+				asking = null;
+				hideThinking();
+				if ((askingRequest != request) || !resumed) return;
 				if (typed) UiUtils.showInfo(activity.getContext(), text);
 				reply(text, typed, max);
 			});
 		});
+	}
+
+	/** Stands until the answer is there: a busy Google can take half a minute. */
+	private void showThinking() {
+		hideThinking();
+		if ((asking == null) || (askingRequest != request) || !resumed) return;
+		String text = replies().thinking();
+		if (activity.getCinema() != null) {
+			activity.getCinema().say(text);
+		} else {
+			thinking = Toast.makeText(activity.getContext(), text, Toast.LENGTH_LONG);
+			thinking.show();
+		}
+		main.postDelayed(remind, 3400);
+	}
+
+	private void hideThinking() {
+		main.removeCallbacks(remind);
+		if (thinking != null) thinking.cancel();
+		thinking = null;
 	}
 
 	/** Says (or shows) a reply and listens again when it asked something. */

@@ -3,7 +3,6 @@ package me.aap.fermata.ui.activity;
 import static me.aap.fermata.BuildConfig.AUTO;
 
 import android.content.Context;
-import android.content.res.Configuration;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
@@ -18,8 +17,8 @@ import me.aap.fermata.R;
  * colours the phone and the keys and lists of the car screen, which stay dark in every theme.
  */
 public enum BorealTheme {
-	/** The cedar green of the app; day and night follow the phone. */
-	BOREAL(MainActivityPrefs.THEME_SYSTEM, 0, R.string.app_name, 0, 0xFF0A1712, 0xFF7FD3A9, 0xFF1F5C45),
+	/** The dark page the owner drew; dark by day too (28 Dec 2026). */
+	BOREAL(MainActivityPrefs.THEME_SYSTEM, 0, R.string.app_name, R.drawable.theme_boreal, 0xFF0A1712, 0xFF7FD3A9, 0xFF1F5C45),
 	AURORA(8, R.style.AppTheme_Aurora, R.string.boreal_theme_aurora, R.drawable.theme_aurora,
 			0xFF0A2226, 0xFF79F0BE, 0xFF1A6E5C),
 	SUNSET(9, R.style.AppTheme_Sunset, R.string.boreal_theme_sunset, R.drawable.theme_sunset,
@@ -71,8 +70,7 @@ public enum BorealTheme {
 	@StyleRes
 	public int style(Context ctx) {
 		if (style != 0) return style;
-		return ((ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) ==
-				Configuration.UI_MODE_NIGHT_YES) ? R.style.AppTheme_Dark : R.style.AppTheme_Light;
+		return R.style.AppTheme_Dark;
 	}
 
 	/** The car shows only dark panels, so nothing behind them may flash up white. */

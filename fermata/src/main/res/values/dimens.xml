@@ -8,12 +8,12 @@
 	<dimen name="control_panel_scrim_height">92dp</dimen>
 
     <dimen name="dashboard_content_padding">10dp</dimen>
-    <dimen name="dashboard_card_margin">6dp</dimen>
+    <dimen name="dashboard_card_margin">5dp</dimen>
 
     <dimen name="dashboard_tile_height">244dp</dimen>
     <!-- Featured cards follow their wide artwork, so the picture fills the whole card. -->
-    <dimen name="dashboard_featured_height">150dp</dimen>
-    <dimen name="dashboard_featured_max_height">280dp</dimen>
+    <dimen name="dashboard_featured_height">96dp</dimen>
+    <dimen name="dashboard_featured_max_height">200dp</dimen>
 	<dimen name="dashboard_tile_padding">16dp</dimen>
 	<dimen name="dashboard_tile_icon_size">56dp</dimen>
 	<dimen name="dashboard_tile_icon_padding">3dp</dimen>
